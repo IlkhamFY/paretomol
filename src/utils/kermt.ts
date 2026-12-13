@@ -51,7 +51,14 @@ export async function predictWithKermt(
 
     if (!res.ok) {
       const err = await res.text().catch(() => res.statusText);
-      throw new Error(`KERMT API error ${res.status}: ${err.slice(0, 200)}`);
+      let message = `KERMT API error ${res.status}: ${err.slice(0, 300)}`;
+      try {
+        const body = JSON.parse(err) as { error?: unknown };
+        if (body && typeof body.error === 'string' && body.error.length > 0) {
+          message = body.error;
+        }
+      } catch { /* response was not JSON */ }
+      throw new KermtNoPropertyError(message);
     }
 
     const mapped = mapKermtPredictResponse(await res.json());

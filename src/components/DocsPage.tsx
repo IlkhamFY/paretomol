@@ -170,7 +170,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
             </ul>
             <p className="mt-2">Classification endpoints output <strong>predicted probability (0–1)</strong>; regression endpoints output the raw value in the given unit. Color-coding: green = safe direction, amber = borderline, red = concern.</p>
             <p className="mt-2">After prediction, all 41 values are available as Pareto objectives, filter ranges, and Scoring weights throughout the app.</p>
-            <p className="mt-2">The model menu can also target <strong>KERMT</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">nvidia/NV-KERMT-70M-v2-1</code>). That release is a pretrained graph-transformer backbone and does not predict these 41 endpoints. KERMT stays disconnected until you save the URL of a Space you fine-tuned; only the numeric columns that Space returns are added to the Pareto set. The ADMET-AI endpoint, including a personal Space, is left unchanged.</p>
+            <p className="mt-2">The model menu can also target <strong>KERMT</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">nvidia/NV-KERMT-70M-v2-1</code>). That release is a pretrained graph-transformer backbone and does not predict these 41 endpoints. <code className="bg-[var(--surface2)] px-1 rounded text-[11px]">training/kermt-admet</code> fine-tunes task heads for the oral profile (HIA, BBB, Pgp, bioavailability). KERMT stays disconnected until you save the URL of a Space serving that checkpoint; the probabilities it returns are added to the Pareto set under those names. The ADMET-AI endpoint, including a personal Space, is left unchanged.</p>
           </>
         ),
       },

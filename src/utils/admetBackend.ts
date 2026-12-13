@@ -25,6 +25,18 @@ export const KERMT_BACKBONE_MESSAGE =
   'The released checkpoint returns embeddings, not ADMET endpoints, until it is fine-tuned ' +
   'on a labeled dataset. ParetoMol does not turn embeddings into property scores.';
 
+/**
+ * Oral Profile columns the `training/kermt-admet` pipeline fine-tunes.
+ * Classification scores from that checkpoint are probabilities in [0, 1].
+ * The mapper still accepts any other finite columns a checkpoint returns.
+ */
+export const KERMT_ORAL_PROFILE_TASKS = [
+  'HIA_Hou',
+  'BBB_Martins',
+  'Pgp_Broccatelli',
+  'Bioavailability_Ma',
+] as const;
+
 export const KERMT_NO_ENDPOINT_MESSAGE =
   'KERMT has no shared prediction endpoint. ' +
   KERMT_BACKBONE_MESSAGE +

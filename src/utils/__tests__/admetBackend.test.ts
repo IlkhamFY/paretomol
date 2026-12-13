@@ -7,12 +7,14 @@ import {
   getKermtEndpoint,
   KERMT_BACKBONE_MESSAGE,
   KERMT_ENDPOINT_STORAGE_KEY,
+  KERMT_ORAL_PROFILE_TASKS,
   KermtNoPropertyError,
   mapKermtPredictResponse,
   propertyKeysForDisplay,
   setAdmetBackend,
   setKermtEndpoint,
 } from '../admetBackend';
+import { predictWithKermt } from '../kermt';
 
 function installStorage() {
   const store = new Map<string, string>();
@@ -108,6 +110,79 @@ describe('KERMT request and response mapping', () => {
     expect(mapped.results[0]).not.toHaveProperty('LogD_pH_7_4');
     expect(mapped.results[1]).not.toHaveProperty('kinetic_logSaq');
     expect(mapped.properties).toEqual(['kinetic_logSaq', 'LogD_pH_7_4']);
+  });
+});
+
+describe('KERMT oral-profile client', () => {
+  it('keeps the four TDC probabilities a fine-tuned Space returns', async () => {
+    installStorage();
+    setKermtEndpoint('https://example.test/kermt/');
+    const body = {
+      task_heads: true,
+      backbone: 'nvidia/NV-KERMT-70M-v2-1',
+      version: 'kermt-oral-profile',
+      properties: [...KERMT_ORAL_PROFILE_TASKS],
+      results: [
+        {
+          name: 'ethanol',
+          smiles: 'CCO',
+          HIA_Hou: 0.91,
+          BBB_Martins: 0.12,
+          Pgp_Broccatelli: 0.04,
+          Bioavailability_Ma: 0.77,
+        },
+        {
+          name: 'benzene',
+          smiles: 'c1ccccc1',
+          HIA_Hou: 0.98,
+          BBB_Martins: 0.81,
+          Pgp_Broccatelli: 0.22,
+          Bioavailability_Ma: 0.64,
+        },
+      ],
+    };
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => ({
+      ok: true,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+      init,
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const rows = await predictWithKermt([
+      { name: 'ethanol', smiles: 'CCO' },
+      { name: 'benzene', smiles: 'c1ccccc1' },
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, request] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(fetchMock.mock.calls[0][0]).toBe('https://example.test/kermt/predict');
+    expect(JSON.parse(String(request.body))).toEqual({
+      smiles: ['CCO', 'c1ccccc1'],
+      names: ['ethanol', 'benzene'],
+    });
+    expect(rows).toEqual(body.results);
+    for (const task of KERMT_ORAL_PROFILE_TASKS) {
+      expect(typeof rows[0][task]).toBe('number');
+    }
+  });
+
+  it('surfaces the Space error when no fine-tuned checkpoint is mounted', async () => {
+    installStorage();
+    setKermtEndpoint('https://example.test/kermt');
+    const payload = {
+      task_heads: false,
+      error: 'No fine-tuned KERMT checkpoint is mounted. Train one with training/kermt-admet/train.py and mount model.pt.',
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      text: async () => JSON.stringify(payload),
+      json: async () => payload,
+    })));
+
+    await expect(predictWithKermt([{ name: 'ethanol', smiles: 'CCO' }]))
+      .rejects.toThrow(/No fine-tuned KERMT checkpoint is mounted/);
   });
 });
 
