@@ -1,0 +1,3 @@
+# Extra packages on top of the KERMT v2.1.0 conda env (environment.yml).
+# That env already provides torch, rdkit, pandas, and huggingface_hub.
+PyTDC>=0.4.17

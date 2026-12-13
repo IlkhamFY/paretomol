@@ -954,9 +954,9 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)] leading-relaxed space-y-1">
           <p>
             KERMT uses <span className="font-mono text-[11px] text-[var(--text)]">{KERMT_BACKBONE_REPO}</span>, a pretrained backbone.
-            NVIDIA did not publish ADMET task heads, so this backend has no shared endpoint and does not replace ADMET-AI.
+            ADMET-AI stays the default. This backend calls a Space only after you save its URL.
           </p>
-          <p>{KERMT_BACKBONE_MESSAGE} If you fine-tune KERMT, save that Space URL below. Returned numeric columns are folded into Pareto under their own names.</p>
+          <p>{KERMT_BACKBONE_MESSAGE} The oral-profile fine-tune in <span className="font-mono text-[11px]">training/kermt-admet</span> attaches heads for HIA, BBB, Pgp, and bioavailability. When that checkpoint is mounted, the Space returns those four probabilities and they are folded into Pareto under those names.</p>
         </div>
       )}
 
@@ -1013,8 +1013,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {/* Category filter tabs. KERMT columns are not the TDC panel, so the ADMET-AI categories stay hidden. */}
-      {backend === 'admet-ai' && <div className="flex gap-1.5 flex-wrap">
+      {/* Category filter. KERMT oral-profile columns use the same TDC names, so the same categories apply. */}
+      <div className="flex gap-1.5 flex-wrap">
         {CATEGORIES.map(c => (
           <button
             key={c.id}
@@ -1028,7 +1028,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             {c.label}
           </button>
         ))}
-      </div>}
+      </div>
 
       {/* Applicability domain — ADMET-AI training-range cue, not a KERMT domain */}
       {backend === 'admet-ai' && predictions.size > 0 && <ApplicabilityDomain molecules={molecules} />}

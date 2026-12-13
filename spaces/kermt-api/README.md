@@ -1,59 +1,94 @@
-# KERMT prediction Space
+---
+title: KERMT ADMET API
+emoji: 🧪
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
 
-ParetoMol can call a fine-tuned KERMT service in addition to the ADMET-AI Space. This directory documents that contract. It does not ship a Docker image, because there is no NVIDIA checkpoint that returns ADMET numbers.
+# KERMT ADMET Space
 
-## What NVIDIA published
+This is a Docker Space that serves a **fine-tuned** KERMT checkpoint. It is not deployed from this pull request. Copy this directory to a Hugging Face Space (suggested name `IlkhamFY/kermt-api`, URL `https://ilkhamfy-kermt-api.hf.space`) only after `training/kermt-admet/train.py` has written `model.pt`.
 
-| Item | Value |
-| --- | --- |
-| Backbone | [`nvidia/NV-KERMT-70M-v2-1`](https://huggingface.co/nvidia/NV-KERMT-70M-v2-1) (`kermt_contrastive_v2.1.pt`, ~283 MB) |
-| Previous weights | [`nvidia/NV-KERMT-70M-v2`](https://huggingface.co/nvidia/NV-KERMT-70M-v2) |
-| Code | [NVIDIA-BioNeMo/KERMT](https://github.com/NVIDIA-BioNeMo/KERMT) v2.1.0 |
-| Task | Pretrained graph transformer. Embeddings are 800-d readouts and a 512-d latent. |
+ADMET-AI stays ParetoMol's default. Paste this Space's URL into the KERMT endpoint field. That field is `kermt_endpoint`. It does not change `admetai_endpoint`.
 
-The model card says the checkpoint is a starting point for fine-tuning. Property prediction is defined only after task-specific heads are trained. The upstream `kermt-infer` skill rejects a pretrained checkpoint (`has_task_ffn: false`) and tells you to fine-tune first. Embedding extraction (`kermt-embed`) needs a CUDA GPU (the skill asks for CUDA 12.6 and at least 4 GB of VRAM). A free `cpu-basic` Space cannot run that stack, and this repo will not serve invented endpoint values from those embeddings.
+## Hardware and cost
 
-No public NVIDIA fine-tune, demo, or Space returns per-endpoint ADMET numbers from SMILES. A third-party checkpoint, [`SynapG/dr-good-kermt-admet`](https://huggingface.co/SynapG/dr-good-kermt-admet), is gated, undertrained, licensed for non-commercial research, and is not the Contrastive KERMT v2.1 release. It is not wired in.
+The image is CUDA 12.6 plus the KERMT v2.1.0 conda env (`pytorch-gpu`, `cuik-molmaker`). A CPU Space cannot run it.
 
-## When you have a fine-tune
+**Required tier: Nvidia T4 - small (`t4-small`).** One T4, 16 GB GPU memory, 4 vCPU, 15 GB RAM, 50 GB disk. **$0.40 per hour** while the Space is Starting or Running. Billing is per minute. Prices are the Hugging Face Space hardware table as of 2026-12-13 ([Spaces GPUs](https://huggingface.co/docs/hub/spaces-gpus)).
 
-Train with the KERMT repository (`python main.py finetune`) on a labeled CSV whose columns are the endpoints you want. Then serve `python main.py predict` behind HTTP. Hardware follows the NVIDIA card: a GPU is what the inference skill supports.
+16 GB is above the KERMT inference skill's 4 GB floor and matches the Turing GPU the conda env is solved for (compute capability 7.5). The image is large. If the build does not fit on the 50 GB disk, use the next disk size rather than a CPU tier:
 
-Suggested Space name, matching the existing pattern: `IlkhamFY/kermt-api` → `https://ilkhamfy-kermt-api.hf.space`. Do not point the ADMET-AI override (`admetai_endpoint`, personal Space, or local server) at this service. The app stores the KERMT URL separately (`kermt_endpoint`).
+| Tier | GPU memory | Disk | Hourly price |
+| --- | --- | --- | --- |
+| `t4-small` | 16 GB | 50 GB | $0.40 |
+| `t4-medium` | 16 GB | 100 GB | $0.60 |
+| `l4x1` (1x L4) | 24 GB | 400 GB | $0.80 |
 
-### `GET /health`
+ZeroGPU is a different runtime and is not this image. Fine-tuning does not run here. Train on your own GPU, then mount the checkpoint.
+
+Set a sleep time in the Space settings if you do not want an idle upgraded Space to bill all day.
+
+## Checkpoint
+
+The container reads `CHECKPOINT_PATH`. The default is `/data/kermt-admet/model.pt`, which is Hugging Face persistent storage. Point `CHECKPOINT_PATH` at the file `train.py` copied to `checkpoints/oral-profile/model.pt`.
+
+If that file is missing, `GET /health` and `POST /predict` return HTTP 503:
 
 ```json
-{ "status": "ok", "task_heads": true, "backbone": "nvidia/NV-KERMT-70M-v2-1", "endpoints": ["your_column"] }
+{
+  "task_heads": false,
+  "error": "No fine-tuned KERMT checkpoint is mounted. ..."
+}
 ```
 
-Return `task_heads: false` when the process only loaded the pretrained backbone. The app treats that as not connected.
+If the file is the pretrained backbone (`has_task_ffn` false: no `mol_atom_from_atom_ffn.` / `mol_atom_from_bond_ffn.` weights), the same routes return 503 and say so. The service does not score SMILES from embeddings.
 
-### `POST /predict`
+## API
 
-Request, same shape as ADMET-AI:
+`GET /health` when a fine-tuned checkpoint is loaded:
+
+```json
+{
+  "status": "ok",
+  "task_heads": true,
+  "backbone": "nvidia/NV-KERMT-70M-v2-1",
+  "endpoints": ["HIA_Hou", "BBB_Martins", "Pgp_Broccatelli", "Bioavailability_Ma"]
+}
+```
+
+`POST /predict`
 
 ```json
 { "smiles": ["CCO"], "names": ["ethanol"] }
 ```
 
-Response: one object per molecule, with **only the columns the checkpoint emits**. Names must be the fine-tune's own column names, not the 41 TDC names, unless that fine-tune was actually trained on those labels.
-
 ```json
 {
   "results": [
-    { "name": "ethanol", "smiles": "CCO", "kinetic_logSaq": -1.2 }
+    {
+      "name": "ethanol",
+      "smiles": "CCO",
+      "HIA_Hou": 0.91,
+      "BBB_Martins": 0.12,
+      "Pgp_Broccatelli": 0.04,
+      "Bioavailability_Ma": 0.77
+    }
   ],
-  "properties": ["kinetic_logSaq"],
-  "version": "your-finetune-id",
-  "backbone": "nvidia/NV-KERMT-70M-v2-1"
+  "properties": ["HIA_Hou", "BBB_Martins", "Pgp_Broccatelli", "Bioavailability_Ma"],
+  "task_heads": true,
+  "backbone": "nvidia/NV-KERMT-70M-v2-1",
+  "version": "kermt-oral-profile"
 }
 ```
 
-Do not include embedding arrays in `results`. If you have no task heads, respond with an error instead of numbers:
+The numbers above are the shape, not a measured prediction. Real values are sigmoid probabilities in `[0, 1]` from `task.predict.make_predictions` (the function behind `python main.py predict`). An unparseable SMILES is returned without those fields. They are not filled with zeros.
 
-```json
-{ "task_heads": false, "error": "pretrained backbone has no ADMET heads" }
-```
+The oral-profile checkpoint was trained with `--features_generator rdkit_2d_normalized_cuik_molmaker` and `--use_cuikmolmaker_featurization`. Predict uses the flags stored in the checkpoint (`load_checkpoint_for_prediction` rejects a mismatch).
 
-ParetoMol copies finite scalar fields onto the molecule and into the Pareto objectives. Missing endpoints stay missing. They are not filled with zeros and they are not labelled as the ADMET-AI TDC panel.
+## Build
+
+The Space builds `Dockerfile` in this directory. It clones KERMT `v2.1.0` at `5134ace11f9448d2f6a9cfe57c003f042611c840` and creates the conda env from that repo's `environment.yml`. `python spaces/kermt-api/test_response.py` checks the JSON shape without a GPU.
