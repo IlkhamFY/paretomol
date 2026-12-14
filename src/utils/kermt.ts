@@ -33,7 +33,10 @@ export async function predictWithKermt(
   const base = getKermtEndpoint();
   if (!base) throw new KermtNoPropertyError(KERMT_NO_ENDPOINT_MESSAGE);
 
-  const BATCH_SIZE = 50;
+  // cpu-basic is 2 vCPU. A batch of 50 can outlive the 120s timeout below
+  // before the Space returns. Eight molecules per request stays inside that
+  // window for a drug-like graph on two cores; it is not a measured latency.
+  const BATCH_SIZE = 8;
   const all: MappedAdmetRow[] = [];
   const endpoint = `${base}/predict`;
 

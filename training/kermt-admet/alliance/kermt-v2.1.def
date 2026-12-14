@@ -1,0 +1,59 @@
+Bootstrap: docker
+From: nvidia/cuda:12.6.3-cudnn-devel-ubuntu22.04
+
+%help
+    KERMT v2.1.0 training image for one Alliance GPU.
+    CUDA 12.6 is the userspace inside this image (the KERMT Dockerfile base).
+    The host driver is supplied at run time by `apptainer exec --nv`.
+    Conda is installed only inside the image. Do not install it on /home or /project.
+
+%labels
+    KermtCommit 5134ace11f9448d2f6a9cfe57c003f042611c840
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends wget git ca-certificates build-essential bzip2
+    rm -rf /var/lib/apt/lists/*
+
+    # Same Miniforge pin and x86_64 digest as the KERMT v2.1.0 Dockerfile.
+    MINIFORGE_VERSION=26.3.2-3
+    MINIFORGE_SHA256=848194851a98903134187fbb4ab50efe87b003e0c0f808f97644b7524a62bf2c
+    wget -q "https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh" -O /tmp/miniforge.sh
+    echo "${MINIFORGE_SHA256}  /tmp/miniforge.sh" | sha256sum --check --strict -
+    bash /tmp/miniforge.sh -b -p /opt/miniforge3
+    rm /tmp/miniforge.sh
+
+    git clone --branch v2.1.0 --depth 1 https://github.com/NVIDIA-BioNeMo/KERMT.git /opt/KERMT
+    test "$(git -C /opt/KERMT rev-parse HEAD)" = "5134ace11f9448d2f6a9cfe57c003f042611c840"
+
+    # Login nodes have no GPU. These overrides let the CUDA conda packages solve anyway.
+    export CONDA_OVERRIDE_CUDA=12.6
+    export CONDA_OVERRIDE_CUDA_ARCH=8.0
+    /opt/miniforge3/bin/conda update -n base -y conda
+    /opt/miniforge3/bin/conda install -n base -y nvidia-virtual-packages
+    /opt/miniforge3/bin/conda env create -n kermt -f /opt/KERMT/environment.yml
+    /opt/miniforge3/envs/kermt/bin/pip install 'PyTDC>=0.4.17'
+    /opt/miniforge3/bin/conda clean -afy
+
+    # Fail the build if the featurizer the fine-tune uses cannot run.
+    /opt/miniforge3/envs/kermt/bin/python - <<'PY'
+import numpy as np
+import cuik_molmaker
+onehot = cuik_molmaker.atom_onehot_feature_names_to_array(["atomic-number"])
+feats = cuik_molmaker.mol_featurizer(
+    "CCO", onehot, np.array([]), np.array([]), False, False, True, False,
+)[0]
+assert feats.shape[0] == 3, feats.shape
+PY
+
+%environment
+    export PATH=/opt/miniforge3/envs/kermt/bin:/opt/miniforge3/bin:${PATH}
+    export KERMT_REPO=/opt/KERMT
+    export PYTHONPATH=/opt/KERMT
+    export CUBLAS_WORKSPACE_CONFIG=:4096:8
+    export CONDA_OVERRIDE_CUDA=12.6
+
+%runscript
+    exec python "$@"

@@ -151,11 +151,16 @@ def _run_kermt(checkpoint: str, smiles: list[str]):
     repo = os.environ.get("KERMT_REPO", "/opt/KERMT")
     if repo not in sys.path:
         sys.path.insert(0, repo)
-    import torch
-    if not torch.cuda.is_available():
-        raise RuntimeError(
-            "KERMT predict requires a CUDA GPU. This process does not see one."
-        )
+    # CPU path, checked against KERMT v2.1.0 (commit 5134ace):
+    # make_predictions calls torch.cuda.set_device only when args.gpu is not
+    # None (task/predict.py). load_checkpoint_for_prediction torch.loads with
+    # map_location=cpu and calls model.cuda() only when cuda=True
+    # (kermt/util/utils.py). GTransEncoder.forward and
+    # KermtFinetuneTask.forward_branches move tensors with .cuda() only when
+    # args.cuda is true. There is no --device flag. --no_cuda exists, but the
+    # predict parser cannot start on a CPU-only machine: --gpu defaults to 0
+    # and its choices are range(torch.cuda.device_count()), which is empty.
+    # This process does not use that parser.
     from kermt.util.utils import load_args
     from task.predict import make_predictions
 
@@ -166,9 +171,9 @@ def _run_kermt(checkpoint: str, smiles: list[str]):
         args.features_generator = [generator]
     args.checkpoint_paths = [checkpoint]
     args.checkpoint_path = checkpoint
-    args.cuda = True
-    args.gpu = 0
-    args.batch_size = int(os.environ.get("KERMT_BATCH_SIZE", "32"))
+    args.cuda = False
+    args.gpu = None
+    args.batch_size = int(os.environ.get("KERMT_BATCH_SIZE", "8"))
     args.use_compound_names = False
 
     fd, csv_path = tempfile.mkstemp(suffix=".csv")

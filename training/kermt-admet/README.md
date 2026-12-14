@@ -105,3 +105,61 @@ python training/kermt-admet/train.py
 Optional: `--epochs`, `--batch-size`, `--seed`, `--out`. The default output is `training/kermt-admet/checkpoints/oral-profile/model.pt`. Mount that file in the Space described in `spaces/kermt-api/README.md`.
 
 `python training/kermt-admet/test_pipeline.py` checks the CSV merge and the argv without a GPU or a download.
+
+## Alliance Canada (Nibi or Narval)
+
+Do not install Miniconda or Anaconda on `/home`, `/project`, or `/scratch`. Alliance's Python page tells you to use `virtualenv` and `pip install --no-index` against their wheels, and their container guidance is to run a conda stack only inside Apptainer. KERMT's `environment.yml` is a conda env (`pytorch-gpu`, `cuik_molmaker`), and no Alliance wheel was checked in for that stack, so the job uses the image in `alliance/kermt-v2.1.def`. CUDA 12.6 is the userspace of that image (`nvidia/cuda:12.6.3-cudnn-devel-ubuntu22.04`, the KERMT v2.1.0 Dockerfile). This README does not name a `cuda/12.x` module: the Alliance GPU page that was readable did not list one to load, and inventing `cuda/12.6` or `cuda/12.9` would be a guess. `apptainer exec --nv` binds the host driver. On a GPU node, `nvidia-smi` must show a driver that supports CUDA 12.6 before the job can use the image.
+
+GPU types, from Alliance docs checked on 2026-12-14:
+
+| Cluster | Login | GPU | Slurm request |
+| --- | --- | --- | --- |
+| Nibi | `nibi.alliancecan.ca` | H100-80gb | `--gpus-per-node=h100:1` |
+| Narval | `narval.alliancecan.ca` | A100-40gb | `--gpus-per-node=a100:1` |
+
+Nibi also offers H100 MIG slices (`h100_1g.10gb`, `h100_2g.20gb`, `h100_3g.40gb`). Do not use the 10 GB or 20 GB slices. The model card asks for at least 32 GB to fine-tune. One full H100 or one A100-40gb is the request. The script asks for 8 CPUs and 32 GB of RAM, under the per-GPU core caps on the Alliance GPU page (Nibi 14, Narval 12). `--time=03:00:00` is a ceiling for a few thousand molecules and 30 epochs, not a measured runtime. The wall time is still "minutes to hours on one GPU".
+
+What you type on the login node. Replace `def-YOURPI` with your allocation. The SIF belongs on `$SCRATCH` (home quota will not hold it).
+
+```bash
+ssh USER@nibi.alliancecan.ca
+module load apptainer
+cd "$SCRATCH"
+git clone --branch cursor/kermt-admet-backend-da60 --depth 1 \
+    https://github.com/IlkhamFY/paretomol.git
+cd paretomol
+apptainer build "$SCRATCH/kermt-v2.1.0.sif" training/kermt-admet/alliance/kermt-v2.1.def
+```
+
+If `module load apptainer` says the module is missing, run `module spider apptainer` and load the name it prints. Do not guess a version suffix.
+
+The next command is the download. It runs on the login node, which has a network and no GPU. `train.py` fetches the weights and writes the CSVs, then exits because no CUDA device is visible. That exit is expected. It must not be treated as a finished training run. Confirm the two paths exist before you submit.
+
+```bash
+apptainer exec --bind "$SCRATCH/paretomol:/work" \
+    "$SCRATCH/kermt-v2.1.0.sif" \
+    bash -lc 'cd /work && python training/kermt-admet/train.py'
+ls training/kermt-admet/models/NV-KERMT-70M-v2-1/kermt_contrastive_v2.1.pt
+ls training/kermt-admet/data/train.csv
+```
+
+Then submit. Nibi:
+
+```bash
+export KERMT_SIF="$SCRATCH/kermt-v2.1.0.sif"
+export KERMT_WORKDIR="$SCRATCH/paretomol"
+sbatch --account=def-YOURPI training/kermt-admet/alliance/finetune.sbatch
+```
+
+Narval is the same script with the A100 type:
+
+```bash
+ssh USER@narval.alliancecan.ca
+# same build and the same login-node download as above, then:
+export KERMT_SIF="$SCRATCH/kermt-v2.1.0.sif"
+export KERMT_WORKDIR="$SCRATCH/paretomol"
+sbatch --account=def-YOURPI --gpus-per-node=a100:1 \
+    training/kermt-admet/alliance/finetune.sbatch
+```
+
+The checkpoint lands at `training/kermt-admet/checkpoints/oral-profile/model.pt` inside `KERMT_WORKDIR`. Copy that file off the cluster. Nothing here submits the job for you, and this environment did not build the SIF.

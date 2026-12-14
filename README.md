@@ -16,7 +16,7 @@ All computation runs client-side via [RDKit.js](https://github.com/rdkit/rdkit-j
 ## Features
 
 - **Pareto analysis** — non-dominated sorting over any property set; add/remove objectives, toggle min/max, instant updates
-- **ADMET** — 41 endpoints via a free Hugging Face Space (no API key), one-click personal Space deploy, or self-hosted local server. An optional KERMT backend accepts a fine-tuned Space URL you supply; the public NVIDIA checkpoint is a backbone only and is not used to invent scores. `training/kermt-admet` fine-tunes oral-profile heads, and `spaces/kermt-api` serves them once a checkpoint is mounted. PAINS / Brenk / NIH structural alerts included
+- **ADMET** — 41 endpoints via a free Hugging Face Space (no API key), one-click personal Space deploy, or self-hosted local server. An optional KERMT backend accepts a fine-tuned Space URL you supply; the public NVIDIA checkpoint is a backbone only and is not used to invent scores. `training/kermt-admet` fine-tunes oral-profile heads, and `spaces/kermt-api` serves that checkpoint on CPU once it is mounted. PAINS / Brenk / NIH structural alerts included
 - **Filtering** — SMARTS substructure search and property range sliders with mini histograms, applied across all views
 - **Data in** — SMILES, SDF, CSV/TSV, clipboard paste, drag-and-drop, ChEMBL target fetch, assay-data merge by SMILES or name
 - **Data out** — CSV, JSON, SDF (all or Pareto subset), per-tab PNG, LZ-compressed share URL, BibTeX

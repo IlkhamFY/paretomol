@@ -1,5 +1,6 @@
-# Installed into the KERMT conda env by the Dockerfile.
-# torch, rdkit, cuik-molmaker, and descriptastorus come from KERMT environment.yml.
+# CPU image. torch, rdkit, cuik_molmaker, and descriptastorus are installed
+# from conda-forge by the Dockerfile (CPU pytorch, cuik_molmaker 0.3.1).
+# These three are pip-installed into that env.
 fastapi>=0.115
 uvicorn>=0.32
 pydantic>=2
