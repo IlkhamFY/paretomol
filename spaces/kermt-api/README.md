@@ -14,23 +14,32 @@ This is a Docker Space that serves a **fine-tuned** KERMT checkpoint. It is not 
 
 ADMET-AI stays ParetoMol's default. Paste this Space's URL into the KERMT endpoint field. That field is `kermt_endpoint`. It does not change `admetai_endpoint`.
 
+## CPU inference
+
+A fine-tuned KERMT checkpoint can be scored without a GPU. Checked in NVIDIA-BioNeMo/KERMT v2.1.0, commit `5134ace11f9448d2f6a9cfe57c003f042611c840`:
+
+- `task/predict.py` `make_predictions` calls `torch.cuda.set_device` only when `args.gpu is not None`.
+- `kermt/util/utils.py` `load_checkpoint_for_prediction` loads with `map_location` on CPU and calls `model.cuda()` only when its `cuda` argument is true.
+- `kermt/model/layers.py` `GTransEncoder.forward` moves the graph with `.cuda()` only when `self.cuda` or the parameters are already on CUDA. `build_model` passes `args.cuda` into that encoder.
+- `kermt/model/models.py` `KermtFinetuneTask.forward_branches` moves the RDKit feature tensor with `.cuda()` only when `self.iscuda` (`args.cuda`) is true.
+- `cuik_molmaker` is not a CUDA kernel. The project README says it runs on any CPU. This image installs conda-forge `cuik_molmaker=0.3.1`. There is no apex or flash-attn dependency in `environment.yml`.
+- There is no `--device cpu` flag. `--no_cuda` is the off switch (`kermt/util/parsing.py` `modify_predict_args`: `args.cuda = not args.no_cuda and torch.cuda.is_available()`).
+
+The published CLI still cannot start on a machine with zero GPUs. `add_common_args` sets `--gpu` default `0` with `choices=list(range(torch.cuda.device_count()))`. With no device that choice list is empty, so argparse rejects the default before `--no_cuda` is applied. This Space does not use that parser. It calls `make_predictions` with `cuda=False` and `gpu=None`.
+
 ## Hardware and cost
 
-The image is CUDA 12.6 plus the KERMT v2.1.0 conda env (`pytorch-gpu`, `cuik-molmaker`). A CPU Space cannot run it.
+**Hardware: CPU Basic.** 2 vCPU, 16 GB RAM, no GPU, 50 GB disk. Hourly price **$0** on the Hugging Face Spaces hardware table as of 2026-12-14 ([Spaces overview](https://huggingface.co/docs/hub/spaces-overview)).
 
-**Required tier: Nvidia T4 - small (`t4-small`).** One T4, 16 GB GPU memory, 4 vCPU, 15 GB RAM, 50 GB disk. **$0.40 per hour** while the Space is Starting or Running. Billing is per minute. Prices are the Hugging Face Space hardware table as of 2026-12-13 ([Spaces GPUs](https://huggingface.co/docs/hub/spaces-gpus)).
+That hourly price is not the same as being able to create the Space. The same page says a new Gradio or Docker Space runs on compute and requires a paid plan (PRO for a personal account). A free personal account can host Static Spaces, and up to two Gradio Spaces on ZeroGPU. This directory is a Docker Space. It was not created or deployed. ZeroGPU is a different runtime and is not this image.
 
-16 GB is above the KERMT inference skill's 4 GB floor and matches the Turing GPU the conda env is solved for (compute capability 7.5). The image is large. If the build does not fit on the 50 GB disk, use the next disk size rather than a CPU tier:
+Fine-tuning does not run here. Train on an Alliance GPU (see `training/kermt-admet/README.md`), then mount the checkpoint.
 
-| Tier | GPU memory | Disk | Hourly price |
-| --- | --- | --- | --- |
-| `t4-small` | 16 GB | 50 GB | $0.40 |
-| `t4-medium` | 16 GB | 100 GB | $0.60 |
-| `l4x1` (1x L4) | 24 GB | 400 GB | $0.80 |
+### Latency
 
-ZeroGPU is a different runtime and is not this image. Fine-tuning does not run here. Train on your own GPU, then mount the checkpoint.
+Not measured. This checkout has no PyTorch install and no fine-tuned checkpoint, so there is no timed forward pass.
 
-Set a sleep time in the Space settings if you do not want an idle upgraded Space to bill all day.
+What the hardware implies: CPU Basic is 2 vCPU. The encoder is about 70M parameters and a drug-like molecule is a few dozen atoms. After the process is warm, one molecule is expected to take on the order of seconds, not milliseconds. The first request after the Space wakes also loads the checkpoint (hundreds of megabytes), which is tens of seconds before any score is returned. The ParetoMol client waits 120 seconds per request and sends 8 SMILES at a time for that reason. A batch that is still running at 120 seconds is cut off by the client. That bound is a timeout, not a benchmark.
 
 ## Checkpoint
 
@@ -91,4 +100,4 @@ The oral-profile checkpoint was trained with `--features_generator rdkit_2d_norm
 
 ## Build
 
-The Space builds `Dockerfile` in this directory. It clones KERMT `v2.1.0` at `5134ace11f9448d2f6a9cfe57c003f042611c840` and creates the conda env from that repo's `environment.yml`. `python spaces/kermt-api/test_response.py` checks the JSON shape without a GPU.
+The Space builds `Dockerfile` in this directory. It clones KERMT `v2.1.0` at `5134ace11f9448d2f6a9cfe57c003f042611c840` and installs CPU `pytorch`, `rdkit=2025.09.1`, and `cuik_molmaker=0.3.1` from conda-forge. The image fails its build if `torch.version.cuda` is set. `python spaces/kermt-api/test_response.py` checks the JSON shape without a GPU.
