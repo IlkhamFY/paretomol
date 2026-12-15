@@ -17,6 +17,9 @@ export type AdmetBackendId = 'admet-ai' | 'kermt';
 export const ADMET_BACKEND_STORAGE_KEY = 'admet_backend';
 export const KERMT_ENDPOINT_STORAGE_KEY = 'kermt_endpoint';
 
+/** Live oral-profile Space. Used when `kermt_endpoint` is unset. Never the ADMET-AI URL. */
+export const KERMT_DEFAULT_ENDPOINT = 'https://ilkhamfy-peppareto-api.hf.space';
+
 /** Hugging Face repo for the current Contrastive KERMT backbone. */
 export const KERMT_BACKBONE_REPO = 'nvidia/NV-KERMT-70M-v2-1';
 
@@ -75,12 +78,17 @@ export function setAdmetBackend(id: AdmetBackendId): void {
   } catch { /* storage unavailable */ }
 }
 
-/** User-supplied fine-tuned KERMT Space. Empty when unset. Never falls back to the ADMET-AI URL. */
+/**
+ * Fine-tuned KERMT Space. A stored override wins, including an empty string
+ * (no request). Unset storage uses the live Space. Never the ADMET-AI URL.
+ */
 export function getKermtEndpoint(): string {
   try {
-    return (localStorage.getItem(KERMT_ENDPOINT_STORAGE_KEY) || '').replace(/\/$/, '');
+    const stored = localStorage.getItem(KERMT_ENDPOINT_STORAGE_KEY);
+    if (stored === null) return KERMT_DEFAULT_ENDPOINT;
+    return stored.replace(/\/$/, '');
   } catch {
-    return '';
+    return KERMT_DEFAULT_ENDPOINT;
   }
 }
 
