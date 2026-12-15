@@ -8,8 +8,8 @@ import {
 } from './admetBackend';
 
 /**
- * Optional KERMT client. There is no default URL: the public NVIDIA checkpoint
- * cannot predict ADMET properties. Callers supply a fine-tuned Space.
+ * Optional KERMT client. Defaults to the live oral-profile Space. A stored
+ * override replaces it. The public NVIDIA checkpoint is not queried.
  */
 
 export async function checkKermtHealth(): Promise<boolean> {

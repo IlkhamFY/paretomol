@@ -6,6 +6,7 @@ import {
   getAdmetBackend,
   getKermtEndpoint,
   KERMT_BACKBONE_MESSAGE,
+  KERMT_DEFAULT_ENDPOINT,
   KERMT_ENDPOINT_STORAGE_KEY,
   KERMT_ORAL_PROFILE_TASKS,
   KermtNoPropertyError,
@@ -35,7 +36,7 @@ describe('ADMET backend selector', () => {
     installStorage();
     expect(getAdmetBackend()).toBe('admet-ai');
     expect(getAdmetAIEndpoint()).toBe('https://ilkhamfy-admet-ai-api.hf.space');
-    expect(getKermtEndpoint()).toBe('');
+    expect(getKermtEndpoint()).toBe(KERMT_DEFAULT_ENDPOINT);
 
     setAdmetBackend('kermt');
     setKermtEndpoint('https://example.test/kermt/');
