@@ -228,12 +228,29 @@ def _endpoint_scores(group, preds_by_name: dict[str, list[float]]) -> dict:
 def _intervals_overlap(a_mean: float, a_std: float, b_mean: float, b_std: float) -> bool:
     a_lo, a_hi = a_mean - a_std, a_mean + a_std
     b_lo, b_hi = b_mean - b_std, b_mean + b_std
-    return a_lo <= b_hi and b_lo <= a_hi
+    return bool(a_lo <= b_hi and b_lo <= a_hi)
+
+
+def _jsonable(value):
+    """Drop NumPy scalars so ``json.dumps`` can write ``evaluate_many``."""
+    if isinstance(value, dict):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return _jsonable(value.tolist())
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    return value
 
 
 def _write_results(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    path.write_text(json.dumps(_jsonable(payload), indent=2) + "\n")
 
 
 def _train_seed(

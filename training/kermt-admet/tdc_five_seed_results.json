@@ -4788,5 +4788,77 @@
     3,
     4,
     5
-  ]
+  ],
+  "evaluate_many": {
+    "HIA_Hou": [
+      0.98,
+      0.006
+    ],
+    "BBB_Martins": [
+      0.927,
+      0.008
+    ],
+    "Pgp_Broccatelli": [
+      0.939,
+      0.003
+    ],
+    "Bioavailability_Ma": [
+      0.738,
+      0.027
+    ]
+  },
+  "evaluate_many_tdc_names": {
+    "hia_hou": [
+      0.98,
+      0.006
+    ],
+    "bbb_martins": [
+      0.927,
+      0.008
+    ],
+    "pgp_broccatelli": [
+      0.939,
+      0.003
+    ],
+    "bioavailability_ma": [
+      0.738,
+      0.027
+    ]
+  },
+  "leaderboard_comparison": {
+    "HIA_Hou": {
+      "ours_mean": 0.98,
+      "ours_std": 0.006,
+      "leaderboard_mean": 0.993,
+      "leaderboard_std": 0.005,
+      "leaderboard_method": "MiniMol",
+      "intervals_overlap": false
+    },
+    "BBB_Martins": {
+      "ours_mean": 0.927,
+      "ours_std": 0.008,
+      "leaderboard_mean": 0.924,
+      "leaderboard_std": 0.003,
+      "leaderboard_method": "MiniMol",
+      "intervals_overlap": true
+    },
+    "Pgp_Broccatelli": {
+      "ours_mean": 0.939,
+      "ours_std": 0.003,
+      "leaderboard_mean": 0.942,
+      "leaderboard_std": 0.002,
+      "leaderboard_method": "MiniMol",
+      "intervals_overlap": true
+    },
+    "Bioavailability_Ma": {
+      "ours_mean": 0.738,
+      "ours_std": 0.027,
+      "leaderboard_mean": 0.753,
+      "leaderboard_std": 0.0,
+      "leaderboard_method": "HistGradientBoostingClassifier, DeepMol",
+      "intervals_overlap": true
+    }
+  },
+  "mean_of_endpoint_means": 0.896,
+  "mean_of_raw_endpoint_means": 0.8959019729055795
 }
