@@ -954,7 +954,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)] leading-relaxed space-y-1">
           <p>
             KERMT uses <span className="font-mono text-[11px] text-[var(--text)]">{KERMT_BACKBONE_REPO}</span>, a pretrained backbone.
-            ADMET-AI stays the default. This backend calls a Space only after you save its URL.
+            ADMET-AI stays the default. KERMT calls the hosted Space by default. The URL field is an optional override for your own Space.
           </p>
           <p>{KERMT_BACKBONE_MESSAGE} The oral-profile fine-tune in <span className="font-mono text-[11px]">training/kermt-admet</span> attaches heads for HIA, BBB, Pgp, and bioavailability. When that checkpoint is mounted, the Space returns those four probabilities and they are folded into Pareto under those names.</p>
         </div>
