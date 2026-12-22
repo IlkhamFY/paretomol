@@ -24,6 +24,8 @@ All computation runs client-side via [RDKit.js](https://github.com/rdkit/rdkit-j
 
 Tested to 2,000 molecules. ~100 KB gzipped initial bundle. Full mobile support. Press `?` in the app for keyboard shortcuts.
 
+ParetoADMET v0.1 is the 22-endpoint TDC ADMET ensemble in [`paretoadmet/`](paretoadmet/). Training code, Slurm templates, and five-seed test predictions live there; the 81,895 test predictions are also on [Hugging Face](https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions).
+
 ## Development
 
 ```bash

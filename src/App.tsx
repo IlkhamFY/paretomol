@@ -3,6 +3,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Content from './components/Content';
 import DocsPage from './components/DocsPage';
+import ParetoADMETPage from './components/ParetoADMETPage';
 import CopilotPanel from './components/CopilotPanel';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
 import type { Molecule, ParetoObjective, FormulaColumn } from './utils/types';
@@ -24,6 +25,18 @@ import { applyPropertyFilters } from './components/PropertyFilters';
 
 const VALID_TABS = ['pareto','admet-ai','egg','table','radar','scaffolds','chemspace','scoring','mpo','cliffs','compare','parallel','similarity','statistics'] as const;
 
+function writeParetoAdmetFlag(open: boolean) {
+  const params = new URLSearchParams(window.location.search);
+  params.delete('paretoadmet');
+  params.delete('docs');
+  const rest = params.toString();
+  if (open) {
+    window.history.replaceState(null, '', window.location.pathname + '?' + (rest ? `paretoadmet&${rest}` : 'paretoadmet'));
+  } else {
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+  }
+}
+
 export default function App() {
   const [molecules, setMolecules] = useState<Molecule[]>([]);
   const [selectedMolIdx, setSelectedMolIdx] = useState<number | null>(null);
@@ -37,6 +50,7 @@ export default function App() {
   const [admetPropNames, setAdmetPropNames] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(() => window.location.search.includes('docs'));
+  const [paretoAdmetOpen, setParetoAdmetOpen] = useState(() => new URLSearchParams(window.location.search).has('paretoadmet'));
   const [sidebarWidth, setSidebarWidth] = useState(380);
   const isDraggingRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -250,6 +264,8 @@ export default function App() {
       // Escape — close modals/panels in priority order; then clear substructure filter; then deselect
       if (e.key === 'Escape') {
         if (isCopilotOpen) { setIsCopilotOpen(false); return; }
+        if (paretoAdmetOpen) { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); return; }
+        if (docsOpen) { setDocsOpen(false); return; }
         if (sidebarOpen) { setSidebarOpen(false); return; }
         if (substructureFilter) { setSubstructureFilter(''); return; }
         setSelectedMolIdx(null);
@@ -338,7 +354,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, toggleTheme]);
+  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, toggleTheme, paretoAdmetOpen, docsOpen]);
 
   const handleADMETPredictions = (predictions: Map<string, Record<string, number>>) => {
     const admetKeys = new Set<string>();
@@ -590,7 +606,8 @@ export default function App() {
         onExportFigure={handleExportFigure}
         onExportManifest={() => { if (molecules.length > 0) { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } }}
         onCite={handleCite}
-        onDocs={() => setDocsOpen(true)}
+        onDocs={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); }}
+        onParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen(v => !v)}
       />
@@ -681,6 +698,7 @@ export default function App() {
             onExportScores={handleExportScores}
             onLoadExample={handleLoadExample}
             onOpenSidebar={() => setSidebarOpen(true)}
+            onOpenParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             showFDARef={showFDARef}
@@ -714,6 +732,7 @@ export default function App() {
 
       <KeyboardShortcuts isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {docsOpen && <DocsPage onClose={() => setDocsOpen(false)} />}
+      {paretoAdmetOpen && <ParetoADMETPage onClose={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); }} />}
 
       {/* Slide-out Copilot Panel */}
       <div
