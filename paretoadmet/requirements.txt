@@ -1,0 +1,9 @@
+numpy
+pandas
+scipy
+scikit-learn
+rdkit
+torch
+catboost
+lightgbm
+PyTDC

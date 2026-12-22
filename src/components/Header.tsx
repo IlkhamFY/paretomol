@@ -21,11 +21,12 @@ interface HeaderProps {
   onShareURL?: () => void;
   onCite?: () => void;
   onDocs?: () => void;
+  onParetoADMET?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
 }
 
-export default function Header({ moleculeCount, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto, onExportFigure, onExportSummaryReport, onExportManifest, onCite, onDocs, sidebarOpen, onToggleSidebar }: HeaderProps) {
+export default function Header({ moleculeCount, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto, onExportFigure, onExportSummaryReport, onExportManifest, onCite, onDocs, onParetoADMET, sidebarOpen, onToggleSidebar }: HeaderProps) {
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -62,6 +63,7 @@ export default function Header({ moleculeCount, onReset, onExportCSV, onExportJS
     { icon: <Download size={14} />, label: 'Export SDF (all)', onClick: onExportSDF },
     { icon: <Download size={14} />, label: 'Export JSON', onClick: onExportJSON },
     { icon: <FileText size={14} />, label: 'Cite', onClick: onCite },
+    { icon: <FileText size={14} />, label: 'ParetoADMET', onClick: onParetoADMET },
   ];
 
   return (
@@ -158,6 +160,14 @@ export default function Header({ moleculeCount, onReset, onExportCSV, onExportJS
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >
           {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+
+        {/* ParetoADMET */}
+        <button
+          onClick={onParetoADMET}
+          className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
+        >
+          ParetoADMET
         </button>
 
         {/* Docs */}

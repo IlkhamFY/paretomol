@@ -3,9 +3,10 @@ import { Upload, ArrowRight } from 'lucide-react';
 interface LandingPageProps {
   onLoadExample?: (key: string) => void;
   onOpenSidebar?: () => void;
+  onOpenParetoADMET?: () => void;
 }
 
-export default function LandingPage({ onLoadExample, onOpenSidebar }: LandingPageProps) {
+export default function LandingPage({ onLoadExample, onOpenSidebar, onOpenParetoADMET }: LandingPageProps) {
   return (
     <div className="flex flex-col items-center justify-center h-full overflow-y-auto px-5 py-8">
       <div className="max-w-[420px] w-full text-center">
@@ -38,6 +39,12 @@ export default function LandingPage({ onLoadExample, onOpenSidebar }: LandingPag
         <p className="text-[11px] text-[var(--text2)] opacity-40">
           100% client-side · no data leaves your browser · <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="underline hover:opacity-70">open source</a> · <a href="https://github.com/IlkhamFY/paretomol/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" className="underline hover:opacity-70">contribute</a>
         </p>
+        <button
+          onClick={onOpenParetoADMET}
+          className="mt-4 text-[12px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+        >
+          ParetoADMET v0.1: 8 / 22 TDC #1 endpoints
+        </button>
 
         <details className="mt-6 text-[12px] text-[var(--text2)] text-left">
           <summary className="cursor-pointer text-[var(--text)] font-medium select-none">What&apos;s new</summary>
