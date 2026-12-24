@@ -58,3 +58,65 @@ export function findBestCompromise(molecules: Molecule[], objectives: ParetoObje
   }
   return best;
 }
+
+export interface CompromiseRow {
+  index: number;
+  /** Euclidean distance to the ideal point in normalised objective space. */
+  distance: number;
+  /** Per-objective cost, 0 = best in the set, 1 = worst. Same order as `objectives`. */
+  costs: (number | null)[];
+  front: number | null;
+}
+
+/**
+ * Rank molecules by distance to the Utopia point across the active objectives.
+ *
+ * The front tells a chemist which compounds are not beaten; it does not say
+ * which to make. The Utopia distance does, and it is the one number that makes
+ * a front of forty compounds a shortlist of five. `front` is carried alongside
+ * so that a near-ideal but dominated compound is never mistaken for a
+ * non-dominated one.
+ *
+ * Normalisation spans the whole loaded set, not the front, so the costs stay
+ * comparable as fronts are peeled back.
+ */
+export function rankByUtopiaDistance(
+  molecules: Molecule[],
+  objectives: ParetoObjective[],
+  options: { maxFront?: number } = {},
+): CompromiseRow[] {
+  if (objectives.length === 0 || molecules.length === 0) return [];
+  const maxFront = options.maxFront ?? Infinity;
+
+  const ranges = objectives.map(({ key }) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const m of molecules) {
+      const v = molValue(m, key);
+      if (v === undefined) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    return { lo, hi };
+  });
+  if (!ranges.some(r => r.hi > r.lo)) return [];
+
+  const rows: CompromiseRow[] = [];
+  for (let i = 0; i < molecules.length; i++) {
+    const m = molecules[i];
+    if (m.paretoRank == null || m.paretoRank > maxFront) continue;
+    const costs: (number | null)[] = [];
+    let sumSq = 0;
+    for (let o = 0; o < objectives.length; o++) {
+      const { hi, lo } = ranges[o];
+      const v = molValue(m, objectives[o].key);
+      if (v === undefined || hi === lo) { costs.push(null); continue; }
+      const norm = (v - lo) / (hi - lo);
+      const cost = objectives[o].direction === 'min' ? norm : 1 - norm;
+      costs.push(cost);
+      sumSq += cost * cost;
+    }
+    rows.push({ index: i, distance: Math.sqrt(sumSq), costs, front: m.paretoRank });
+  }
+  rows.sort((a, b) => a.distance - b.distance);
+  return rows;
+}

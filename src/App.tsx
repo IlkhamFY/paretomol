@@ -6,6 +6,9 @@ import DocsPage from './components/DocsPage';
 import ParetoADMETPage from './components/ParetoADMETPage';
 import CopilotPanel from './components/CopilotPanel';
 import KeyboardShortcuts from './components/KeyboardShortcuts';
+import CommandPalette from './components/CommandPalette';
+import type { PaletteCommand } from './components/CommandPalette';
+import { MAX_PINS } from './components/PinnedCandidates';
 import type { Molecule, ParetoObjective, FormulaColumn } from './utils/types';
 import { DEFAULT_PARETO_OBJECTIVES, EXAMPLES } from './utils/types';
 import { parseFormula } from './utils/formula';
@@ -22,8 +25,10 @@ import { getInitialPayloadFromUrl, getInitialTabFromUrl, getShareableUrl } from 
 import { downloadCSV, downloadScoredCSV, downloadJSON, downloadSDF, downloadSDFPareto, downloadManifest } from './utils/export';
 import { clearSvgCache } from './utils/chem';
 import { applyPropertyFilters } from './components/PropertyFilters';
-
-const VALID_TABS = ['pareto','admet-ai','egg','table','radar','scaffolds','chemspace','scoring','mpo','cliffs','compare','parallel','similarity','statistics'] as const;
+import { VIEW_IDS, resolveViewId } from './utils/views';
+import { applyDecisionModel } from './utils/decisionModel';
+import type { Constraints } from './utils/decisionModel';
+import { BIBTEX } from './utils/citation';
 
 function writeParetoAdmetFlag(open: boolean) {
   const params = new URLSearchParams(window.location.search);
@@ -60,6 +65,22 @@ export default function App() {
   const toggleShortlist = useCallback((idx: number) => {
     setShortlist(prev => { const next = new Set(prev); if (next.has(idx)) next.delete(idx); else next.add(idx); return next; });
   }, []);
+  // Hard cutoffs and front depth belong to the decision, not to a single view,
+  // so they live here alongside the objectives they qualify.
+  const [constraints, setConstraints] = useState<Constraints>({});
+  const [frontDepth, setFrontDepth] = useState<number>(1);
+  const [pinned, setPinned] = useState<Set<number>>(new Set());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const togglePin = useCallback((idx: number) => {
+    setPinned(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else if (next.size < MAX_PINS) next.add(idx);
+      else return prev;
+      return next;
+    });
+  }, []);
+  const clearPins = useCallback(() => setPinned(new Set()), []);
   const [formulaColumns, setFormulaColumns] = useState<FormulaColumn[]>(() => {
     try {
       const saved = localStorage.getItem('molparetolab_formulas');
@@ -80,12 +101,7 @@ export default function App() {
   }, [formulaColumns]);
 
   // Lifted tab state so keyboard shortcuts can control it
-  const legacyTabMap: Record<string, string> = { histograms: 'statistics', boxplots: 'statistics', correlations: 'statistics' };
-  const [activeTab, setActiveTabRaw] = useState(() => {
-    const urlTab = getInitialTabFromUrl();
-    const resolved = urlTab ? (legacyTabMap[urlTab] ?? urlTab) : null;
-    return resolved && (VALID_TABS as readonly string[]).includes(resolved) ? resolved : 'pareto';
-  });
+  const [activeTab, setActiveTabRaw] = useState(() => resolveViewId(getInitialTabFromUrl()) ?? 'pareto');
   const setActiveTab = useCallback((tab: string) => startTransition(() => setActiveTabRaw(tab)), []);
   const [showFDARef, setShowFDARef] = useState(false);
   const { toggleTheme } = useTheme();
@@ -247,9 +263,17 @@ export default function App() {
   // Keyboard shortcuts: navigation, tab switching, actions
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Cmd/Ctrl+K reaches the palette from anywhere, including a text field.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen(v => !v);
+        return;
+      }
+
       // Don't intercept when typing in input/textarea/select or when shortcuts modal handles it
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (paletteOpen) return;
 
       // ? — toggle keyboard shortcuts help (works always)
       if (e.key === '?') {
@@ -272,8 +296,15 @@ export default function App() {
         return;
       }
 
-      // / — open AI Copilot
+      // / — open the command palette
       if (e.key === '/') {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+
+      // c — open the copilot
+      if (e.key === 'c') {
         e.preventDefault();
         setIsCopilotOpen(true);
         return;
@@ -320,23 +351,23 @@ export default function App() {
       if (e.key === '[' || e.key === ']') {
         e.preventDefault();
         if (molecules.length === 0) return;
-        const currentIdx = VALID_TABS.indexOf(activeTab as typeof VALID_TABS[number]);
+        const currentIdx = VIEW_IDS.indexOf(activeTab);
         if (currentIdx === -1) return;
         const newIdx = e.key === ']'
-          ? Math.min(currentIdx + 1, VALID_TABS.length - 1)
+          ? Math.min(currentIdx + 1, VIEW_IDS.length - 1)
           : Math.max(currentIdx - 1, 0);
-        setActiveTab(VALID_TABS[newIdx]);
+        setActiveTab(VIEW_IDS[newIdx]);
         return;
       }
 
-      // 1-9 — jump to tab 1-9; 0 — jump to last tab
+      // 1-9 jumps to view 1-9; 0 jumps to the last view
       if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         if (molecules.length === 0) return;
         const num = parseInt(e.key);
-        const idx = num === 0 ? VALID_TABS.length - 1 : num - 1;
-        if (idx >= 0 && idx < VALID_TABS.length) {
-          setActiveTab(VALID_TABS[idx]);
+        const idx = num === 0 ? VIEW_IDS.length - 1 : num - 1;
+        if (idx >= 0 && idx < VIEW_IDS.length) {
+          setActiveTab(VIEW_IDS[idx]);
         }
         return;
       }
@@ -354,7 +385,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, toggleTheme, paretoAdmetOpen, docsOpen]);
+  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, toggleTheme, paretoAdmetOpen, docsOpen, paletteOpen]);
 
   const handleADMETPredictions = (predictions: Map<string, Record<string, number>>) => {
     const admetKeys = new Set<string>();
@@ -541,9 +572,17 @@ export default function App() {
     setToast(`Figure exported (${canvases.length} charts)`);
   };
 
-  // Apply substructure + property range filters (on moleculesWithFormulas)
+  // Hard cutoffs are admissibility, not an objective: a molecule that misses one
+  // leaves the dominance relation altogether rather than being ranked against it.
+  const decision = useMemo(
+    () => applyDecisionModel(moleculesWithFormulas, paretoObjectives, constraints),
+    [moleculesWithFormulas, paretoObjectives, constraints],
+  );
+  const rankedMolecules = decision.molecules;
+
+  // Apply substructure + property range filters (on the ranked set)
   const filteredMolecules = useMemo<Molecule[]>(() => {
-    let result = moleculesWithFormulas;
+    let result = rankedMolecules;
     if (substructureFilter.trim() && result.length > 0) {
       const indices = filterBySubstructure(molecules, substructureFilter);
       const molSet = new Set(indices);
@@ -551,50 +590,68 @@ export default function App() {
     }
     result = applyPropertyFilters(result, propertyFilters);
     return result;
-  }, [molecules, moleculesWithFormulas, substructureFilter, propertyFilters]);
+  }, [molecules, rankedMolecules, substructureFilter, propertyFilters]);
 
   const handleCite = () => {
-    const citation = `@article{yabbarov2026paretomol,
-  author  = {Yabbarov, Ilkham and Vargas-Hernández, Rodrigo A.},
-  title   = {ParetoMol: A Free Web Application for Multi-Objective Pareto Analysis of Molecular Safety and Pharmacokinetics},
-  journal = {ChemRxiv},
-  year    = {2026},
-  doi     = {10.26434/chemrxiv.15002217/v1},
-  url     = {https://doi.org/10.26434/chemrxiv.15002217/v1},
-  note    = {Preprint}
-}`;
-    navigator.clipboard.writeText(citation).then(
+    navigator.clipboard.writeText(BIBTEX).then(
       () => setToast('BibTeX citation copied'),
       () => {
-        window.prompt('Copy BibTeX citation:', citation);
+        window.prompt('Copy BibTeX citation:', BIBTEX);
       }
     );
   };
 
+  const paletteCommands = useMemo<PaletteCommand[]>(() => [
+    { id: 'share', label: 'Copy shareable link', hint: 'URL', run: handleShareURL },
+    { id: 'cite', label: 'Copy BibTeX citation', hint: 'Cite', run: handleCite },
+    { id: 'csv', label: 'Export table as CSV', hint: 'Export', run: handleExportCSV },
+    { id: 'sdf', label: 'Export all molecules as SDF', hint: 'Export', run: () => { if (molecules.length > 0) { downloadSDF(molecules); setToast('SDF exported (all)'); } } },
+    { id: 'sdf-pareto', label: 'Export Pareto front as SDF', hint: 'Export', run: () => { const pareto = molecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(molecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } } },
+    { id: 'figure', label: 'Export figures as PNG', hint: 'Export', run: handleExportFigure },
+    { id: 'manifest', label: 'Export reproducibility manifest', hint: 'Export', run: () => { if (molecules.length > 0) { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } } },
+    { id: 'theme', label: 'Toggle light and dark mode', hint: 'd', run: toggleTheme },
+    { id: 'fda', label: `${showFDARef ? 'Hide' : 'Show'} the FDA reference overlay`, hint: 'f', run: () => setShowFDARef(v => !v) },
+    { id: 'copilot', label: 'Open the copilot', hint: 'c', run: () => setIsCopilotOpen(true) },
+    { id: 'pins', label: 'Clear pinned candidates', hint: `${pinned.size} pinned`, run: clearPins },
+    { id: 'docs', label: 'Open the documentation', run: () => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); } },
+    { id: 'paretoadmet', label: 'Open ParetoADMET', run: () => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); } },
+    { id: 'shortcuts', label: 'Show keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
+  ], [handleShareURL, handleExportCSV, handleExportFigure, molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, toggleTheme, showFDARef, pinned.size, clearPins]);
+
   return (
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface2)] border border-[var(--accent)] rounded-md text-sm text-[var(--text)] shadow-lg animate-fade-in">
+        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--bg)] border border-[var(--ink)] text-[13px] text-[var(--text)]">
           {toast}
         </div>
       )}
       {sessionToast && molecules.length === 0 && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 bg-[var(--surface2)] border border-[var(--border-10)] rounded-lg text-[13px] text-[var(--text)] shadow-lg animate-fade-in flex items-center gap-3">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] pl-4 pr-2 py-1 bg-[var(--bg)] border border-[var(--ink)] text-[13px] text-[var(--text)] flex items-center gap-3">
           <span>Resume previous session? ({sessionToast.molCount} molecules, {sessionToast.time})</span>
           <button
             onClick={restoreSession}
-            className="px-3 py-1 bg-[var(--accent)] text-white rounded text-[12px] font-medium hover:opacity-90 transition-opacity"
+            className="ctl-sm px-3 bg-[var(--ink)] text-[var(--bg)] text-[13px] font-semibold"
           >
             Restore
           </button>
           <button
             onClick={dismissSession}
-            className="px-2 py-1 text-[var(--text2)] hover:text-[var(--text)] text-[12px] transition-colors"
+            className="ctl-sm px-2 text-[var(--text2)] hover:text-[var(--text-heading)] text-[13px]"
           >
             Dismiss
           </button>
         </div>
       )}
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={paletteCommands}
+        onSelectView={setActiveTab}
+        molecules={rankedMolecules}
+        onSelectMolecule={idx => { setSelectedMolIdx(idx); if (window.innerWidth < 768) setSidebarOpen(false); }}
+        onLoadExample={handleLoadExample}
+        hasMolecules={molecules.length > 0}
+      />
       <Header
         moleculeCount={filteredMolecules.length}
         onReset={() => { setMolecules([]); setSelectedMolIdx(null); setCompareIndices([]); setSubstructureFilter(''); setPropertyFilters({}); clearSvgCache(); window.history.replaceState(null, '', window.location.pathname); }}
@@ -608,6 +665,7 @@ export default function App() {
         onCite={handleCite}
         onDocs={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); }}
         onParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
+        onOpenPalette={() => setPaletteOpen(true)}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen(v => !v)}
       />
@@ -629,7 +687,7 @@ export default function App() {
           style={{ ['--sidebar-w' as string]: `${sidebarWidth}px` } as React.CSSProperties}
         >
           <Sidebar
-            molecules={moleculesWithFormulas}
+            molecules={rankedMolecules}
             setMolecules={setMolecules}
             selectedMolIdx={selectedMolIdx}
             setSelectedMolIdx={(idx) => { setSelectedMolIdx(idx); }}
@@ -699,6 +757,7 @@ export default function App() {
             onLoadExample={handleLoadExample}
             onOpenSidebar={() => setSidebarOpen(true)}
             onOpenParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
+            onOpenPalette={() => setPaletteOpen(true)}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             showFDARef={showFDARef}
@@ -708,25 +767,35 @@ export default function App() {
             toggleShortlist={toggleShortlist}
             formulaColumns={formulaColumns}
             setFormulaColumns={setFormulaColumns}
+            setParetoObjectives={setParetoObjectives}
+            constraints={constraints}
+            setConstraints={setConstraints}
+            frontDepth={frontDepth}
+            setFrontDepth={setFrontDepth}
+            excludedBy={decision.excludedBy}
+            excludedCount={decision.excluded.length}
+            pinned={pinned}
+            togglePin={togglePin}
+            clearPins={clearPins}
           />
         </div>
       </main>
 
       <button
         onClick={() => setIsCopilotOpen(true)}
-        className="fixed bottom-6 right-6 w-12 h-12 bg-[var(--surface2)] border border-[var(--border-10)] rounded-full flex items-center justify-center text-base font-semibold text-[var(--text)] hover:bg-[var(--accent)] hover:border-transparent hover:text-[var(--text-heading)] transition-all z-40 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#5F7367]/50"
-        title="AI Copilot ( / )"
+        className="ctl fixed bottom-6 right-6 w-11 h-11 bg-[var(--bg)] border border-[var(--ink)] text-[13px] font-semibold text-[var(--text-heading)] hover:bg-[var(--ink)] hover:text-[var(--bg)] z-40"
+        title="Copilot (c)"
       >
         AI
       </button>
 
-      {/* Keyboard shortcuts hint — bottom left, only on desktop */}
+      {/* Keyboard shortcuts hint, bottom left, desktop only */}
       <button
         onClick={() => setShortcutsOpen(true)}
-        className="hidden md:flex fixed bottom-6 left-6 items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-[var(--text2)]/40 hover:text-[var(--text2)] bg-[var(--surface2)]/50 border border-[var(--border-5)] rounded-md transition-colors z-40"
+        className="hidden md:inline-flex ctl-sm fixed bottom-6 left-6 gap-1.5 px-2 text-[10px] text-[var(--text-dim)] hover:text-[var(--text2)] bg-[var(--bg)] border border-[var(--border-10)] z-40"
         title="Keyboard shortcuts"
       >
-        <kbd className="text-[10px] font-mono bg-[var(--surface2)] px-1 py-0.5 rounded border border-[var(--border-10)]">?</kbd>
+        <kbd className="text-[10px] font-mono border border-[var(--border-10)] px-1">?</kbd>
         <span>Shortcuts</span>
       </button>
 

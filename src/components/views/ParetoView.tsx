@@ -16,13 +16,14 @@ import {
 } from 'chart.js';
 import type { Molecule, ParetoObjective } from '../../utils/types';
 import { DRUG_FILTERS } from '../../utils/types';
-import { findBestCompromise } from '../../utils/paretoKnee';
+import type { Constraints } from '../../utils/decisionModel';
 import { readFront } from '../../utils/paretoNarrative';
 import { nearestBetterAnalog } from '../../utils/designHint';
 import type { FDADrug } from '../../utils/fda_reference';
 import { PROP_TO_FDA } from '../../utils/fda_reference';
 import { getMolSvg } from '../../utils/chem';
 import { useTheme } from '../../contexts/ThemeContext';
+import ParetoDecisionPanel, { labelFor } from '../ParetoDecisionPanel';
 
 ChartJS.register(
   LinearScale,
@@ -60,29 +61,39 @@ const DEFAULT_AXES: ScatterAxes[] = [
   { x: 'LogP', y: 'FrCSP3' },
 ];
 
-// Plottable axes, labelled like the rest of the app. The make-ability / cost
-// metrics (synth.-complexity estimate, Ertl SA score, vendor count) are grouped
-// first so they read as first-class objectives, not raw keys buried in a list.
 const PHYS_KEYS = ['MW', 'LogP', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED'];
-const AXIS_LABELS: Record<string, string> = {
-  SC: 'Synth. (est., untrained)', SA_Score: 'SA score', RAScore: 'RAScore', SCScore: 'SCScore', Vendors: 'Vendors', ZincCatalogs: 'ZINC catalogs', Price: 'Price ($/g)',
-  MW: 'MW', LogP: 'LogP', TPSA: 'TPSA', HBD: 'HBD', HBA: 'HBA', RotBonds: 'RotB', FrCSP3: 'Fsp³', QED: 'QED',
-};
-const labelFor = (k: string) => AXIS_LABELS[k] ?? k;
 
-const FILTER_COLORS: Record<string, string> = {
-  lipinski: '#22c55e',
-  veber: '#22c55e',
-  ghose: '#22c55e',
-  leadlike: '#22c55e',
-};
+/** Reads a CSS token at draw time so the canvas follows the theme. */
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
-function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, customPropNames = [], paretoObjectives = [] }: { molecules: Molecule[]; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; customPropNames?: string[]; paretoObjectives?: ParetoObjective[] }) {
-  // Best-compromise ("knee") molecule across the active objectives — the one to pick.
-  const knee = useMemo(() => findBestCompromise(molecules, paretoObjectives), [molecules, paretoObjectives]);
+interface ParetoViewProps {
+  molecules: Molecule[];
+  onSelectMolecule?: (idx: number) => void;
+  selectedMolIdx?: number | null;
+  fdaData?: FDADrug[];
+  customPropNames?: string[];
+  paretoObjectives?: ParetoObjective[];
+  setParetoObjectives?: (o: ParetoObjective[]) => void;
+  constraints?: Constraints;
+  setConstraints?: (c: Constraints) => void;
+  frontDepth?: number;
+  setFrontDepth?: (d: number) => void;
+  excludedBy?: Record<string, number>;
+  excludedCount?: number;
+  pinned?: Set<number>;
+  onTogglePin?: (idx: number) => void;
+}
+
+function ParetoView({
+  molecules, onSelectMolecule, selectedMolIdx, fdaData, customPropNames = [], paretoObjectives = [],
+  setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
+  excludedBy = {}, excludedCount = 0, pinned, onTogglePin,
+}: ParetoViewProps) {
   // Deterministic "reading" of the front: size, objectives, sharpest trade-off.
   const reading = useMemo(() => readFront(molecules, paretoObjectives), [molecules, paretoObjectives]);
-  // Analysis -> design: nearest structural analog that dominates the selected molecule.
+  // Analysis to design: nearest structural analog that dominates the selection.
   const designHint = useMemo(
     () => (selectedMolIdx != null ? nearestBetterAnalog(molecules, selectedMolIdx, paretoObjectives) : null),
     [molecules, selectedMolIdx, paretoObjectives],
@@ -93,18 +104,17 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const visibleAxes = showAll ? axes : axes.slice(0, 2);
 
-  // Grouped, human-labelled axis options — make-ability & cost surfaced first,
-  // then physicochemical, then any ADMET / imported columns that are present.
   const axisGroups = useMemo(() => {
     const has = (k: string) => customPropNames.includes(k);
     const makeCost = ['SC', ...(has('SA_Score') ? ['SA_Score'] : []), ...(has('RAScore') ? ['RAScore'] : []), ...(has('SCScore') ? ['SCScore'] : []), ...(has('Price') ? ['Price'] : []), ...(has('Vendors') ? ['Vendors'] : []), ...(has('ZincCatalogs') ? ['ZincCatalogs'] : [])];
     const other = customPropNames.filter(k => k !== 'SA_Score' && k !== 'RAScore' && k !== 'SCScore' && k !== 'Vendors' && k !== 'ZincCatalogs' && k !== 'Price');
     return [
-      { label: 'Make-ability & cost', keys: makeCost },
+      { label: 'Make-ability and cost', keys: makeCost },
       { label: 'Physicochemical', keys: PHYS_KEYS },
-      ...(other.length ? [{ label: 'ADMET & data', keys: other }] : []),
+      ...(other.length ? [{ label: 'ADMET and imported data', keys: other }] : []),
     ];
   }, [customPropNames]);
+
   const renderAxisOptions = () => axisGroups.map(g => (
     <optgroup key={g.label} label={g.label}>
       {g.keys.map(k => <option key={k} value={k}>{labelFor(k)}</option>)}
@@ -119,7 +129,6 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
     });
   };
 
-  const activeColor = activeFilter ? FILTER_COLORS[activeFilter] ?? '#22c55e' : '#22c55e';
   const activeLabel = activeFilter
     ? (DRUG_FILTERS[activeFilter as keyof typeof DRUG_FILTERS] as { label: string }).label
     : 'Filter';
@@ -128,161 +137,170 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
     : false;
 
   return (
-    <div className="space-y-4">
-      {/* Filters — segmented control style (not action buttons) */}
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-[11px] text-[var(--text2)] py-1">Overlay:</span>
-        <div className="flex items-center flex-wrap bg-[var(--surface2)] border border-[var(--border-5)] rounded-md overflow-hidden">
-          <button
-            onClick={() => setActiveFilter(null)}
-            className={`px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              activeFilter === null
-                ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            None
-          </button>
-          {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => {
-            const isActive = activeFilter === fname;
-            const color = FILTER_COLORS[fname] ?? '#22c55e';
-            return (
-              <button
-                key={fname}
-                onClick={() => setActiveFilter(isActive ? null : fname)}
-                title={(fdef as any).desc}
-                className={`px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
-                }`}
-                style={isActive ? { backgroundColor: color, color: '#fff' } : undefined}
-              >
-                {fdef.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="space-y-5">
+      {setParetoObjectives && setConstraints && setFrontDepth && (
+        <ParetoDecisionPanel
+          molecules={molecules}
+          customPropNames={customPropNames}
+          objectives={paretoObjectives}
+          setObjectives={setParetoObjectives}
+          constraints={constraints}
+          setConstraints={setConstraints}
+          frontDepth={frontDepth}
+          setFrontDepth={setFrontDepth}
+          excludedBy={excludedBy}
+          excludedCount={excludedCount}
+          selectedMolIdx={selectedMolIdx}
+          onSelectMolecule={onSelectMolecule}
+          pinned={pinned}
+          onTogglePin={onTogglePin}
+        />
+      )}
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text2)] mb-4">
-        {activeFilter && (
-          <>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: activeColor }} /> {activeLabel} Pass
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-0 h-0 border-l-[6px] border-r-[6px] border-b-[10px] border-l-transparent border-r-transparent border-b-[#ef4444]" /> {activeLabel} Fail
-            </div>
-          </>
-        )}
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full border-2 border-[#fbbf24] bg-transparent" /> Pareto-optimal
-        </div>
-        {fdaData && (
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#6b7280]" /> FDA reference ({fdaData.length})
-          </div>
-        )}
-        {activeFilter && allPass && (
-          <span className="text-[11px] text-[var(--text2)]/70 italic">All molecules pass {activeLabel}</span>
-        )}
-      </div>
-
-      {/* Reading — a deterministic narration of the front */}
+      {/* Reading: a deterministic narration of the front. */}
       {reading && (
-        <p className="text-[12px] text-[var(--text2)] leading-relaxed">
-          <span className="text-[var(--text-heading)] font-medium">{reading.paretoCount}</span> of {reading.total} compounds are Pareto-optimal across {reading.objectiveKeys.length} objective{reading.objectiveKeys.length === 1 ? '' : 's'} ({reading.objectiveKeys.map(labelFor).join(', ')}).
-          {reading.tradeoff && <> Sharpest trade-off: <span className="text-[var(--text)]">{labelFor(reading.tradeoff.a)}</span> vs <span className="text-[var(--text)]">{labelFor(reading.tradeoff.b)}</span> <span className="text-[var(--text2)]/60">(r&nbsp;=&nbsp;{reading.tradeoff.r.toFixed(2)})</span>.</>}
+        <p className="text-[13px] text-[var(--text)] leading-relaxed max-w-[90ch]">
+          <span className="font-semibold text-[var(--text-heading)]">{reading.paretoCount}</span> of {reading.total} compounds
+          are Pareto-optimal across {reading.objectiveKeys.length} objective{reading.objectiveKeys.length === 1 ? '' : 's'}
+          {' ('}{reading.objectiveKeys.map(labelFor).join(', ')}{').'}
+          {reading.tradeoff && <> Sharpest trade-off: <span className="font-semibold text-[var(--text-heading)]">{labelFor(reading.tradeoff.a)}</span> against <span className="font-semibold text-[var(--text-heading)]">{labelFor(reading.tradeoff.b)}</span> <span className="font-mono text-[var(--text2)]">(r&nbsp;=&nbsp;{reading.tradeoff.r.toFixed(2)})</span>.</>}
         </p>
       )}
 
-      {/* Best compromise (knee) — the Pareto-optimal molecule nearest the ideal */}
-      {knee && molecules[knee.index] && (
-        <button
-          onClick={() => onSelectMolecule?.(knee.index)}
-          title="The Pareto-optimal molecule closest to the ideal across all active objectives — click to select and locate it on the plots"
-          className={`w-full flex items-center justify-between gap-3 text-left px-3 py-2 rounded-md border transition-colors ${
-            selectedMolIdx === knee.index
-              ? 'bg-[#5F7367]/10 border-[#5F7367]/40'
-              : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--accent)]'
-          }`}
-        >
-          <span className="text-[12px] min-w-0 truncate">
-            <span className="uppercase tracking-[1px] text-[10px] text-[var(--text2)]/70 mr-2">Best compromise</span>
-            <span className="text-[var(--text-heading)] font-medium">{molecules[knee.index].name.replace(/_/g, ' ')}</span>
-            <span className="text-[var(--text2)]"> — nearest the ideal across {knee.nObjectives} objective{knee.nObjectives === 1 ? '' : 's'}</span>
-          </span>
-          <span className="text-[11px] text-[var(--accent)] shrink-0">{selectedMolIdx === knee.index ? 'selected' : 'select'}</span>
-        </button>
-      )}
-
-      {/* Analysis -> design: nearest better analog for a dominated selection */}
+      {/* Nearest better analog for a dominated selection. */}
       {selectedMolIdx != null && molecules[selectedMolIdx] && designHint && molecules[designHint.index] && (
-        <p className="text-[12px] text-[var(--text2)] leading-relaxed">
-          To improve <span className="text-[var(--text-heading)] font-medium">{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>: its nearest better analog is{' '}
+        <p className="text-[13px] text-[var(--text)] leading-relaxed max-w-[90ch]">
+          To improve <span className="font-semibold text-[var(--text-heading)]">{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>, its nearest better analog is{' '}
           <button
             onClick={() => onSelectMolecule?.(designHint.index)}
-            className="text-[var(--accent)] hover:underline font-medium"
+            className="text-[var(--accent-text)] hover:underline font-semibold"
           >
             {molecules[designHint.index].name.replace(/_/g, ' ')}
           </button>{' '}
-          <span className="text-[var(--text2)]/70">(Tanimoto {designHint.tanimoto.toFixed(2)})</span> — it dominates the selection{designHint.betterOn.length > 0 && <>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></>}.
+          <span className="font-mono text-[var(--text2)]">(Tanimoto {designHint.tanimoto.toFixed(2)})</span>, which dominates the selection{designHint.betterOn.length > 0 && <>, better on <span className="font-semibold text-[var(--text-heading)]">{designHint.betterOn.map(labelFor).join(', ')}</span></>}.
         </p>
       )}
 
-      {/* Grid */}
-      <div className={`grid gap-4 ${expandedIdx !== null ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'}`}>
+      {/* Overlay picker and legend, on one quiet rule. */}
+      <div className="border-t border-[var(--border-10)] pt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="flex items-center gap-1">
+          <span className="text-[13px] text-[var(--text2)] mr-1">Overlay</span>
+          <button
+            onClick={() => setActiveFilter(null)}
+            aria-pressed={activeFilter === null}
+            className={`ctl-sm px-2 text-[13px] ${activeFilter === null ? 'bg-[var(--ink)] text-[var(--bg)]' : 'text-[var(--text2)] hover:text-[var(--text-heading)]'}`}
+          >
+            None
+          </button>
+          {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => (
+            <button
+              key={fname}
+              onClick={() => setActiveFilter(activeFilter === fname ? null : fname)}
+              aria-pressed={activeFilter === fname}
+              title={(fdef as { desc?: string }).desc}
+              className={`ctl-sm px-2 text-[13px] ${activeFilter === fname ? 'bg-[var(--ink)] text-[var(--bg)]' : 'text-[var(--text2)] hover:text-[var(--text-heading)]'}`}
+            >
+              {fdef.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Shape carries the meaning; colour only repeats it. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[var(--text2)]">
+          {activeFilter && (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--blue-mark)]" aria-hidden="true" /> {activeLabel} pass
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-0 h-0 border-l-[5px] border-r-[5px] border-b-[9px] border-l-transparent border-r-transparent border-b-[var(--red-mark)]" aria-hidden="true" /> {activeLabel} fail
+              </span>
+            </>
+          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded-full border-2 border-[var(--ink)]" aria-hidden="true" /> front 1
+          </span>
+          {frontDepth > 1 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-full border-2 border-dashed border-[var(--border-20)]" aria-hidden="true" /> front 2 and deeper, numbered
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 border-2 border-[var(--accent)]" aria-hidden="true" /> selected
+          </span>
+          {fdaData && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[var(--border-20)]" aria-hidden="true" /> FDA reference ({fdaData.length})
+            </span>
+          )}
+          {activeFilter && allPass && <span>All molecules pass {activeLabel}</span>}
+        </div>
+      </div>
+
+      {/* Plot grid: framed by a single rule, not by a card. */}
+      <div className={`grid gap-6 ${expandedIdx !== null ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'}`}>
         {visibleAxes.map((axis, i) => {
           if (expandedIdx !== null && expandedIdx !== i) return null;
           return (
-          <div key={`${axis.x}-${axis.y}-${i}`} className={`bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-col min-w-0 ${expandedIdx === i ? 'h-[560px]' : 'h-[380px]'}`}>
-            <div className="flex justify-between items-center gap-2 mb-4 min-w-0">
-              <div className="text-[13px] font-medium min-w-0 truncate shrink" title={`${labelFor(axis.x)} vs ${labelFor(axis.y)}`}>{labelFor(axis.x)} vs {labelFor(axis.y)}</div>
-              <div className="flex gap-2 items-center text-[11px] shrink-0">
-                <label className="flex items-center gap-1 text-[var(--text2)]">
-                  X:
-                  <select
-                    value={axis.x as string}
-                    onChange={e => handleAxisChange(i, 'x', e.target.value as any)}
-                    className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
+            <div key={`${axis.x}-${axis.y}-${i}`} className={`flex flex-col min-w-0 border-t border-[var(--ink)] pt-2 ${expandedIdx === i ? 'h-[580px]' : 'h-[400px]'}`}>
+              <div className="flex justify-between items-center gap-2 mb-3 min-w-0">
+                <h3 className="text-[16px] font-semibold min-w-0 truncate shrink text-[var(--text-heading)]">
+                  {labelFor(axis.x)} against {labelFor(axis.y)}
+                </h3>
+                <div className="flex gap-2 items-center text-[13px] shrink-0">
+                  <label className="flex items-center gap-1 text-[var(--text2)]">
+                    X
+                    <select
+                      value={axis.x}
+                      onChange={e => handleAxisChange(i, 'x', e.target.value)}
+                      className="ctl-sm bg-transparent border border-[var(--border-10)] px-1.5 text-[var(--text)] max-w-[130px] truncate"
+                    >
+                      {renderAxisOptions()}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 text-[var(--text2)]">
+                    Y
+                    <select
+                      value={axis.y}
+                      onChange={e => handleAxisChange(i, 'y', e.target.value)}
+                      className="ctl-sm bg-transparent border border-[var(--border-10)] px-1.5 text-[var(--text)] max-w-[130px] truncate"
+                    >
+                      {renderAxisOptions()}
+                    </select>
+                  </label>
+                  <button
+                    onClick={() => setExpandedIdx(expandedIdx === i ? null : i)}
+                    className="ctl-sm w-8 text-[var(--text2)] hover:text-[var(--text-heading)]"
+                    title={expandedIdx === i ? 'Collapse' : 'Expand'}
                   >
-                    {renderAxisOptions()}
-                  </select>
-                </label>
-                <label className="flex items-center gap-1 text-[var(--text2)]">
-                  Y:
-                  <select
-                    value={axis.y as string}
-                    onChange={e => handleAxisChange(i, 'y', e.target.value as any)}
-                    className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
-                  >
-                    {renderAxisOptions()}
-                  </select>
-                </label>
-                <button
-                  onClick={() => setExpandedIdx(expandedIdx === i ? null : i)}
-                  className="ml-1 p-1 text-[var(--text2)] hover:text-[var(--text)] rounded hover:bg-[var(--border-5)] transition-colors"
-                  title={expandedIdx === i ? 'Collapse' : 'Expand'}
-                >
-                  {expandedIdx === i ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                </button>
+                    {expandedIdx === i ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 relative min-w-0 min-h-0">
+                <ScatterChart
+                  key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`}
+                  molecules={molecules}
+                  xKey={axis.x}
+                  yKey={axis.y}
+                  activeFilter={activeFilter}
+                  onSelectMolecule={onSelectMolecule}
+                  selectedMolIdx={selectedMolIdx}
+                  fdaData={fdaData}
+                  frontDepth={frontDepth}
+                  pinned={pinned}
+                />
               </div>
             </div>
-            <div className="flex-1 relative min-w-0 min-h-0">
-               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} />
-            </div>
-          </div>
           );
         })}
       </div>
 
       <button
         onClick={() => setShowAll(!showAll)}
-        className="text-[var(--text2)] text-[12px] underline hover:text-[var(--text)] mt-2 block mx-auto py-2"
+        className="ctl px-2 text-[13px] text-[var(--text2)] underline underline-offset-4 hover:text-[var(--text-heading)]"
       >
-        {showAll ? 'Show fewer' : 'Show all 6 plots'}
+        {showAll ? 'Show fewer plots' : 'Show all 6 plots'}
       </button>
     </div>
   );
@@ -298,46 +316,27 @@ interface PointData {
   paretoRank: number | null;
 }
 
-function buildAnnotations(xKey: string, yKey: string): Record<string, any> {
-  const annotations: Record<string, any> = {};
-  const xThresh = LIPINSKI_THRESHOLDS[xKey];
-  const yThresh = LIPINSKI_THRESHOLDS[yKey];
-  const isDark = document.documentElement.classList.contains('dark');
-  const labelBg = isDark ? 'rgba(26,25,24,0.8)' : 'rgba(255,255,255,0.85)';
-  const labelColor = isDark ? 'rgba(234, 179, 8, 0.5)' : 'rgba(180, 130, 0, 0.7)';
-  if (xThresh) {
-    annotations['xThreshold'] = {
+function buildAnnotations(xKey: string, yKey: string): Record<string, unknown> {
+  const annotations: Record<string, unknown> = {};
+  const rule = token('--border-20');
+  const labelColor = token('--text2');
+  const labelBg = token('--bg');
+  for (const [axis, key] of [['x', xKey], ['y', yKey]] as const) {
+    const thresh = LIPINSKI_THRESHOLDS[key];
+    if (!thresh) continue;
+    annotations[`${axis}Threshold`] = {
       type: 'line',
-      scaleID: 'x',
-      value: xThresh.value,
-      borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
+      scaleID: axis,
+      value: thresh.value,
+      borderColor: rule,
       borderWidth: 1,
-      borderDash: [6, 4],
+      borderDash: [4, 4],
       label: {
         display: true,
-        content: xThresh.label,
+        content: thresh.label,
         position: 'end',
         color: labelColor,
-        font: { size: 9 },
-        backgroundColor: labelBg,
-        padding: 3,
-      },
-    };
-  }
-  if (yThresh) {
-    annotations['yThreshold'] = {
-      type: 'line',
-      scaleID: 'y',
-      value: yThresh.value,
-      borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
-      borderWidth: 1,
-      borderDash: [6, 4],
-      label: {
-        display: true,
-        content: yThresh.label,
-        position: 'end',
-        color: labelColor,
-        font: { size: 9 },
+        font: { size: 10, family: "'JetBrains Mono', monospace" },
         backgroundColor: labelBg,
         padding: 3,
       },
@@ -352,12 +351,21 @@ function getMolPropValue(m: Molecule, key: string): number {
   return m.customProps?.[key] ?? 0;
 }
 
-function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[] }) {
+function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth, pinned }: {
+  molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null;
+  onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[];
+  frontDepth: number; pinned?: Set<number>;
+}) {
   useTheme(); // subscribe so CSS variables and annotations re-read on theme toggle
   const chartRef = useRef<any>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
   selectedMolIdxRef.current = selectedMolIdx;
+  const frontDepthRef = useRef(frontDepth);
+  frontDepthRef.current = frontDepth;
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
   const [isZoomed, setIsZoomed] = useState(false);
+
   const data = useMemo(() => {
     const passData: PointData[] = [];
     const failData: PointData[] = [];
@@ -371,18 +379,16 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
         paretoRank: m.paretoRank,
       };
       if (activeFilter) {
-        const pass = m.filters[activeFilter]?.pass ?? false;
-        if (pass) passData.push(pt);
+        if (m.filters[activeFilter]?.pass ?? false) passData.push(pt);
         else failData.push(pt);
       } else {
         passData.push(pt);
       }
     });
 
-    // FDA reference dots
-    const fdaXKey = PROP_TO_FDA[xKey as string];
-    const fdaYKey = PROP_TO_FDA[yKey as string];
-    const fdaPoints: { x: number; y: number; label: string; molIndex: number; paretoRank: null }[] = [];
+    const fdaXKey = PROP_TO_FDA[xKey];
+    const fdaYKey = PROP_TO_FDA[yKey];
+    const fdaPoints: PointData[] = [];
     if (fdaData && fdaXKey && fdaYKey) {
       fdaData.forEach((drug, i) => {
         const xVal = drug[fdaXKey as keyof FDADrug] as number | undefined;
@@ -395,15 +401,14 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
     return {
       datasets: [
-        // FDA reference layer (drawn first = behind user molecules)
         ...(fdaPoints.length > 0
           ? [{
-              label: 'FDA Reference',
+              label: 'FDA reference',
               data: fdaPoints,
-              backgroundColor: 'rgba(107,114,128,0.25)',
-              borderColor: 'rgba(107,114,128,0.35)',
+              backgroundColor: 'rgba(130,130,130,0.22)',
+              borderColor: 'rgba(130,130,130,0.35)',
               borderWidth: 0.5,
-              pointRadius: 4,
+              pointRadius: 3.5,
               pointHoverRadius: 5,
               pointStyle: 'circle' as const,
               order: 2,
@@ -412,26 +417,24 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
         {
           label: 'Pass',
           data: passData,
-          backgroundColor: activeFilter ? 'rgba(34,197,94,0.7)' : 'rgba(120,143,129,0.7)',
+          backgroundColor: activeFilter ? 'rgba(0,114,178,0.78)' : 'rgba(0,114,178,0.65)',
           borderColor: 'transparent',
-          pointRadius: 8,
-          pointHoverRadius: 10,
+          pointRadius: 7,
+          pointHoverRadius: 9,
           pointStyle: 'circle' as const,
           order: 1,
         },
         ...(failData.length > 0
-          ? [
-              {
-                label: 'Fail',
-                data: failData,
-                backgroundColor: 'rgba(239,68,68,0.7)',
-                borderColor: 'transparent',
-                pointRadius: 8,
-                pointHoverRadius: 10,
-                pointStyle: 'triangle' as const,
-                order: 1,
-              },
-            ]
+          ? [{
+              label: 'Fail',
+              data: failData,
+              backgroundColor: 'rgba(213,94,0,0.82)',
+              borderColor: 'transparent',
+              pointRadius: 8,
+              pointHoverRadius: 10,
+              pointStyle: 'triangle' as const,
+              order: 1,
+            }]
           : []),
       ],
     };
@@ -439,20 +442,22 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  // Force chart redraw when selection changes
   useEffect(() => {
-    if (chartRef.current) {
-      chartRef.current.update('none'); // 'none' = no animation
-    }
-  }, [selectedMolIdx]);
+    chartRef.current?.update('none');
+  }, [selectedMolIdx, frontDepth, pinned]);
 
-  // Custom plugin: gold ring for Pareto-optimal + teal pulse for selected
-  // Uses ref so the plugin instance is stable but always reads latest selection
+  // Front membership is drawn as a ring whose dash pattern and numeral give the
+  // front index, so the layering survives greyscale printing and colour blindness.
   const customPlugin = useMemo(() => ({
     id: 'paretoRing',
     afterDatasetsDraw(chart: any) {
       const ctx = chart.ctx as CanvasRenderingContext2D;
       const selIdx = selectedMolIdxRef.current;
+      const depth = frontDepthRef.current;
+      const pins = pinnedRef.current;
+      const ink = token('--ink');
+      const muted = token('--border-20');
+      const accent = token('--accent');
       const { left, top, width, height } = chart.chartArea;
       ctx.save();
       ctx.beginPath();
@@ -466,33 +471,47 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
         meta.data.forEach((element: any, idx: number) => {
           const raw = dataset.data[idx] as PointData | undefined;
           if (!raw) return;
-
           const ex = element.x as number;
           const ey = element.y as number;
+          const rank = raw.paretoRank;
 
-          if (raw.paretoRank === 1) {
+          if (rank != null && rank <= depth) {
             ctx.beginPath();
-            ctx.arc(ex, ey, 12, 0, Math.PI * 2);
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2.5;
+            ctx.arc(ex, ey, 11, 0, Math.PI * 2);
+            ctx.strokeStyle = rank === 1 ? ink : muted;
+            ctx.lineWidth = rank === 1 ? 2 : 1.5;
+            ctx.setLineDash(rank === 1 ? [] : rank === 2 ? [4, 3] : [1.5, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            if (depth > 1) {
+              ctx.fillStyle = rank === 1 ? ink : muted;
+              ctx.font = "600 9px 'JetBrains Mono', monospace";
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(rank), ex + 13, ey - 9);
+            }
+          }
+
+          if (pins && raw.molIndex >= 0 && pins.has(raw.molIndex)) {
+            ctx.beginPath();
+            ctx.rect(ex - 13, ey - 13, 26, 26);
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 1;
             ctx.stroke();
           }
 
           if (selIdx != null && raw.molIndex === selIdx) {
             ctx.beginPath();
-            ctx.arc(ex, ey, 15, 0, Math.PI * 2);
-            ctx.strokeStyle = '#2dd4bf';
+            ctx.rect(ex - 9, ey - 9, 18, 18);
+            ctx.strokeStyle = accent;
             ctx.lineWidth = 2;
-            ctx.setLineDash([4, 3]);
             ctx.stroke();
-            ctx.setLineDash([]);
           }
         });
       }
 
       ctx.restore();
     },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
   return (
@@ -500,13 +519,13 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
       <div
         ref={tooltipRef}
         id="pareto-tooltip"
-        className="absolute z-10 pointer-events-none hidden md:block px-3 py-2 bg-[var(--bg)] border border-[var(--border-10)] rounded-lg shadow-xl text-left max-w-[220px]"
+        className="absolute z-10 pointer-events-none hidden md:block px-3 py-2 bg-[var(--bg)] border border-[var(--ink)] text-left max-w-[220px]"
         style={{ opacity: 0 }}
       />
       {isZoomed && (
         <button
           onClick={() => { chartRef.current?.resetZoom(); setIsZoomed(false); }}
-          className="absolute top-2 right-2 z-20 px-2 py-1 text-[10px] font-medium bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
+          className="absolute top-1 right-1 z-20 ctl-sm px-2 text-[10px] bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--ink)]"
         >
           Reset zoom
         </button>
@@ -533,9 +552,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           },
           plugins: {
             legend: { display: false },
-            annotation: {
-              annotations: buildAnnotations(xKey as string, yKey as string),
-            },
+            annotation: { annotations: buildAnnotations(xKey, yKey) as any },
             tooltip: {
               enabled: false,
               external(context: unknown) {
@@ -557,39 +574,30 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                 if (m) {
                   const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(m.smiles))));
                   el.innerHTML = `
-                    <div class="text-[12px]">
+                    <div class="text-[13px]">
                       <div class="font-semibold text-[var(--text-heading)] mb-1">${(m.name || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[var(--text2)] mb-2">${xKey}: ${getMolPropValue(m, xKey).toFixed(2)} &middot; ${yKey}: ${getMolPropValue(m, yKey).toFixed(2)}</div>
-                      <img src="${svgDataUrl}" alt="" class="w-24 h-[72px] object-contain bg-[var(--bg-deep)] rounded" />
+                      <div class="font-mono text-[var(--text2)] mb-2">${xKey} ${getMolPropValue(m, xKey).toFixed(2)} · ${yKey} ${getMolPropValue(m, yKey).toFixed(2)}</div>
+                      <img src="${svgDataUrl}" alt="" class="w-24 h-[72px] object-contain" />
                     </div>
                   `;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
                 } else if (raw && (raw.molIndex as number) < 0) {
-                  // FDA reference dot
                   el.innerHTML = `
-                    <div class="text-[12px]">
-                      <div class="font-semibold text-[var(--text2)] mb-0.5">${(raw.label || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[#6b7280] text-[10px]">FDA reference</div>
+                    <div class="text-[13px]">
+                      <div class="font-semibold text-[var(--text-heading)] mb-0.5">${(raw.label || '').replace(/</g, '&lt;')}</div>
+                      <div class="text-[var(--text2)] text-[10px]">FDA reference</div>
                     </div>
                   `;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
                 } else {
-                  el.innerHTML = `<div class="text-[12px] text-[var(--text)]">${(raw?.label || '').replace(/</g, '&lt;')}</div>`;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
+                  el.innerHTML = `<div class="text-[13px] text-[var(--text)]">${(raw?.label || '').replace(/</g, '&lt;')}</div>`;
                 }
+                el.style.left = posX + caretX + 10 + 'px';
+                el.style.top = posY + caretY - 10 + 'px';
                 el.style.visibility = 'visible';
                 el.style.opacity = '1';
               },
             },
             zoom: {
-              pan: {
-                enabled: true,
-                mode: 'xy' as const,
-                onPan: () => setIsZoomed(true),
-              },
+              pan: { enabled: true, mode: 'xy' as const, onPan: () => setIsZoomed(true) },
               zoom: {
                 wheel: { enabled: true },
                 pinch: { enabled: true },
@@ -598,48 +606,38 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
               },
             },
           },
-          layout: {
-            padding: { left: 5, right: 15, top: 15, bottom: 5 },
-          },
+          layout: { padding: { left: 5, right: 18, top: 18, bottom: 5 } },
           scales: {
             x: {
-              title: { display: true, text: labelFor(xKey), color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--border-10').trim() },
-              ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              ...((() => {
-                const vals = molecules.map(m => getMolPropValue(m, xKey));
-                const fdaXKey = PROP_TO_FDA[xKey as string];
-                if (fdaData && fdaXKey) {
-                  fdaData.forEach(d => { const v = d[fdaXKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
-                }
-                if (vals.length === 0) return {};
-                const min = Math.min(...vals);
-                const max = Math.max(...vals);
-                const pad = (max - min) * 0.15 || 1;
-                return { min: min - pad, max: max + pad };
-              })()),
+              title: { display: true, text: labelFor(xKey), color: token('--canvas-sublabel'), font: { size: 11 } },
+              grid: { color: token('--border-5') },
+              border: { color: token('--border-20') },
+              ticks: { color: token('--canvas-sublabel'), font: { family: "'JetBrains Mono', monospace", size: 10 } },
+              ...axisBounds(molecules, xKey, fdaData),
             },
             y: {
-              title: { display: true, text: labelFor(yKey), color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--border-10').trim() },
-              ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              ...((() => {
-                const vals = molecules.map(m => getMolPropValue(m, yKey));
-                const fdaYKey = PROP_TO_FDA[yKey as string];
-                if (fdaData && fdaYKey) {
-                  fdaData.forEach(d => { const v = d[fdaYKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
-                }
-                if (vals.length === 0) return {};
-                const min = Math.min(...vals);
-                const max = Math.max(...vals);
-                const pad = (max - min) * 0.15 || 1;
-                return { min: min - pad, max: max + pad };
-              })()),
-            }
-          }
+              title: { display: true, text: labelFor(yKey), color: token('--canvas-sublabel'), font: { size: 11 } },
+              grid: { color: token('--border-5') },
+              border: { color: token('--border-20') },
+              ticks: { color: token('--canvas-sublabel'), font: { family: "'JetBrains Mono', monospace", size: 10 } },
+              ...axisBounds(molecules, yKey, fdaData),
+            },
+          },
         }}
       />
     </div>
   );
 }
 
+function axisBounds(molecules: Molecule[], key: string, fdaData?: FDADrug[]) {
+  const vals = molecules.map(m => getMolPropValue(m, key));
+  const fdaKey = PROP_TO_FDA[key];
+  if (fdaData && fdaKey) {
+    fdaData.forEach(d => { const v = d[fdaKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
+  }
+  if (vals.length === 0) return {};
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const pad = (max - min) * 0.15 || 1;
+  return { min: min - pad, max: max + pad };
+}
