@@ -361,7 +361,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                 onClick={() => setViewMode(m)}
                 className={`px-3 py-1.5 text-[10px] font-medium rounded capitalize transition-colors ${
                   viewMode === m
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >

@@ -565,7 +565,7 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
           onClick={closeZoom}
         >
           <div
-            className="bg-[var(--surface)] border border-[var(--border-10)] rounded-xl shadow-2xl p-4 w-full max-w-[640px]"
+            className="bg-[var(--surface)] border border-[var(--border-10)] border-[var(--ink)] p-4 w-full max-w-[640px]"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
@@ -1224,7 +1224,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             onClick={() => setSelectedMolIdx?.(null)}
           />
           {/* Drawer */}
-          <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-50 bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl overflow-y-auto custom-scrollbar">
+          <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-50 bg-[var(--bg)] border-l border-[var(--border-5)] overflow-y-auto custom-scrollbar">
           <div className="p-5 space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between">

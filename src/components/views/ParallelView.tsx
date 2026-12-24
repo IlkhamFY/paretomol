@@ -224,7 +224,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
       if (!containerRef.current) return null;
       if (!tooltipEl) {
         tooltipEl = document.createElement('div');
-        tooltipEl.className = 'absolute z-10 pointer-events-none px-3 py-2 bg-[var(--bg)] border border-[var(--border-10)] rounded-lg shadow-xl text-left max-w-[200px]';
+        tooltipEl.className = 'absolute z-10 pointer-events-none px-3 py-2 bg-[var(--bg)] border border-[var(--border-10)] border-[var(--ink)] text-left max-w-[200px]';
         tooltipEl.style.visibility = 'hidden';
         containerRef.current.appendChild(tooltipEl);
       }

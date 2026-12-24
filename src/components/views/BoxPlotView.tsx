@@ -242,7 +242,7 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
               onClick={() => setShowMode(opt.val)}
               className={`px-3 py-1.5 text-[10px] font-medium rounded transition-colors ${
                 showMode === opt.val
-                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
                   : 'text-[var(--text2)] hover:text-[var(--text)]'
               }`}
             >

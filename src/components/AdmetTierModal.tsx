@@ -77,7 +77,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40"
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-xl shadow-2xl w-[400px] max-w-[92vw] p-6 space-y-4">
+      <div className="bg-[var(--bg)] border border-[var(--border-5)] border-[var(--ink)] w-[400px] max-w-[92vw] p-6 space-y-4">
         {/* Header */}
         <div className="flex items-start justify-between">
           <div>
@@ -135,7 +135,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
           <div className="space-y-3 text-center py-4">
             <div className="text-[13px] font-medium text-[var(--text)]">{stage}</div>
             <div className="text-[10px] text-[var(--text2)]">One-time setup. Your Space will stay warm after this.</div>
-            <div className="w-full bg-[var(--border-5)] rounded-full h-1 overflow-hidden">
+            <div className="w-full bg-[var(--border-5)] h-1 overflow-hidden">
               <div className="h-1 bg-[var(--accent)] rounded-[2px] animate-pulse w-2/3" />
             </div>
           </div>
