@@ -21,7 +21,9 @@ const GROUPS: ShortcutGroup[] = [
   {
     title: 'Actions',
     shortcuts: [
-      { keys: ['/'], desc: 'Open AI Copilot' },
+      { keys: ['⌘', 'K'], desc: 'Open command palette' },
+      { keys: ['/'], desc: 'Open command palette' },
+      { keys: ['c'], desc: 'Open AI Copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
       { keys: ['d'], desc: 'Toggle dark / light mode' },

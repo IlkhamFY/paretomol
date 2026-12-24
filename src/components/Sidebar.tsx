@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
-import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames } from '../utils/chem';
+import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
+import type { ParseFailure } from '../utils/chem';
 import { useTheme } from '../contexts/ThemeContext';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
@@ -82,6 +83,11 @@ export default function Sidebar({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const assayFileRef = useRef<HTMLInputElement>(null);
   const [assayStatus, setAssayStatus] = useState<string | null>(null);
+  // Input that cannot be read is named line by line rather than counted, so a
+  // bad record in a pasted set does not have to be found by bisection.
+  const [liveErrors, setLiveErrors] = useState<ParseFailure[]>([]);
+  const [failures, setFailures] = useState<ParseFailure[]>([]);
+  const [failuresOpen, setFailuresOpen] = useState(false);
 
   // Auto-collapse input and clear status when molecules are first loaded
   useEffect(() => {
@@ -93,6 +99,24 @@ export default function Sidebar({
   }, [molecules.length]);
 
   const CHUNK_THRESHOLD = 30;
+
+  // Live validation of the pasted text: a token RDKit refuses is reported while
+  // it is still being typed, not after an analysis run that silently drops it.
+  useEffect(() => {
+    if (!isRDKitReady) return;
+    const text = input;
+    if (!text.trim() || text.includes('\t') || /,/.test(text.split('\n')[0] ?? '')) {
+      setLiveErrors([]);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      validateSmilesLines(text)
+        .then((f) => { if (!cancelled) setLiveErrors(f); })
+        .catch(() => { if (!cancelled) setLiveErrors([]); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [input, isRDKitReady]);
 
   useEffect(() => {
     initRDKitCache()
@@ -162,6 +186,8 @@ export default function Sidebar({
           })
         : await parseAndAnalyze(input);
       const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps } = result;
+      setFailures(result.failures);
+      setFailuresOpen(result.failures.length > 0);
       setCustomPropNames(newCustomProps);
       // Reset objectives: keep defaults + add new custom props as maximize
       // Loaded columns are made available, not silently optimised. Only those
@@ -303,7 +329,10 @@ export default function Sidebar({
           setStatus({ msg: 'No valid molecules found in SDF', type: 'error' });
           return;
         }
-        const { molecules: newMols, errors, failedLookups } = await parseAndAnalyze(lines.join('\n'));
+        const sdfResult = await parseAndAnalyze(lines.join('\n'));
+        const { molecules: newMols, errors, failedLookups } = sdfResult;
+        setFailures(sdfResult.failures);
+        setFailuresOpen(sdfResult.failures.length > 0);
         setCustomPropNames([]);
         setParetoObjectives(DEFAULT_PARETO_OBJECTIVES);
         setMolecules(newMols);
@@ -319,6 +348,8 @@ export default function Sidebar({
         setInput(text);
         const result = await parseAndAnalyze(text);
         const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps } = result;
+        setFailures(result.failures);
+        setFailuresOpen(result.failures.length > 0);
         setCustomPropNames(newCustomProps);
         // See the note above: columns are offered, not silently optimised.
         setParetoObjectives([...DEFAULT_PARETO_OBJECTIVES, ...inferObjectives(newCustomProps)]);
@@ -542,6 +573,25 @@ export default function Sidebar({
             }`}
             placeholder={"SMILES name (one per line)\nCC(=O)Oc1ccccc1C(=O)O aspirin\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\n\nor drop a CSV, SDF, or TSV file"}
           />
+          {liveErrors.length > 0 && (
+            <div className="mt-2 border border-[var(--border-5)] rounded-md bg-[var(--surface2)] px-2.5 py-2">
+              <p className="text-[11px] text-[var(--text-heading)] font-medium">
+                {liveErrors.length} line{liveErrors.length === 1 ? '' : 's'} RDKit cannot read
+              </p>
+              <ul className="mt-1 space-y-1 max-h-[108px] overflow-y-auto custom-scrollbar">
+                {liveErrors.slice(0, 12).map(f => (
+                  <li key={f.row} className="text-[11px] leading-snug">
+                    <span className="font-mono text-[var(--text2)] tabular-nums">line {f.row}</span>{' '}
+                    <span className="font-mono text-[var(--text)]">{f.text.length > 30 ? `${f.text.slice(0, 30)}…` : f.text}</span>
+                    <span className="block text-[var(--text2)]">{f.reason}</span>
+                  </li>
+                ))}
+              </ul>
+              {liveErrors.length > 12 && (
+                <p className="mt-1 text-[10px] text-[var(--text2)]">and {liveErrors.length - 12} more</p>
+              )}
+            </div>
+          )}
           <div className="flex gap-2 mt-3">
             <button
               onClick={handleAnalyze}
@@ -627,6 +677,28 @@ export default function Sidebar({
       {status.msg && (
         <div className={`mt-2 text-[11px] ${status.type === 'error' ? 'text-[var(--red)]' : status.type === 'success' ? 'text-[var(--green)]' : 'text-[var(--text2)]'}`}>
           {status.msg}
+        </div>
+      )}
+      {failures.length > 0 && (
+        <div className="mt-1.5">
+          <button
+            onClick={() => setFailuresOpen(o => !o)}
+            className="text-[11px] text-[var(--text2)] underline underline-offset-2 hover:text-[var(--text-heading)] transition-colors"
+            aria-expanded={failuresOpen}
+          >
+            {failuresOpen ? 'Hide' : 'Show'} the {failures.length} record{failures.length === 1 ? '' : 's'} that could not be read
+          </button>
+          {failuresOpen && (
+            <ul className="mt-1 space-y-1 max-h-[140px] overflow-y-auto custom-scrollbar border border-[var(--border-5)] rounded-md bg-[var(--surface2)] px-2.5 py-2">
+              {failures.map(f => (
+                <li key={f.row} className="text-[11px] leading-snug">
+                  <span className="font-mono text-[var(--text2)] tabular-nums">row {f.row}</span>{' '}
+                  <span className="font-mono text-[var(--text)]">{f.text.length > 30 ? `${f.text.slice(0, 30)}…` : f.text}</span>
+                  <span className="block text-[var(--text2)]">{f.reason}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {progress && (
