@@ -933,7 +933,7 @@ export interface ParseResult {
 export function describeParseFailure(line: string, RDKit: any): string {
   const token = line.trim().split(/\s+/)[0] ?? '';
   if (!token) return 'Empty record';
-  const looksLikeAName = /^[A-Za-z][A-Za-z0-9 ,'-]*$/.test(token) && !/[()=#\[\]@+]/.test(token);
+  const looksLikeAName = /^[A-Za-z][A-Za-z0-9 ,'-]*$/.test(token) && !/[()=#[\]@+]/.test(token);
   try {
     const mol = RDKit.get_mol(token);
     if (!mol) {

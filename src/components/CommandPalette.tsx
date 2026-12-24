@@ -162,8 +162,6 @@ export default function CommandPalette({
 
   if (!isOpen) return null;
 
-  let lastSection = '';
-
   return (
     <div
       className="fixed inset-0 z-[90] bg-[var(--overlay)] flex items-start justify-center pt-[12vh] px-4"
@@ -183,8 +181,7 @@ export default function CommandPalette({
             <p className="px-4 py-6 text-[13px] text-[var(--text2)]">No match for “{query}”.</p>
           )}
           {results.map((item, i) => {
-            const header = item.section !== lastSection ? item.section : null;
-            lastSection = item.section;
+            const header = i === 0 || results[i - 1].section !== item.section ? item.section : null;
             return (
               <div key={item.id}>
                 {header && (

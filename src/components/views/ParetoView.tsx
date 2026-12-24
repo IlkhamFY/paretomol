@@ -359,11 +359,8 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
   useTheme(); // subscribe so CSS variables and annotations re-read on theme toggle
   const chartRef = useRef<any>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
-  selectedMolIdxRef.current = selectedMolIdx;
   const frontDepthRef = useRef(frontDepth);
-  frontDepthRef.current = frontDepth;
   const pinnedRef = useRef(pinned);
-  pinnedRef.current = pinned;
   const [isZoomed, setIsZoomed] = useState(false);
 
   const data = useMemo(() => {
@@ -442,7 +439,12 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
   const tooltipRef = useRef<HTMLDivElement>(null);
 
+  // The ring plugin reads these at draw time, so they are refreshed just before
+  // the redraw rather than during render.
   useEffect(() => {
+    selectedMolIdxRef.current = selectedMolIdx;
+    frontDepthRef.current = frontDepth;
+    pinnedRef.current = pinned;
     chartRef.current?.update('none');
   }, [selectedMolIdx, frontDepth, pinned]);
 
