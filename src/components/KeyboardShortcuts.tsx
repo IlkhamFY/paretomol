@@ -68,7 +68,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
       <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar">
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <h2 className="text-[15px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>
+          <h2 className="text-[16px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>
           <button
             onClick={onClose}
             className="w-7 h-7 flex items-center justify-center text-[var(--text2)] hover:text-[var(--text-heading)] rounded-md hover:bg-[var(--surface2)] transition-colors"
@@ -82,7 +82,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
         <div className="px-5 pb-5 space-y-5">
           {GROUPS.map((group) => (
             <div key={group.title}>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text2)]/60 mb-2">
+              <h3 className="text-[10px] font-semibold text-[var(--text-dim)] mb-2">
                 {group.title}
               </h3>
               <div className="space-y-1.5">
@@ -93,12 +93,12 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
                       {s.keys.map((key, ki) => (
                         <span key={ki}>
                           {ki > 0 && key !== '–' && s.keys[ki - 1] !== '–' && (
-                            <span className="text-[11px] text-[var(--text2)]/40 mx-0.5">/</span>
+                            <span className="text-[10px] text-[var(--text-dim)] mx-0.5">/</span>
                           )}
                           {key === '–' ? (
-                            <span className="text-[11px] text-[var(--text2)]/40 mx-0.5">–</span>
+                            <span className="text-[10px] text-[var(--text-dim)] mx-0.5">–</span>
                           ) : (
-                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded shadow-[0_1px_0_rgba(255,255,255,0.06)] leading-none">
+                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[10px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded leading-none">
                               {key}
                             </kbd>
                           )}

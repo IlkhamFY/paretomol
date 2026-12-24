@@ -48,9 +48,9 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="max-w-4xl mx-auto px-5 md:px-8 py-10 md:py-14">
-          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">v0.1 release</p>
+          <p className="text-[10px] text-[var(--text2)] mb-3">v0.1 release</p>
           <h1 className="sr-only">ParetoADMET</h1>
-          <p className="text-[15px] md:text-[16px] text-[var(--text)] leading-relaxed max-w-2xl">
+          <p className="text-[16px] md:text-[16px] text-[var(--text)] leading-relaxed max-w-2xl">
             Three-stream ADMET prediction on the 22 Therapeutics Data Commons endpoints.
             Fine-tuned NV-KERMT-70M, MapLight v2 gradient-boosted trees, and a frozen-KERMT residual MLP,
             combined by an out-of-fold simplex meta-learner.
@@ -63,7 +63,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           </div>
 
           <section className="mt-12">
-            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Ensemble</h2>
+            <h2 className="text-[16px] font-semibold text-[var(--text-heading)] mb-3">Ensemble</h2>
             <p className="text-[13px] text-[var(--text2)] leading-relaxed max-w-2xl">
               Stream 1 fine-tunes NV-KERMT-70M-v2-1 per endpoint. Stream 2 trains CatBoost and LightGBM
               on MapLight v2 features plus out-of-fold KERMT embeddings. Stream 3 fits a residual MLP
@@ -76,8 +76,8 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           <section className="mt-12">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-[15px] font-semibold text-[var(--text-heading)]">TDC ADMET benchmark</h2>
-                <p className="text-[12px] text-[var(--text2)] mt-1">
+                <h2 className="text-[16px] font-semibold text-[var(--text-heading)]">TDC ADMET benchmark</h2>
+                <p className="text-[13px] text-[var(--text2)] mt-1">
                   Mean ± standard deviation over five TDC seeds. Lower MAE is better; higher AUROC, AUPRC, and Spearman are better.
                 </p>
               </div>
@@ -88,9 +88,9 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                 <button
                   key={g}
                   onClick={() => setGroup(g)}
-                  className={`px-2.5 py-1 text-[11px] rounded-md border transition-colors ${
+                  className={`px-2.5 py-1 text-[10px] rounded-md border transition-colors ${
                     group === g
-                      ? 'bg-[var(--accent)]/10 border-[var(--accent)] text-[var(--accent)]'
+                      ? 'bg-[var(--accent)]/10 border-[var(--accent)] text-[var(--accent-text)]'
                       : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)]'
                   }`}
                 >
@@ -103,12 +103,12 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
               <table className="w-full min-w-[640px] text-left">
                 <thead>
                   <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]">
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)]">Group</th>
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)]">Endpoint</th>
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)]">Metric</th>
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)]">ParetoADMET</th>
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)]">ADMET-AI</th>
-                    <th className="px-3 py-2.5 text-[11px] font-medium text-[var(--text2)] text-right">TDC rank</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)]">Group</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)]">Endpoint</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)]">Metric</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)]">ParetoADMET</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)]">ADMET-AI</th>
+                    <th className="px-3 py-2.5 text-[10px] font-medium text-[var(--text2)] text-right">TDC rank</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -116,14 +116,14 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                     const top = row.tdcRank <= 3;
                     return (
                       <tr key={row.endpoint} className="border-b border-[var(--border-5)] last:border-0">
-                        <td className="px-3 py-2 text-[12px] text-[var(--text2)] whitespace-nowrap">{row.group}</td>
-                        <td className="px-3 py-2 text-[12px] text-[var(--text)] whitespace-nowrap">{row.label}</td>
-                        <td className="px-3 py-2 text-[12px] text-[var(--text2)]">{row.metric}</td>
-                        <td className={`px-3 py-2 text-[12px] tabular-nums whitespace-nowrap ${top ? 'font-semibold text-[var(--text-heading)]' : 'text-[var(--text)]'}`}>
+                        <td className="px-3 py-2 text-[13px] text-[var(--text2)] whitespace-nowrap">{row.group}</td>
+                        <td className="px-3 py-2 text-[13px] text-[var(--text)] whitespace-nowrap">{row.label}</td>
+                        <td className="px-3 py-2 text-[13px] text-[var(--text2)]">{row.metric}</td>
+                        <td className={`px-3 py-2 text-[13px] tabular-nums whitespace-nowrap ${top ? 'font-semibold text-[var(--text-heading)]' : 'text-[var(--text)]'}`}>
                           {row.paretoAdmet}
                         </td>
-                        <td className="px-3 py-2 text-[12px] tabular-nums text-[var(--text2)] whitespace-nowrap">{row.admetAi}</td>
-                        <td className={`px-3 py-2 text-[12px] tabular-nums text-right ${top ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text2)]'}`}>
+                        <td className="px-3 py-2 text-[13px] tabular-nums text-[var(--text2)] whitespace-nowrap">{row.admetAi}</td>
+                        <td className={`px-3 py-2 text-[13px] tabular-nums text-right ${top ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text2)]'}`}>
                           {row.tdcRank}
                         </td>
                       </tr>
@@ -132,13 +132,13 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-[var(--text2)] mt-2">
+            <p className="text-[10px] text-[var(--text2)] mt-2">
               Rank is the position of ParetoADMET among TDC leaderboard entries plus itself. Bold scores and ranks mark the top three.
             </p>
           </section>
 
           <section className="mt-12">
-            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Code and predictions</h2>
+            <h2 className="text-[16px] font-semibold text-[var(--text-heading)] mb-3">Code and predictions</h2>
             <ul className="space-y-2 text-[13px]">
               <li>
                 <a href={CODE_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--text)] underline underline-offset-2 hover:text-[var(--accent2)]">
@@ -155,11 +155,11 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
             </ul>
           </section>
 
-          <p className="mt-10 text-[12px] text-[var(--text2)] leading-relaxed max-w-2xl">
+          <p className="mt-10 text-[13px] text-[var(--text2)] leading-relaxed max-w-2xl">
             Live ADMET predictions inside ParetoMol continue running on admet-ai-api in v0.1 while full 22-endpoint ParetoADMET weights are prepared for v1.0.
           </p>
 
-          <div className="border-t border-[var(--border-5)] pt-8 mt-12 text-[12px] text-[var(--text2)]/50 text-center space-x-2">
+          <div className="border-t border-[var(--border-5)] pt-8 mt-12 text-[13px] text-[var(--text-dim)] text-center space-x-2">
             <span>ParetoADMET</span>
             <span>·</span>
             <a href="https://paretomol.com" className="hover:text-[var(--text2)] transition-colors">ParetoMol</a>
@@ -175,8 +175,8 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="border border-[var(--border-10)] rounded-lg px-4 py-4 bg-[var(--surface)]">
-      <div className="text-[22px] font-semibold tracking-tight text-[var(--text-heading)] tabular-nums">{value}</div>
-      <div className="text-[12px] text-[var(--text2)] mt-1">{label}</div>
+      <div className="text-[20px] font-semibold tracking-tight text-[var(--text-heading)] tabular-nums">{value}</div>
+      <div className="text-[13px] text-[var(--text2)] mt-1">{label}</div>
     </div>
   );
 }

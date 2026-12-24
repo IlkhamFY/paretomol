@@ -909,11 +909,75 @@ export function mergeAssayData(
   };
 }
 
+export interface ParseFailure {
+  /** 1-based position in the parsed record list, as shown to the user. */
+  row: number;
+  text: string;
+  reason: string;
+}
+
 export interface ParseResult {
   molecules: Molecule[];
   errors: number;
   failedLookups: number;
   customPropNames: string[];
+  /** One entry per record that could not be read, with the reason it failed. */
+  failures: ParseFailure[];
+}
+
+/** Why a record failed, in words a chemist can act on.
+ *
+ *  A bare count of errors is not actionable: with 300 pasted lines the only way
+ *  to find the broken one was to bisect the input by hand. RDKit already knows
+ *  what went wrong, so the message is read back out rather than discarded. */
+export function describeParseFailure(line: string, RDKit: any): string {
+  const token = line.trim().split(/\s+/)[0] ?? '';
+  if (!token) return 'Empty record';
+  const looksLikeAName = /^[A-Za-z][A-Za-z0-9 ,'-]*$/.test(token) && !/[()=#\[\]@+]/.test(token);
+  try {
+    const mol = RDKit.get_mol(token);
+    if (!mol) {
+      return looksLikeAName
+        ? 'Not a readable SMILES, and no structure was found under this name'
+        : 'RDKit could not read this as SMILES';
+    }
+    const valid = mol.is_valid();
+    mol.delete();
+    if (!valid) return 'RDKit read the SMILES but could not sanitise the structure, check valences and aromaticity';
+    return 'Descriptor calculation failed for this structure';
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const detail = (msg.match(/SMILES Parse Error:([^\n]*)/i)?.[1] ?? msg).trim();
+    if (!detail) {
+      return looksLikeAName
+        ? 'Not a readable SMILES, and no structure was found under this name'
+        : 'RDKit could not read this as SMILES';
+    }
+    return detail.length > 140 ? `${detail.slice(0, 140)}…` : detail;
+  }
+}
+
+/** Validate pasted SMILES without computing anything, for live feedback. */
+export async function validateSmilesLines(input: string, limit = 400): Promise<ParseFailure[]> {
+  const lines = input.split('\n');
+  const RDKit = await initRDKitCache();
+  const failures: ParseFailure[] = [];
+  let row = 0;
+  for (let i = 0; i < lines.length && row < limit; i++) {
+    if (!lines[i].trim()) continue;
+    row++;
+    const token = lines[i].trim().split(/\s+/)[0];
+    let ok = false;
+    try {
+      const mol = RDKit.get_mol(token);
+      if (mol) { ok = mol.is_valid(); mol.delete(); }
+    } catch { ok = false; }
+    // A name is resolved later against PubChem, so it is not a failure here.
+    if (!ok && !/^[A-Za-z][A-Za-z0-9 ,'-]*$/.test(token)) {
+      failures.push({ row, text: lines[i].trim(), reason: describeParseFailure(lines[i], RDKit) });
+    }
+  }
+  return failures;
 }
 
 /** Batch PubChem lookups with concurrency limit for speed. */
@@ -1125,6 +1189,7 @@ export async function parseAndAnalyze(input: string): Promise<ParseResult> {
 
   const newMolecules: Molecule[] = [];
   let errors = 0;
+  const failures: ParseFailure[] = [];
 
   // 2. Compute properties using RDKit (SVG deferred)
   for (let i = 0; i < resolvedLines.length; i++) {
@@ -1133,13 +1198,16 @@ export async function parseAndAnalyze(input: string): Promise<ParseResult> {
       newMolecules.push(mol);
     } else {
       errors++;
+      if (failures.length < 50) {
+        failures.push({ row: i + 1, text: smilesLines[i]?.trim() ?? resolvedLines[i].trim(), reason: describeParseFailure(resolvedLines[i], RDKit) });
+      }
     }
   }
 
   // 3. Compute Pareto ranks & Dominance (single pass)
   computeParetoAndDominance(newMolecules);
 
-  return { molecules: newMolecules, errors, failedLookups, customPropNames };
+  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures };
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1178,6 +1246,7 @@ export async function parseAndAnalyzeChunked(
 
   const newMolecules: Molecule[] = [];
   let errors = 0;
+  const failures: ParseFailure[] = [];
   for (let start = 0; start < resolvedLines.length; start += chunkSize) {
     const end = Math.min(start + chunkSize, resolvedLines.length);
     for (let i = start; i < end; i++) {
@@ -1186,6 +1255,9 @@ export async function parseAndAnalyzeChunked(
         newMolecules.push(mol);
       } else {
         errors++;
+        if (failures.length < 50) {
+          failures.push({ row: i + 1, text: smilesLines[i]?.trim() ?? resolvedLines[i].trim(), reason: describeParseFailure(resolvedLines[i], RDKit) });
+        }
       }
     }
     onProgress(end, total, 'analyze');
@@ -1193,7 +1265,7 @@ export async function parseAndAnalyzeChunked(
   }
 
   computeParetoAndDominance(newMolecules);
-  return { molecules: newMolecules, errors, failedLookups, customPropNames };
+  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures };
 }
 
 /** Get a molecule's value for a Pareto objective key (built-in or custom).

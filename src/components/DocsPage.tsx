@@ -43,7 +43,7 @@ const sections: Section[] = [
       {
         id: 'open-source',
         q: 'Is it open source?',
-        a: <p>Yes. The full source code is available on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">GitHub</a> under the MIT license. Contributions, bug reports, and feature requests are welcome.</p>,
+        a: <p>Yes. The full source code is available on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-text)] hover:underline">GitHub</a> under the MIT license. Contributions, bug reports, and feature requests are welcome.</p>,
       },
       {
         id: 'free',
@@ -63,10 +63,10 @@ const sections: Section[] = [
           <>
             <p>ParetoMol accepts molecules in several ways:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>SMILES (paste)</strong> — one molecule per line. Format: <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">SMILES name</code> or just <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">SMILES</code></li>
-              <li><strong>CSV / TSV</strong> — must have a SMILES column (header: <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">SMILES</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">smiles</code>, or <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Smiles</code>). Any numeric columns are imported as custom properties. Use the <strong>Paste</strong> button to paste tab-separated data directly from the clipboard (auto-detects CSV/TSV and triggers analysis immediately).</li>
+              <li><strong>SMILES (paste)</strong> — one molecule per line. Format: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES name</code> or just <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code></li>
+              <li><strong>CSV / TSV</strong> — must have a SMILES column (header: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">smiles</code>, or <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Smiles</code>). Any numeric columns are imported as custom properties. Use the <strong>Paste</strong> button to paste tab-separated data directly from the clipboard (auto-detects CSV/TSV and triggers analysis immediately).</li>
               <li><strong>SDF / SD files</strong> — standard structure-data files. Properties embedded in the SDF are imported automatically.</li>
-              <li><strong>ChEMBL IDs</strong> — paste one or more <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">CHEMBL123</code> identifiers; the tool fetches SMILES from ChEMBL.</li>
+              <li><strong>ChEMBL IDs</strong> — paste one or more <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">CHEMBL123</code> identifiers; the tool fetches SMILES from ChEMBL.</li>
               <li><strong>ChEMBL target</strong> — enter a target ID (e.g. CHEMBL203 for EGFR) to fetch all active compounds (pChEMBL ≥ 5).</li>
               <li><strong>IUPAC / common names</strong> — names are resolved to SMILES via PubChem (requires internet).</li>
             </ul>
@@ -76,7 +76,7 @@ const sections: Section[] = [
       {
         id: 'smiles-names',
         q: 'What if I only have SMILES, no names?',
-        a: <p>If no name is provided, ParetoMol automatically queries PubChem in the background to resolve common names (e.g. <em>BrCBr → dibromomethane</em>). While names are being fetched, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_2</code>, etc., and update in real time as lookups complete.</p>,
+        a: <p>If no name is provided, ParetoMol automatically queries PubChem in the background to resolve common names (e.g. <em>BrCBr → dibromomethane</em>). While names are being fetched, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">mol_2</code>, etc., and update in real time as lookups complete.</p>,
       },
       {
         id: 'custom-props',
@@ -84,7 +84,7 @@ const sections: Section[] = [
         a: (
           <>
             <p>Yes. Include numeric columns in your CSV alongside SMILES — they are imported as custom properties and automatically added to the Pareto objectives panel. For example:</p>
-            <pre className="mt-2 bg-[var(--surface2)] p-2 rounded text-[11px] font-mono overflow-x-auto">{`SMILES,Name,IC50_nM,selectivity
+            <pre className="mt-2 bg-[var(--surface2)] p-2 rounded text-[10px] font-mono overflow-x-auto">{`SMILES,Name,IC50_nM,selectivity
 CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
             <p className="mt-2">You can also merge assay data into an already-loaded set using the <strong>Merge assay data</strong> button in the sidebar — useful when your SMILES and IC50 data are in separate files.</p>
           </>
@@ -159,9 +159,9 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
         a: (
           <>
             <p>ADMET predictions are powered by <strong>ADMET-AI</strong> (Swanson et al., <em>Bioinformatics</em> 2024) — Chemprop D-MPNN graph neural network models trained on TDC benchmark datasets, ranked #1 on the Therapeutics Data Commons leaderboard.</p>
-            <p className="mt-2">The models run on a <strong>self-hosted FastAPI service deployed on HuggingFace Spaces</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">ilkhamfy-admet-ai-api.hf.space</code>). Your SMILES are sent to this endpoint; no data is stored. On first use the Space may need ~30 seconds to cold-start.</p>
+            <p className="mt-2">The models run on a <strong>self-hosted FastAPI service deployed on HuggingFace Spaces</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[10px]">ilkhamfy-admet-ai-api.hf.space</code>). Your SMILES are sent to this endpoint; no data is stored. On first use the Space may need ~30 seconds to cold-start.</p>
             <p className="mt-2"><strong>41 endpoints are predicted</strong> across 5 ADMET categories:</p>
-            <ul className="list-disc pl-5 mt-2 space-y-0.5 text-[12px]">
+            <ul className="list-disc pl-5 mt-2 space-y-0.5 text-[13px]">
               <li><strong>Absorption</strong> — Caco-2, HIA, Pgp inhibitor, bioavailability, aqueous solubility, lipophilicity, PAMPA, hydration ΔG</li>
               <li><strong>Distribution</strong> — BBB penetration, plasma protein binding (PPBR), volume of distribution (VDss)</li>
               <li><strong>Metabolism</strong> — CYP1A2/2C9/2C19/2D6/3A4 inhibition and substrate classification</li>
@@ -170,7 +170,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
             </ul>
             <p className="mt-2">Classification endpoints output <strong>predicted probability (0–1)</strong>; regression endpoints output the raw value in the given unit. Color-coding: green = safe direction, amber = borderline, red = concern.</p>
             <p className="mt-2">After prediction, all 41 values are available as Pareto objectives, filter ranges, and Scoring weights throughout the app.</p>
-            <p className="mt-2">The model menu can also target <strong>KERMT</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">nvidia/NV-KERMT-70M-v2-1</code>). That release is a pretrained graph-transformer backbone and does not predict these 41 endpoints. <code className="bg-[var(--surface2)] px-1 rounded text-[11px]">training/kermt-admet</code> fine-tunes task heads for the oral profile (HIA, BBB, Pgp, bioavailability). KERMT calls the hosted Space by default, and the URL field is an optional override for your own Space. The probabilities it returns are added to the Pareto set under those names. The ADMET-AI endpoint, including a personal Space, is left unchanged.</p>
+            <p className="mt-2">The model menu can also target <strong>KERMT</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[10px]">nvidia/NV-KERMT-70M-v2-1</code>). That release is a pretrained graph-transformer backbone and does not predict these 41 endpoints. <code className="bg-[var(--surface2)] px-1 rounded text-[10px]">training/kermt-admet</code> fine-tunes task heads for the oral profile (HIA, BBB, Pgp, bioavailability). KERMT calls the hosted Space by default, and the URL field is an optional override for your own Space. The probabilities it returns are added to the Pareto set under those names. The ADMET-AI endpoint, including a personal Space, is left unchanged.</p>
           </>
         ),
       },
@@ -267,7 +267,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
               <li><strong>make</strong> — no vendors found, but tractable to synthesize</li>
               <li><strong>hard to source</strong> — no vendors and high predicted synthetic difficulty</li>
             </ul>
-            <p className="mt-2">By default the tab shows the instant client-side estimate (labelled <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">est.</code>). Use <strong>Compute SA / RA / SC</strong> in the tab header to replace it with exact, literature-validated synthesizability scores, and <strong>Check buyability</strong> / <strong>Check availability</strong> in the sidebar to add commercial sourcing.</p>
+            <p className="mt-2">By default the tab shows the instant client-side estimate (labelled <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">est.</code>). Use <strong>Compute SA / RA / SC</strong> in the tab header to replace it with exact, literature-validated synthesizability scores, and <strong>Check buyability</strong> / <strong>Check availability</strong> in the sidebar to add commercial sourcing.</p>
           </>
         ),
       },
@@ -292,7 +292,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
         a: (
           <>
             <p>A transparent, descriptor-based proxy computed instantly client-side from structural drivers chemists recognize — no network needed. A linear penalty is accumulated and mapped onto a saturating 1–10 scale:</p>
-            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{`raw = 1
+            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{`raw = 1
     + 0.90 · stereocentres
     + 1.30 · (spiro + bridgehead atoms)
     + 0.40 · non-aromatic rings
@@ -311,7 +311,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
           <>
             <p>Two free sources, both triggered from the <strong>Make-ability &amp; cost</strong> section of the sidebar:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Check buyability (PubChem)</strong> — commercial vendor count per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Vendors</code> as a Pareto axis. Vendor links open the PubChem supplier list, where per-quantity prices are shown.</li>
+              <li><strong>Check buyability (PubChem)</strong> — commercial vendor count per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Vendors</code> as a Pareto axis. Vendor links open the PubChem supplier list, where per-quantity prices are shown.</li>
               <li><strong>Check availability (ZINC)</strong> — ZINC-22 catalogue availability (in-stock + make-on-demand, e.g. Enamine REAL), catching compounds PubChem misses. ZINC list prices are nominal placeholders — request a vendor quote for real pricing.</li>
             </ul>
             <p className="mt-2">Both are free and require no API key; results feed the make-vs-buy call in the ranked list.</p>
@@ -352,7 +352,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'What keyboard shortcuts are available?',
         a: (
           <div className="overflow-x-auto">
-            <table className="w-full text-[12px] border-collapse">
+            <table className="w-full text-[13px] border-collapse">
               <thead>
                 <tr className="border-b border-[var(--border-10)]">
                   <th className="text-left py-1.5 pr-4 text-[var(--text2)] font-medium">Key</th>
@@ -376,7 +376,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
                 ].map(([key, desc]) => (
                   <tr key={key}>
                     <td className="py-1.5 pr-4">
-                      <kbd className="px-1.5 py-0.5 bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[11px] font-mono">{key}</kbd>
+                      <kbd className="px-1.5 py-0.5 bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[10px] font-mono">{key}</kbd>
                     </td>
                     <td className="py-1.5 text-[var(--text2)]">{desc}</td>
                   </tr>
@@ -419,7 +419,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         a: (
           <>
             <p>ParetoMol is described in a preprint on ChemRxiv. Please cite:</p>
-            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{`Yabbarov, I.; Vargas-Hernández, R. A. ParetoMol: A Free Web Application for
+            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{`Yabbarov, I.; Vargas-Hernández, R. A. ParetoMol: A Free Web Application for
 Multi-Objective Pareto Analysis of Molecular Safety and Pharmacokinetics.
 ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
             <p className="mt-2">Use the <strong>Cite</strong> button in the header to copy a BibTeX entry.</p>
@@ -436,14 +436,14 @@ ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
               <li><strong>ADMET predictions</strong> — Chemprop D-MPNN models (ADMET-AI, HuggingFace Space). No API key required. Structured numerical predictions on 41 validated endpoints.</li>
               <li><strong>AI Copilot</strong> — conversational LLM assistant (Gemini, OpenAI, or Anthropic). Requires your own API key stored in your browser. Used for interpretation, hypothesis generation, and natural-language questions about your dataset.</li>
             </ul>
-            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[11px] font-mono">/</kbd>.</p>
+            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[10px] font-mono">/</kbd>.</p>
           </>
         ),
       },
       {
         id: 'contribute',
         q: 'How can I contribute or report a bug?',
-        a: <p>Open an issue or pull request on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">GitHub</a>. Feature requests, bug reports, and documentation improvements are all welcome. If you use ParetoMol in your research and want to collaborate, reach out at <a href="mailto:ilkhamfy@gmail.com" className="text-[var(--accent)] hover:underline">ilkhamfy@gmail.com</a>.</p>,
+        a: <p>Open an issue or pull request on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-text)] hover:underline">GitHub</a>. Feature requests, bug reports, and documentation improvements are all welcome. If you use ParetoMol in your research and want to collaborate, reach out at <a href="mailto:ilkhamfy@gmail.com" className="text-[var(--accent-text)] hover:underline">ilkhamfy@gmail.com</a>.</p>,
       },
     ],
   },
@@ -495,8 +495,8 @@ export default function DocsPage({ onClose }: DocsPageProps) {
           <button onClick={onClose} className="text-[var(--text2)] hover:text-[var(--text)] transition-colors">
             <X size={20} />
           </button>
-          <span className="text-[var(--text-heading)] font-semibold text-[15px]">
-            <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
+          <span className="text-[var(--text-heading)] font-semibold text-[16px]">
+            <span className="bg-gradient-to-r from-[#F03C31] to-[#F03C31] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -516,9 +516,9 @@ export default function DocsPage({ onClose }: DocsPageProps) {
             <div key={section.id} className="mb-4">
               <button
                 onClick={() => scrollTo(section.id)}
-                className={`w-full text-left px-3 py-1.5 text-[12px] font-semibold rounded transition-colors ${
+                className={`w-full text-left px-3 py-1.5 text-[13px] font-semibold rounded transition-colors ${
                   activeSection === section.id
-                    ? 'bg-[var(--accent)]/10 text-[var(--accent)]'
+                    ? 'bg-[var(--accent)]/10 text-[var(--accent-text)]'
                     : 'text-[var(--text)] hover:text-[var(--text-heading)]'
                 }`}
               >
@@ -530,9 +530,9 @@ export default function DocsPage({ onClose }: DocsPageProps) {
                     <button
                       key={q.id}
                       onClick={() => scrollTo(section.id, q.id)}
-                      className={`w-full text-left px-2 py-1 text-[11px] rounded transition-colors leading-snug ${
+                      className={`w-full text-left px-2 py-1 text-[10px] rounded transition-colors leading-snug ${
                         activeQ === q.id
-                          ? 'text-[var(--accent)]'
+                          ? 'text-[var(--accent-text)]'
                           : 'text-[var(--text2)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -553,12 +553,12 @@ export default function DocsPage({ onClose }: DocsPageProps) {
           <div className="max-w-2xl mx-auto px-6 md:px-10 py-10">
             {sections.map((section) => (
               <div key={section.id} id={`section-${section.id}`} className="mb-14">
-                <h2 className="text-[22px] font-semibold text-[var(--text-heading)] mb-6 pb-3 border-b border-[var(--border-10)]">
+                <h2 className="text-[20px] font-semibold text-[var(--text-heading)] mb-6 pb-3 border-b border-[var(--border-10)]">
                   {section.title}
                 </h2>
                 {section.questions.map((q) => (
                   <div key={q.id} id={`q-${q.id}`} className="mb-8">
-                    <h3 className="text-[15px] font-semibold text-[var(--text-heading)] mb-2">
+                    <h3 className="text-[16px] font-semibold text-[var(--text-heading)] mb-2">
                       {q.q}
                     </h3>
                     <div className="text-[13px] text-[var(--text2)] leading-relaxed space-y-1">
@@ -570,7 +570,7 @@ export default function DocsPage({ onClose }: DocsPageProps) {
             ))}
 
             {/* Footer */}
-            <div className="border-t border-[var(--border-5)] pt-8 mt-4 text-[12px] text-[var(--text2)]/50 text-center space-x-2">
+            <div className="border-t border-[var(--border-5)] pt-8 mt-4 text-[13px] text-[var(--text-dim)] text-center space-x-2">
               <span>ParetoMol</span>
               <span>·</span>
               <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--text2)] transition-colors">GitHub</a>
