@@ -22,11 +22,12 @@ interface HeaderProps {
   onCite?: () => void;
   onDocs?: () => void;
   onParetoADMET?: () => void;
+  onOpenPalette?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
 }
 
-export default function Header({ moleculeCount, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto, onExportFigure, onExportSummaryReport, onExportManifest, onCite, onDocs, onParetoADMET, sidebarOpen, onToggleSidebar }: HeaderProps) {
+export default function Header({ moleculeCount, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto, onExportFigure, onExportSummaryReport, onExportManifest, onCite, onDocs, onParetoADMET, onOpenPalette, sidebarOpen, onToggleSidebar }: HeaderProps) {
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -118,6 +119,17 @@ export default function Header({ moleculeCount, onReset, onExportCSV, onExportJS
                 </div>
               )}
             </div>
+
+            {onOpenPalette && (
+              <button
+                onClick={onOpenPalette}
+                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
+                title="Search views, sets and molecules"
+              >
+                Search
+                <kbd className="hidden lg:inline font-mono text-[10px] bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5">⌘K</kbd>
+              </button>
+            )}
 
             <button
               onClick={onCite}
