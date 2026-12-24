@@ -1,4 +1,4 @@
-import { test, expect, waitForRDKit } from './rdkit';
+import { test, expect, waitForRDKit, openView } from './rdkit';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,7 +118,7 @@ for (const n of SIZES) {
     await box.fill(corpus(n));
 
     const started = Date.now();
-    await page.getByRole('button', { name: /Analyze Molecules/i }).first().click();
+    await page.getByRole('button', { name: /Analyze molecules/i }).first().click();
     // The exact count, not merely that something loaded: a corpus that silently
     // delivered fewer molecules than asked for would otherwise be recorded as a
     // timing for n, and a cost per molecule is only meaningful if n is real.
@@ -137,7 +137,7 @@ for (const n of SIZES) {
 
     // The application must remain responsive, not merely finish: switching view
     // after a large load is the interaction that would expose a frozen tab.
-    await page.getByRole('button', { name: /^Table$/i }).first().click();
+    await openView(page, 'Table');
     await expect(page.locator('#root')).toContainText(/pareto/i);
   });
 }
@@ -153,7 +153,7 @@ test('warns before exceeding the stated soft limit, and honours a refusal', asyn
   page.on('dialog', d => { prompted = true; d.dismiss(); });
 
   await page.locator('textarea').first().fill(corpus(2500));
-  await page.getByRole('button', { name: /Analyze Molecules/i }).first().click();
+  await page.getByRole('button', { name: /Analyze molecules/i }).first().click();
 
   // Polled rather than slept on: a fixed delay passes or fails according to how
   // loaded the machine is, and the dialog handler already records the fact we
@@ -189,7 +189,7 @@ test('degrades rather than failing beyond the soft limit', async ({ page }) => {
   await page.locator('textarea').first().fill(corpus(2500));
 
   const started = Date.now();
-  await page.getByRole('button', { name: /Analyze Molecules/i }).first().click();
+  await page.getByRole('button', { name: /Analyze molecules/i }).first().click();
   await expect(page.getByText(/\b2500 molecules loaded/).first())
     .toBeVisible({ timeout: 360_000 });
   const seconds = (Date.now() - started) / 1000;

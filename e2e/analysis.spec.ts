@@ -1,4 +1,4 @@
-import { test, expect, waitForRDKit, analyse } from './rdkit';
+import { test, expect, waitForRDKit, analyse, openView } from './rdkit';
 
 /**
  * End-to-end coverage of the workflow the reviewer named: loading molecules,
@@ -76,8 +76,8 @@ test('switches between synchronised views', async ({ page }) => {
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, DRUGS);
-  for (const tab of [/^Table$/, /^Radar$/, /^Scaffolds$/]) {
-    await page.getByRole('button', { name: tab }).first().click();
+  for (const view of ['Table', 'Radar', 'Scaffolds']) {
+    await openView(page, view);
     await expect(page.locator('#root')).toContainText(/aspirin/i);
   }
 });

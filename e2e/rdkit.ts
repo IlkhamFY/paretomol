@@ -64,8 +64,38 @@ export async function analyse(page: Page, smiles: string): Promise<void> {
   const box = page.locator('textarea').first();
   await box.waitFor({ state: 'visible' });
   await box.fill(smiles);
-  await page.getByRole('button', { name: /Analyze Molecules/i }).first().click();
+  await page.getByRole('button', { name: /Analyze molecules/i }).first().click();
   await expect(page.getByText(/molecules? loaded/i).first()).toBeVisible({ timeout: 60_000 });
+}
+
+/** Views live in a second row under a group. Open the group first so the view
+ *  button is on screen, then switch to it. Scoped to the analysis nav so the
+ *  sidebar's own "Properties" tab is never clicked by mistake. */
+const VIEW_GROUP: Record<string, string> = {
+  Pareto: 'Front',
+  Scoring: 'Front',
+  MPO: 'Front',
+  Table: 'Properties',
+  Radar: 'Properties',
+  Parallel: 'Properties',
+  'Make-ability': 'Properties',
+  ADMET: 'ADMET',
+  'BOILED-Egg': 'ADMET',
+  Scaffolds: 'Structure',
+  'Chem space': 'Structure',
+  Similarity: 'Structure',
+  'Activity cliffs': 'Structure',
+  Compare: 'Structure',
+  Statistics: 'Stats',
+};
+
+export async function openView(page: Page, view: string): Promise<void> {
+  const nav = page.getByRole('navigation', { name: 'Analysis views' });
+  const group = VIEW_GROUP[view];
+  if (group) {
+    await nav.getByRole('button', { name: new RegExp(`^${group}$`) }).click();
+  }
+  await nav.getByRole('button', { name: new RegExp(`^${view}$`) }).click();
 }
 
 /** The property line the sidebar renders for a named molecule. */
