@@ -202,14 +202,14 @@ export function formatAdmetAIValue(
     const pct = (value * 100).toFixed(0);
     if (meta.safeDir === 'low') {
       // High probability = bad (toxicity, inhibition)
-      if (value >= 0.7) return { text: `${pct}%`, color: '#ef4444', riskLevel: 'bad' };
-      if (value >= 0.4) return { text: `${pct}%`, color: '#f59e0b', riskLevel: 'warn' };
-      return { text: `${pct}%`, color: '#22c55e', riskLevel: 'ok' };
+      if (value >= 0.7) return { text: `${pct}%`, color: '#D55E00', riskLevel: 'bad' };
+      if (value >= 0.4) return { text: `${pct}%`, color: '#E69F00', riskLevel: 'warn' };
+      return { text: `${pct}%`, color: '#009E73', riskLevel: 'ok' };
     } else if (meta.safeDir === 'high') {
       // High probability = good (absorption, bioavailability)
-      if (value >= 0.7) return { text: `${pct}%`, color: '#22c55e', riskLevel: 'ok' };
-      if (value >= 0.4) return { text: `${pct}%`, color: '#f59e0b', riskLevel: 'warn' };
-      return { text: `${pct}%`, color: '#ef4444', riskLevel: 'bad' };
+      if (value >= 0.7) return { text: `${pct}%`, color: '#009E73', riskLevel: 'ok' };
+      if (value >= 0.4) return { text: `${pct}%`, color: '#E69F00', riskLevel: 'warn' };
+      return { text: `${pct}%`, color: '#D55E00', riskLevel: 'bad' };
     }
     return { text: `${pct}%`, color: 'var(--text2)', riskLevel: 'neutral' };
   }
@@ -366,11 +366,11 @@ export function getAtomHeatmapSvg(
       .replace(/#FFFFFF/gi, 'transparent');
     
     if (isDark) {
-      svg = svg.replace(/#0000FF/gi, '#809FFF')
-               .replace(/#FF0000/gi, '#FF8A80')
+      svg = svg.replace(/#0000FF/gi, '#56B4E9')
+               .replace(/#D55E00/gi, '#D55E00')
                .replace(/#00CC00/gi, '#69DB7C')
                .replace(/#33CCCC/gi, '#66E0E0')
-               .replace(/#B2B200/gi, '#E0D64A')
+               .replace(/#E69F00/gi, '#F0E442')
                .replace(/#FF8000/gi, '#FFB366')
                .replace(/#7F7F7F/gi, '#B0B0B0');
     }
@@ -387,11 +387,11 @@ export function getAdmetAICategoryColor(
   category: 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity' | 'physicochemical',
 ): string {
   switch (category) {
-    case 'absorption':     return '#22c55e';
-    case 'distribution':   return '#3b82f6';
-    case 'metabolism':     return '#f59e0b';
-    case 'excretion':      return '#8b5cf6';
-    case 'toxicity':       return '#ef4444';
+    case 'absorption':     return '#009E73';
+    case 'distribution':   return '#0072B2';
+    case 'metabolism':     return '#E69F00';
+    case 'excretion':      return '#CC79A7';
+    case 'toxicity':       return '#D55E00';
     case 'physicochemical': return '#9C9893';
     default:               return '#9C9893';
   }

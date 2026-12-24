@@ -101,28 +101,28 @@ export default function Shortlist({
         {count > 0 ? (
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] border transition-colors ${
               isOpen
                 ? 'bg-[var(--accent)]/12 border-[var(--accent)]/30 text-[var(--text-heading)] font-medium'
                 : 'bg-transparent border-[var(--border-10)] text-[var(--text2)] hover:border-[var(--accent)]/40 hover:text-[var(--text)]'
             }`}
           >
             <span>★ {count}</span>
-            <span className="text-[var(--text2)]/50 hidden sm:inline">
+            <span className="text-[var(--text-dim)] hidden sm:inline">
               {shortlistMols.slice(0, 3).map(s => s.molecule.name.replace(/_/g, ' ')).join(', ')}
               {count > 3 && ` +${count - 3}`}
             </span>
-            <span className={`text-[9px] ml-0.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+            <span className={`text-[10px] ml-0.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
           </button>
         ) : (
-          <span className="text-[11px] text-[var(--text2)]/40 px-1">
+          <span className="text-[10px] text-[var(--text-dim)] px-1">
             Star ★ molecules in the sidebar to build a shortlist
           </span>
         )}
         {count > 0 && (
           <button
             onClick={exportShortlist}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] text-[var(--text2)] border border-[var(--border-10)] hover:border-[var(--accent)]/40 hover:text-[var(--text)] transition-colors"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] text-[10px] text-[var(--text2)] border border-[var(--border-10)] hover:border-[var(--accent)]/40 hover:text-[var(--text)] transition-colors"
           >
             Export
           </button>
@@ -152,7 +152,7 @@ export default function Shortlist({
                       dangerouslySetInnerHTML={{ __html: themedSvg(getMolSvg(m.smiles)) }}
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="text-[12px] font-medium text-[var(--text-heading)] truncate">
+                      <div className="text-[13px] font-medium text-[var(--text-heading)] truncate">
                         {m.name.replace(/_/g, ' ')}
                       </div>
                       <div className={`text-[10px] truncate mt-0.5 ${
@@ -165,7 +165,7 @@ export default function Shortlist({
                   <button
                     onClick={() => toggleShortlist(idx)}
                     title="Remove from shortlist"
-                    className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[11px] text-[var(--text2)] hover:text-[var(--red)] hover:bg-[var(--red)]/10 transition-colors"
+                    className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[10px] text-[var(--text2)] hover:text-[var(--red)] hover:bg-[var(--red)]/10 transition-colors"
                   >
                     ✕
                   </button>

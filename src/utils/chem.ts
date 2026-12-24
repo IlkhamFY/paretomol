@@ -47,11 +47,11 @@ export function getMolSvg(smiles: string): string {
       .replace(/#FFFFFF/gi, 'transparent');
     // Lighten heteroatom colors in dark mode for better contrast
     if (isDark) {
-      svg = svg.replace(/#0000FF/gi, '#809FFF')   // N: blue → periwinkle
-               .replace(/#FF0000/gi, '#FF8A80')   // O: red → salmon
+      svg = svg.replace(/#0000FF/gi, '#56B4E9')   // N: blue → periwinkle
+               .replace(/#D55E00/gi, '#D55E00')   // O: red → salmon
                .replace(/#00CC00/gi, '#69DB7C')   // Cl: green → mint
                .replace(/#33CCCC/gi, '#66E0E0')   // F: teal → light cyan
-               .replace(/#B2B200/gi, '#E0D64A')   // S: olive → bright yellow
+               .replace(/#E69F00/gi, '#F0E442')   // S: olive → bright yellow
                .replace(/#FF8000/gi, '#FFB366')   // P: orange → light orange
                .replace(/#7F7F7F/gi, '#B0B0B0');  // other → mid gray
     }
@@ -74,9 +74,9 @@ function themeRecolorSvg(svgRaw: string, isDark: boolean): string {
   const molStroke = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
   let svg = svgRaw.replace(/#000000/gi, molStroke).replace(/#FFFFFF/gi, 'transparent');
   if (isDark) {
-    svg = svg.replace(/#0000FF/gi, '#809FFF').replace(/#FF0000/gi, '#FF8A80')
+    svg = svg.replace(/#0000FF/gi, '#56B4E9').replace(/#D55E00/gi, '#D55E00')
              .replace(/#00CC00/gi, '#69DB7C').replace(/#33CCCC/gi, '#66E0E0')
-             .replace(/#B2B200/gi, '#E0D64A').replace(/#FF8000/gi, '#FFB366')
+             .replace(/#E69F00/gi, '#F0E442').replace(/#FF8000/gi, '#FFB366')
              .replace(/#7F7F7F/gi, '#B0B0B0');
   }
   return svg;

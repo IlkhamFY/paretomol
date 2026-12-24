@@ -186,9 +186,9 @@ function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }:
 
       ctx.beginPath();
       ctx.arc(nd.x, nd.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = isPareto ? '#5F7367' : '#6b7280';
+      ctx.fillStyle = isPareto ? '#F03C31' : '#767676';
       ctx.fill();
-      ctx.strokeStyle = isSelected ? '#14b8a6' : isPareto ? '#9db8a5' : '#9ca3af';
+      ctx.strokeStyle = isSelected ? '#0072B2' : isPareto ? '#F03C31' : '#767676';
       ctx.lineWidth = isSelected ? 2 : 1;
       ctx.stroke();
 
@@ -323,7 +323,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
         <p className="text-[13px] text-red-500">{tedError}</p>
-        <p className="text-[12px] text-[var(--text2)] mt-2">Add your HuggingFace token in the Similarity Matrix view to authenticate.</p>
+        <p className="text-[13px] text-[var(--text2)] mt-2">Add your HuggingFace token in the Similarity Matrix view to authenticate.</p>
       </div>
     );
   }
@@ -331,7 +331,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
   if (cliffs.length === 0 && viewMode === 'list') {
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">No activity cliffs found</h3>
+        <h3 className="text-[16px] font-medium text-[var(--text-heading)] mb-2">No activity cliffs found</h3>
         <p className="text-[var(--text2)] text-[13px] max-w-sm mx-auto">
           Pairs with Tanimoto &gt; {(minTanimoto * 100).toFixed(0)}% and large property differences will appear here. Try a set with structurally similar molecules that differ in properties.
         </p>
@@ -344,9 +344,9 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Activity cliffs (structurally similar, property-different)</h3>
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Activity cliffs (structurally similar, property-different)</h3>
           <p
-            className="text-[12px] text-[var(--text2)] mt-1 cursor-help"
+            className="text-[13px] text-[var(--text2)] mt-1 cursor-help"
             title={'Cliff score (SAS) = similarity × ‖Δproperty‖₂\nEach property is min–max normalized to [0,1] across the loaded set, then the Euclidean distance is scaled by the pairwise similarity. Select a single property (e.g. pChEMBL / IC50 / an ADMET endpoint) for a classic SAR activity cliff.'}
           >
             Top pairs by cliff score = similarity × {cliffProp ? `normalized Δ${cliffProp}` : 'normalized property distance'}
@@ -359,7 +359,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
               <button
                 key={m}
                 onClick={() => setViewMode(m)}
-                className={`px-3 py-1.5 text-[11px] font-medium rounded capitalize transition-colors ${
+                className={`px-3 py-1.5 text-[10px] font-medium rounded capitalize transition-colors ${
                   viewMode === m
                     ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
@@ -374,7 +374,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
           <select
             value={simMetric}
             onChange={e => setSimMetric(e.target.value as SimilarityMetric)}
-            className="text-[11px] px-2 py-1.5 rounded border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+            className="text-[10px] px-2 py-1.5 rounded border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
           >
             {(Object.keys(CLIFF_METRIC_LABELS) as SimilarityMetric[]).map(m => (
               <option key={m} value={m}>{CLIFF_METRIC_LABELS[m]}</option>
@@ -382,12 +382,12 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
           </select>
 
           {/* Cliff property: physicochemical profile (default) or a single property (e.g. activity for SAR) */}
-          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text2)]" title="Property used for the cliff distance. Choose a single activity/ADMET column (e.g. pChEMBL) for SAR activity cliffs.">
+          <div className="flex items-center gap-1.5 text-[10px] text-[var(--text2)]" title="Property used for the cliff distance. Choose a single activity/ADMET column (e.g. pChEMBL) for SAR activity cliffs.">
             <span>Cliff on</span>
             <select
               value={cliffProp}
               onChange={e => setCliffProp(e.target.value)}
-              className="text-[11px] px-2 py-1.5 rounded border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+              className="text-[10px] px-2 py-1.5 rounded border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
             >
               <option value="">Physicochemical profile</option>
               {customProps.length > 0 && (
@@ -402,25 +402,25 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
           </div>
 
           {/* Min similarity slider */}
-          <div className="flex items-center gap-2 text-[11px] text-[var(--text2)]">
+          <div className="flex items-center gap-2 text-[10px] text-[var(--text2)]">
             <span>Min similarity</span>
             <input
               type="range" min="0.1" max="0.8" step="0.05"
               value={minTanimoto}
               onChange={e => setMinTanimoto(parseFloat(e.target.value))}
-              className="w-20 accent-[#798F81]"
+              className="w-20 accent-[#F03C31]"
             />
             <span className="font-mono text-[var(--text)] w-8">{(minTanimoto * 100).toFixed(0)}%</span>
           </div>
 
           {/* Node size prop (network only) */}
           {viewMode === 'network' && (
-            <div className="flex items-center gap-2 text-[11px] text-[var(--text2)]">
+            <div className="flex items-center gap-2 text-[10px] text-[var(--text2)]">
               <span>Node size:</span>
               <select
                 value={nodeProp}
                 onChange={e => setNodeProp(e.target.value)}
-                className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 py-1 text-[11px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 py-1 text-[10px] text-[var(--text)] focus:border-[var(--accent)]"
               >
                 {PROP_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
                 {customProps.length > 0 && (
@@ -438,16 +438,16 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
       {viewMode === 'network' && (
         <div>
           {/* Legend */}
-          <div className="flex flex-wrap items-center gap-4 mb-3 text-[11px] text-[var(--text2)]">
+          <div className="flex flex-wrap items-center gap-4 mb-3 text-[10px] text-[var(--text2)]">
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full inline-block" style={{ background: '#5F7367' }} />
+              <span className="w-3 h-3 rounded-full inline-block" style={{ background: '#F03C31' }} />
               Pareto-optimal
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full inline-block" style={{ background: '#6b7280' }} />
+              <span className="w-3 h-3 rounded-full inline-block" style={{ background: '#767676' }} />
               Dominated
             </span>
-            <span className="text-[var(--text2)]/60">Node size ∝ {nodeProp} · Edge opacity ∝ similarity · Click to select</span>
+            <span className="text-[var(--text-dim)]">Node size ∝ {nodeProp} · Edge opacity ∝ similarity · Click to select</span>
           </div>
           <div className="rounded-lg overflow-hidden border border-[var(--border-5)] bg-[var(--bg)]">
             <NetworkCanvas
@@ -467,13 +467,13 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                 dangerouslySetInnerHTML={{ __html: getMolSvg(selectedMol.smiles) }}
               />
               <div>
-                <div className="text-[13px] font-semibold text-[#14b8a6]">{selectedMol.name}</div>
-                <div className="text-[11px] text-[var(--text2)] mt-0.5 font-mono">
+                <div className="text-[13px] font-semibold text-[var(--blue)]">{selectedMol.name}</div>
+                <div className="text-[10px] text-[var(--text2)] mt-0.5 font-mono">
                   MW {selectedMol.props.MW.toFixed(0)} · LogP {selectedMol.props.LogP.toFixed(1)} · TPSA {selectedMol.props.TPSA.toFixed(0)}
                 </div>
-                <div className="text-[11px] text-[var(--text2)] mt-0.5">
+                <div className="text-[10px] text-[var(--text2)] mt-0.5">
                   {selectedMol.paretoRank === 1
-                    ? <span className="text-[#5F7367] font-medium">Pareto-optimal</span>
+                    ? <span className="text-[var(--accent-text)] font-medium">Pareto-optimal</span>
                     : selectedMol.paretoRank === null
                       ? <span title={`No value for ${selectedMol.missingObjectives?.join(', ')}`}>Unranked</span>
                       : <span>Front {selectedMol.paretoRank}</span>}
@@ -487,7 +487,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                     const cliff = cliffs.find(c => c.i === networkSelectedIdx || c.j === networkSelectedIdx);
                     if (cliff) onComparePair(cliff.i, cliff.j);
                   }}
-                  className="ml-auto px-3 py-1.5 text-[11px] font-medium bg-[#5F7367]/30 text-[var(--accent2)] rounded hover:bg-[#5F7367]/50 transition-colors"
+                  className="ml-auto px-3 py-1.5 text-[10px] font-medium bg-[#F03C31]/30 text-[var(--accent2)] rounded hover:bg-[#F03C31]/50 transition-colors"
                 >
                   Compare cliff pair
                 </button>
@@ -496,7 +496,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
           )}
 
           {/* Network stats */}
-          <div className="mt-2 text-[11px] text-[var(--text2)] flex gap-4">
+          <div className="mt-2 text-[10px] text-[var(--text2)] flex gap-4">
             <span>{molecules.length} nodes</span>
             <span>{networkEdges.length} edges</span>
             <span>{molecules.filter(m => m.paretoRank === 1).length} Pareto-optimal</span>
@@ -517,17 +517,17 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
               >
                 {/* Header row */}
                 <div className="flex items-center gap-3 mb-3 flex-wrap">
-                  <span className="text-[11px] text-[var(--text2)] font-mono w-6">#{idx + 1}</span>
-                  <div className="flex items-center gap-3 text-[12px]">
+                  <span className="text-[10px] text-[var(--text2)] font-mono w-6">#{idx + 1}</span>
+                  <div className="flex items-center gap-3 text-[13px]">
                     <span className="text-[var(--text2)]">Tanimoto: <span className="font-mono text-[var(--text-heading)]">{(c.tanimoto * 100).toFixed(0)}%</span></span>
-                    <span className="text-[var(--text2)]">Cliff: <span className="font-mono text-[#f97316]">{c.cliffScore.toFixed(2)}</span></span>
+                    <span className="text-[var(--text2)]">Cliff: <span className="font-mono text-[var(--yellow)]">{c.cliffScore.toFixed(2)}</span></span>
                     <span className="text-[var(--text2)]">Differs in: <span className="text-[var(--text)]">{c.topDifferingProps.join(', ')}</span></span>
                   </div>
                   {onComparePair && (
                     <button
                       type="button"
                       onClick={() => onComparePair(c.i, c.j)}
-                      className="ml-auto px-2 py-1 text-[11px] font-medium bg-[#5F7367]/30 text-[var(--accent2)] rounded hover:bg-[#5F7367]/50 hover:text-[var(--text-heading)] transition-colors"
+                      className="ml-auto px-2 py-1 text-[10px] font-medium bg-[#F03C31]/30 text-[var(--accent2)] rounded hover:bg-[#F03C31]/50 hover:text-[var(--text-heading)] transition-colors"
                     >
                       Compare
                     </button>
@@ -535,20 +535,20 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                 </div>
                 {/* Side-by-side structure cards */}
                 <div className="grid grid-cols-2 gap-3">
-                  {[{ mol: mA, color: '#14b8a6' }, { mol: mB, color: '#06b6d4' }].map(({ mol, color }) => (
+                  {[{ mol: mA, color: '#0072B2' }, { mol: mB, color: '#56B4E9' }].map(({ mol, color }) => (
                     <div key={mol.smiles} className="rounded bg-[var(--surface)] border border-[var(--border-5)] p-2 text-center">
                       <div
                         className="flex justify-center h-[100px] items-center mb-1 [&>svg]:max-h-full"
                         dangerouslySetInnerHTML={{ __html: getMolSvg(mol.smiles) }}
                       />
-                      <div className="text-[12px] font-medium truncate" style={{ color }}>{mol.name}</div>
+                      <div className="text-[13px] font-medium truncate" style={{ color }}>{mol.name}</div>
                       <div className="text-[10px] text-[var(--text2)] mt-0.5 font-mono">
                         MW {mol.props.MW.toFixed(0)} · LogP {mol.props.LogP.toFixed(1)} · TPSA {mol.props.TPSA.toFixed(0)}
                       </div>
                       {cliffProp && !['MW', 'LogP', 'TPSA'].includes(cliffProp) && (() => {
                         const v = readMolProp(mol, cliffProp);
                         return (
-                          <div className="text-[10px] mt-0.5 font-mono text-[#f97316]">
+                          <div className="text-[10px] mt-0.5 font-mono text-[var(--yellow)]">
                             {cliffProp}: {v === undefined ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(2)}
                           </div>
                         );

@@ -148,11 +148,11 @@ function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }
     if (showMode === 'both') {
       // Two rows stacked
       const rowH = Math.floor(H / 2) - 2;
-      if (allStats) drawBox(allStats, 2, rowH, '#5F7367', 1);
-      if (paretoStats) drawBox(paretoStats, rowH + 4, rowH, '#14b8a6', 1);
+      if (allStats) drawBox(allStats, 2, rowH, '#F03C31', 1);
+      if (paretoStats) drawBox(paretoStats, rowH + 4, rowH, '#0072B2', 1);
     } else {
       const stats = showAll ? allStats : paretoStats;
-      const color = showAll ? '#5F7367' : '#14b8a6';
+      const color = showAll ? '#F03C31' : '#0072B2';
       if (stats) drawBox(stats, 2, H - 4, color, 1);
     }
   }, [allStats, paretoStats, globalMin, globalMax, range, showMode, themeVersion]);
@@ -161,32 +161,32 @@ function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }
 
   return (
     <tr className="border-b border-[var(--border-5)] hover:bg-[var(--surface2)]/30 transition-colors">
-      <td className="py-2 pr-3 text-[12px] font-medium text-[var(--text)] whitespace-nowrap w-[90px]">{label}</td>
+      <td className="py-2 pr-3 text-[13px] font-medium text-[var(--text)] whitespace-nowrap w-[90px]">{label}</td>
       <td className="py-1 w-full min-w-[200px]">
         <canvas
           ref={canvasRef}
           style={{ width: '100%', height: showMode === 'both' ? '44px' : '24px', display: 'block' }}
         />
       </td>
-      <td className="py-2 pl-3 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-3 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.min) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.q1) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text)] whitespace-nowrap text-right font-semibold">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text)] whitespace-nowrap text-right font-semibold">
         {displayStats ? fmt(displayStats.median) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.mean) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.q3) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.max) : '—'}
       </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
+      <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
         {displayStats ? fmt(displayStats.std) : '—'}
       </td>
     </tr>
@@ -226,8 +226,8 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
       {/* Header controls */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Property Distributions — Box Plots</h3>
-          <p className="text-[11px] text-[var(--text2)] mt-0.5">
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Property Distributions — Box Plots</h3>
+          <p className="text-[10px] text-[var(--text2)] mt-0.5">
             Whiskers = 1.5×IQR · Box = Q1–Q3 · Line = median · Dot = mean
           </p>
         </div>
@@ -240,7 +240,7 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
             <button
               key={opt.val}
               onClick={() => setShowMode(opt.val)}
-              className={`px-3 py-1.5 text-[11px] font-medium rounded transition-colors ${
+              className={`px-3 py-1.5 text-[10px] font-medium rounded transition-colors ${
                 showMode === opt.val
                   ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
                   : 'text-[var(--text2)] hover:text-[var(--text)]'
@@ -254,13 +254,13 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
 
       {/* Legend */}
       {showMode === 'both' && (
-        <div className="flex items-center gap-4 px-1 text-[11px] text-[var(--text2)]">
+        <div className="flex items-center gap-4 px-1 text-[10px] text-[var(--text2)]">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-8 h-2 rounded" style={{ background: '#5F7367' }} />
+            <span className="inline-block w-8 h-2 rounded" style={{ background: '#F03C31' }} />
             All molecules ({molecules.length})
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-8 h-2 rounded" style={{ background: '#14b8a6' }} />
+            <span className="inline-block w-8 h-2 rounded" style={{ background: '#0072B2' }} />
             Pareto-optimal ({paretoMols.length})
           </span>
         </div>
@@ -272,15 +272,15 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
           <table className="w-full min-w-[700px]">
             <thead>
               <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]/50">
-                <th className="py-2 pr-3 text-left text-[11px] font-medium text-[var(--text2)] w-[90px]">Property</th>
-                <th className="py-2 text-left text-[11px] font-medium text-[var(--text2)]">Distribution</th>
-                <th className="py-2 pl-3 text-right text-[11px] font-medium text-[var(--text2)]">Min</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Q1</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text)]">Median</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Mean</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Q3</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Max</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Std Dev</th>
+                <th className="py-2 pr-3 text-left text-[10px] font-medium text-[var(--text2)] w-[90px]">Property</th>
+                <th className="py-2 text-left text-[10px] font-medium text-[var(--text2)]">Distribution</th>
+                <th className="py-2 pl-3 text-right text-[10px] font-medium text-[var(--text2)]">Min</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text2)]">Q1</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text)]">Median</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text2)]">Mean</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text2)]">Q3</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text2)]">Max</th>
+                <th className="py-2 pl-2 text-right text-[10px] font-medium text-[var(--text2)]">Std Dev</th>
               </tr>
             </thead>
             <tbody className="px-4">
@@ -305,7 +305,7 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4">
           <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Pareto-optimal vs. Full Dataset — Median comparison</h4>
           <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--border-5)]">
                   <th className="text-left py-1.5 pr-4 text-[var(--text2)] font-medium">Property</th>
@@ -323,8 +323,8 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
                     <tr key={key} className="border-b border-[var(--border-5)]/50 hover:bg-[var(--surface2)]/20">
                       <td className="py-1.5 pr-4 font-medium text-[var(--text)]">{key}</td>
                       <td className="py-1.5 px-3 text-right font-mono text-[var(--text2)]">{fmt(allStats.median)}</td>
-                      <td className="py-1.5 px-3 text-right font-mono text-[#14b8a6]">{fmt(paretoStats.median)}</td>
-                      <td className={`py-1.5 pl-3 text-right font-mono ${delta < 0 ? 'text-[#22c55e]' : delta > 0 ? 'text-[#f97316]' : 'text-[var(--text2)]'}`}>
+                      <td className="py-1.5 px-3 text-right font-mono text-[var(--blue)]">{fmt(paretoStats.median)}</td>
+                      <td className={`py-1.5 pl-3 text-right font-mono ${delta < 0 ? 'text-[var(--green)]' : delta > 0 ? 'text-[var(--yellow)]' : 'text-[var(--text2)]'}`}>
                         {delta >= 0 ? '+' : ''}{fmt(delta)} ({pct >= 0 ? '+' : ''}{pct.toFixed(1)}%)
                       </td>
                     </tr>

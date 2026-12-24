@@ -384,7 +384,7 @@ function ChemSpaceView({
       const min = Math.min(...vals);
       const max = Math.max(...vals);
       const t = max === min ? 0.5 : ((mol.props[propKey as keyof typeof mol.props] as number) - min) / (max - min);
-      return lerpColor('#7b5ea7', '#e8b84b', t);
+      return lerpColor('#CC79A7', '#E69F00', t);
     },
     [colorBy, molecules]
   );
@@ -459,7 +459,7 @@ function ChemSpaceView({
         ctx.save();
         ctx.beginPath();
         ctx.arc(px, py, r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#14b8a6';
+        ctx.strokeStyle = '#0072B2';
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 3]);
         ctx.stroke();
@@ -595,7 +595,7 @@ function ChemSpaceView({
   if (molecules.length < 3) {
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">Need at least 3 molecules</h3>
+        <h3 className="text-[16px] font-medium text-[var(--text-heading)] mb-2">Need at least 3 molecules</h3>
         <p className="text-[var(--text2)] text-[13px] max-w-sm mx-auto">
           UMAP requires ≥ 3 molecules to compute a meaningful 2D projection. Add more molecules and the chemical space map will appear here.
         </p>
@@ -608,8 +608,8 @@ function ChemSpaceView({
       {/* Header */}
       <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
-          <p className="text-[12px] text-[var(--text2)] mt-0.5">
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
+          <p className="text-[13px] text-[var(--text2)] mt-0.5">
             2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits) — points closer together = more structurally similar
           </p>
         </div>
@@ -617,13 +617,13 @@ function ChemSpaceView({
         {/* Dropdowns */}
         <div className="flex items-center gap-4 shrink-0">
           {/* Fingerprint selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text2)]">
             <label htmlFor="fp-radius" className="whitespace-nowrap">Fingerprint</label>
             <select
               id="fp-radius"
               value={fpRadius}
               onChange={e => setFpRadius(Number(e.target.value))}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[13px] rounded px-2 py-1 focus:border-[var(--accent)]"
             >
               {FP_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -631,13 +631,13 @@ function ChemSpaceView({
             </select>
           </div>
           {/* Projection selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text2)]">
             <label htmlFor="projection-method" className="whitespace-nowrap">Projection</label>
             <select
               id="projection-method"
               value={projection}
               onChange={e => setProjection(e.target.value as ProjectionMethod)}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[13px] rounded px-2 py-1 focus:border-[var(--accent)]"
             >
               {PROJECTION_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -646,13 +646,13 @@ function ChemSpaceView({
           </div>
 
           {/* Color-by selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text2)]">
             <label htmlFor="color-by" className="whitespace-nowrap">Color by</label>
             <select
               id="color-by"
               value={colorBy}
               onChange={e => setColorBy(e.target.value as ColorBy)}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[13px] rounded px-2 py-1 focus:border-[var(--accent)]"
             >
               {COLOR_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -663,7 +663,7 @@ function ChemSpaceView({
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-4 text-[12px] text-[var(--text2)] mb-4 flex-wrap">
+      <div className="flex items-center gap-4 text-[13px] text-[var(--text2)] mb-4 flex-wrap">
         {legendItems ? (
           legendItems.map(item => (
             <div key={item.label} className="flex items-center gap-2">
@@ -679,7 +679,7 @@ function ChemSpaceView({
             <span className="text-[var(--text2)]">Low</span>
             <span
               className="inline-block w-24 h-2 rounded"
-              style={{ background: 'linear-gradient(to right, #7b5ea7, #e8b84b)' }}
+              style={{ background: 'linear-gradient(to right, #CC79A7, #E69F00)' }}
             />
             <span className="text-[var(--text2)]">High</span>
             {propMeta && <span className="text-[var(--text)] ml-1">{propMeta.label}</span>}
@@ -695,10 +695,10 @@ function ChemSpaceView({
         {/* Spinner */}
         {isComputing && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-[var(--bg)]/80 backdrop-blur-sm">
-            <div className="w-6 h-6 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
+            <div className="w-6 h-6 border-2 border-[#F03C31]/30 border-t-[#F03C31] rounded-full animate-spin" />
             <p className="text-[13px] text-[var(--text2)]">{spinnerLabel}</p>
             {projection !== 'pca' && (
-              <p className="text-[11px] text-[var(--text2)]/60">This takes 2–5 seconds for large sets</p>
+              <p className="text-[10px] text-[var(--text-dim)]">This takes 2–5 seconds for large sets</p>
             )}
           </div>
         )}
@@ -726,17 +726,17 @@ function ChemSpaceView({
         <div className="absolute bottom-3 right-3 flex flex-col gap-1 z-10">
           <button
             onClick={() => setZoom(z => Math.min(z * 1.3, 12))}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[14px] font-bold hover:border-[var(--accent)] transition-colors"
+            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[13px] font-bold hover:border-[var(--accent)] transition-colors"
             title="Zoom in"
           >+</button>
           <button
             onClick={() => setZoom(z => Math.max(z / 1.3, 0.5))}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[14px] font-bold hover:border-[var(--accent)] transition-colors"
+            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[13px] font-bold hover:border-[var(--accent)] transition-colors"
             title="Zoom out"
           >−</button>
           <button
             onClick={resetView}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[11px] hover:border-[var(--accent)] transition-colors"
+            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[10px] hover:border-[var(--accent)] transition-colors"
             title="Reset zoom"
           >⊙</button>
         </div>
@@ -751,12 +751,12 @@ function ChemSpaceView({
         {/* Tooltip */}
         <div
           ref={tooltipRef}
-          className="absolute pointer-events-none hidden px-2 py-1 rounded text-[11px] font-medium text-[var(--text)] bg-[#2a2826] border border-[var(--border-10)] max-w-[160px] truncate z-20"
+          className="absolute pointer-events-none hidden px-2 py-1 rounded text-[10px] font-medium text-[var(--text)] bg-[#2a2826] border border-[var(--border-10)] max-w-[160px] truncate z-20"
         />
       </div>
 
       {/* Footer explanation */}
-      <div className="mt-4 text-[11px] text-[var(--text2)] leading-relaxed">
+      <div className="mt-4 text-[10px] text-[var(--text2)] leading-relaxed">
         <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints — clusters indicate scaffold families.
         Click a point to select that molecule. Hover to see its name. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>. Use the "Projection" dropdown to switch between UMAP, PCA, and t-SNE. Use "Color by" to highlight different properties.
       </div>

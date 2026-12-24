@@ -130,14 +130,14 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Scoring</h3>
-          <p className="text-[12px] text-[var(--text2)] mt-0.5">
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Scoring</h3>
+          <p className="text-[13px] text-[var(--text2)] mt-0.5">
             Rank molecules by weighted distance to the best values in your set
           </p>
         </div>
         <button
           onClick={() => setShowWeights(v => !v)}
-          className="text-[11px] text-[var(--text2)] hover:text-[var(--text)] transition-colors flex items-center gap-1"
+          className="text-[10px] text-[var(--text2)] hover:text-[var(--text)] transition-colors flex items-center gap-1"
         >
           Weights
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -154,7 +154,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
             key={key}
             onClick={() => selectProfile(key)}
             title={p.desc}
-            className={`px-3 py-1.5 text-[12px] font-medium transition-colors border-b-2 ${
+            className={`px-3 py-1.5 text-[13px] font-medium transition-colors border-b-2 ${
               profile === key
                 ? 'border-[var(--accent)] text-[var(--text-heading)]'
                 : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'
@@ -172,7 +172,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
             {(Object.entries(weights) as [keyof Weights, number][]).map(([k, w]) => (
               <div key={k} className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-[10px]">
                   <span className="text-[var(--text2)]">{k}</span>
                   <span className="font-mono text-[var(--text-heading)]">{w.toFixed(2)}</span>
                 </div>
@@ -181,7 +181,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                   min="0" max="1" step="0.05"
                   value={w}
                   onChange={e => updateWeight(k, parseFloat(e.target.value))}
-                  className="w-full h-1 appearance-none rounded-full bg-[var(--border-10)] cursor-pointer
+                  className="w-full h-1 appearance-none rounded-[2px] bg-[var(--border-10)] cursor-pointer
                     [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3
                     [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)]
                     [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:cursor-pointer
@@ -194,11 +194,11 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
           {/* ADMET safety weights — only shown when ADMET predictions are loaded */}
           {admetPresent && (
             <div className="space-y-2 pt-2 border-t border-[var(--border-5)]">
-              <div className="text-[10px] font-medium text-[var(--text2)] uppercase tracking-wider">ADMET Safety (optional)</div>
+              <div className="text-[10px] font-medium text-[var(--text2)]">ADMET Safety (optional)</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
                 {ADMET_SCORE_DEFS.map(d => (
                   <div key={d.key} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-[10px]">
                       <span className="text-[var(--text2)]" title={d.desc}>{d.label}{d.invert ? ' ↑' : ' ↓'}</span>
                       <span className="font-mono text-[var(--text-heading)]">{admetWeights[d.key].toFixed(2)}</span>
                     </div>
@@ -207,12 +207,12 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                       min="0" max="1" step="0.05"
                       value={admetWeights[d.key]}
                       onChange={e => setAdmetWeights(prev => ({ ...prev, [d.key]: parseFloat(e.target.value) }))}
-                      className="w-full h-1 appearance-none rounded-full bg-[var(--border-10)] cursor-pointer
+                      className="w-full h-1 appearance-none rounded-[2px] bg-[var(--border-10)] cursor-pointer
                         [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3
-                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#5F7367]
+                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#F03C31]
                         [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:cursor-pointer
                         [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full
-                        [&::-moz-range-thumb]:bg-[#5F7367] [&::-moz-range-thumb]:border-0"
+                        [&::-moz-range-thumb]:bg-[#F03C31] [&::-moz-range-thumb]:border-0"
                     />
                   </div>
                 ))}
@@ -236,12 +236,12 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[#5F7367]/10 border-[#5F7367]/40 ring-1 ring-[#5F7367]/20'
+                  ? 'bg-[#F03C31]/10 border-[#F03C31]/40 ring-1 ring-[#F03C31]/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
               {/* Rank */}
-              <span className={`text-[11px] font-mono w-5 shrink-0 text-center ${isTop ? 'text-[#22c55e] font-semibold' : 'text-[var(--text2)]'}`}>
+              <span className={`text-[10px] font-mono w-5 shrink-0 text-center ${isTop ? 'text-[var(--green)] font-semibold' : 'text-[var(--text2)]'}`}>
                 {ri + 1}
               </span>
 
@@ -250,25 +250,25 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                 {svg ? (
                   <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: themedSvg(svg) }} style={{ lineHeight: 0 }} />
                 ) : (
-                  <span className="text-[8px] text-[var(--text2)]">?</span>
+                  <span className="text-[10px] text-[var(--text2)]">?</span>
                 )}
               </div>
 
               {/* Name + bar + properties */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[12px] font-medium text-[var(--text-heading)] truncate">{r.mol.name}</span>
+                  <span className="text-[13px] font-medium text-[var(--text-heading)] truncate">{r.mol.name}</span>
                   {r.mol.paretoRank === 1 && (
-                    <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+                    <span className="shrink-0 text-[10px] font-medium text-[var(--green)] bg-[#009E73]/10 px-1 py-0.5 rounded">P</span>
                   )}
                 </div>
                 {/* Score bar */}
-                <div className="w-full h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden">
+                <div className="w-full h-[3px] bg-[var(--border-5)] rounded-[2px] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-300"
+                    className="h-full rounded-[2px] transition-all duration-300"
                     style={{
                       width: `${Math.max(pct, 2)}%`,
-                      backgroundColor: isTop ? '#22c55e' : `color-mix(in srgb, var(--accent) ${Math.max(pct, 20)}%, var(--border-10))`,
+                      backgroundColor: isTop ? '#009E73' : `color-mix(in srgb, var(--accent) ${Math.max(pct, 20)}%, var(--border-10))`,
                     }}
                   />
                 </div>
@@ -292,7 +292,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
 
               {/* Score value */}
               <div className="shrink-0 text-right">
-                <span className={`text-[13px] font-mono ${isTop ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <span className={`text-[13px] font-mono ${isTop ? 'text-[var(--green)] font-semibold' : 'text-[var(--text)]'}`}>
                   {r.score.toFixed(3)}
                 </span>
               </div>

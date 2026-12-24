@@ -37,13 +37,13 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
   return (
     <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-md space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-[1px] text-[var(--text2)] font-medium">Applicability domain</span>
-        <span className="text-[11px] text-[var(--text2)]">
+        <span className="text-[10px] text-[var(--text2)] font-medium">Applicability domain</span>
+        <span className="text-[10px] text-[var(--text2)]">
           {counts.typical} typical · {counts.edge} edge · {counts.novel} novel
         </span>
       </div>
 
-      <p className="text-[11px] text-[var(--text2)] leading-relaxed">
+      <p className="text-[10px] text-[var(--text2)] leading-relaxed">
         {flagged === 0
           ? 'All compounds sit within the structural and property space of approved oral drugs — the ADMET predictions are interpolations.'
           : `${flagged} of ${results.size} compound${results.size === 1 ? '' : 's'} sit outside the approved-drug reference (low structural similarity and/or extreme physicochemical properties); their ADMET predictions are extrapolations — interpret with caution.`}
@@ -57,7 +57,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
             return (
               <span
                 key={m.smiles}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-[#b45309] bg-[#b45309]/12"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-[#7A5A00] bg-[#7A5A00]/12"
                 title={`Nearest approved drug: Tanimoto ${r.nn.toFixed(2)}${r.outProps.length ? ` · outside range: ${r.outProps.join(', ')}` : ''}`}
               >
                 {m.name.replace(/_/g, ' ')} · {VERDICT_LABEL[r.verdict]}
@@ -67,7 +67,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
         </div>
       )}
 
-      <p className="text-[10px] text-[var(--text2)]/60 leading-snug">
+      <p className="text-[10px] text-[var(--text-dim)] leading-snug">
         A proxy for the model domain — nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical extremity — not the exact ADMET-AI training set.
       </p>
     </div>

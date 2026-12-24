@@ -270,7 +270,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
       let fillColor, strokeColor;
       if (inYolk) {
         fillColor = isDark ? 'rgba(255, 200, 50, 0.9)' : 'rgba(230, 180, 30, 0.9)';
-        strokeColor = isDark ? '#cca000' : '#997700';
+        strokeColor = isDark ? '#E69F00' : '#7A5A00';
       } else if (inWhite) {
         fillColor = isDark ? 'rgba(240, 240, 235, 0.9)' : 'rgba(160, 160, 150, 0.7)';
         strokeColor = isDark ? '#999' : '#666';
@@ -293,7 +293,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
       if (selectedMolIdx === molIdx) {
         ctx.save();
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = '#14b8a6';
+        ctx.strokeStyle = '#0072B2';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(px, py, selectedRadius, 0, Math.PI * 2);
@@ -508,13 +508,13 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-3 sm:p-4 md:p-5">
       <div className="mb-3 sm:mb-4 flex items-start justify-between">
         <div>
-          <h3 className="text-[13px] sm:text-[14px] font-medium text-[var(--text-heading)]">BOILED-Egg Plot</h3>
-          <p className="text-[11px] sm:text-[12px] text-[var(--text2)] hidden sm:block">Brain Or Intestinal EstimateD permeation — Daina & Zoete, ChemMedChem 2016</p>
+          <h3 className="text-[13px] sm:text-[13px] font-medium text-[var(--text-heading)]">BOILED-Egg Plot</h3>
+          <p className="text-[10px] sm:text-[13px] text-[var(--text2)] hidden sm:block">Brain Or Intestinal EstimateD permeation — Daina & Zoete, ChemMedChem 2016</p>
         </div>
         {isZoomed && (
           <button
             onClick={resetView}
-            className="text-[11px] px-2 py-0.5 rounded border border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--accent)] transition-colors flex-shrink-0"
+            className="text-[10px] px-2 py-0.5 rounded border border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--accent)] transition-colors flex-shrink-0"
             title="Reset zoom (or double-click)"
           >
             Reset zoom
@@ -523,27 +523,27 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-4 text-[11px] sm:text-[12px] text-[var(--text2)] mb-3 sm:mb-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-4 text-[10px] sm:text-[13px] text-[var(--text2)] mb-3 sm:mb-4">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white/80 border border-[#aaa]"></span>
           <span>GI absorbed</span>
-          <span className="text-[var(--accent)] font-medium">({regionCounts.gia})</span>
+          <span className="text-[var(--accent-text)] font-medium">({regionCounts.gia})</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#ffdc50]/80 border border-[#cca000]"></span>
+          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#F0E442]/80 border border-[#E69F00]"></span>
           <span>BBB</span>
-          <span className="text-[var(--accent)] font-medium">({regionCounts.bbb})</span>
+          <span className="text-[var(--accent-text)] font-medium">({regionCounts.bbb})</span>
         </div>
         {regionCounts.outside > 0 && (
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#c8c8c8]/40 border border-[#555]"></span>
+            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#AFAFAF]/40 border border-[#555]"></span>
             <span>Outside</span>
-            <span className="text-[var(--text2)]/60">({regionCounts.outside})</span>
+            <span className="text-[var(--text-dim)]">({regionCounts.outside})</span>
           </div>
         )}
         {fdaData && (
           <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#6b7280]/60"></span>
+            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-[2px] bg-[#767676]/60"></span>
             <span>FDA ref ({fdaData.length})</span>
           </div>
         )}
@@ -551,7 +551,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
 
       {/* Zoom hint */}
       {!isZoomed && molecules.length > 20 && (
-        <p className="text-[10px] text-[var(--text2)]/50 mb-2">Scroll to zoom, drag to pan. Double-click to reset.</p>
+        <p className="text-[10px] text-[var(--text-dim)] mb-2">Scroll to zoom, drag to pan. Double-click to reset.</p>
       )}
 
       {/* Responsive canvas container */}
@@ -579,13 +579,13 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
       <div className="mt-3 sm:mt-4">
         <button
           onClick={() => setShowExplainer(v => !v)}
-          className="flex items-center gap-1.5 text-[11px] text-[var(--text2)]/70 hover:text-[var(--text2)] transition-colors"
+          className="flex items-center gap-1.5 text-[10px] text-[var(--text-dim)] hover:text-[var(--text2)] transition-colors"
         >
           <span className={`transition-transform ${showExplainer ? 'rotate-90' : ''}`}>&rsaquo;</span>
           <span>How to read this plot</span>
         </button>
         {showExplainer && (
-          <p className="mt-2 text-[11px] text-[var(--text2)] leading-relaxed pl-4">
+          <p className="mt-2 text-[10px] text-[var(--text2)] leading-relaxed pl-4">
             The BOILED-Egg model uses WLOGP (Wildman-Crippen LogP) and TPSA to predict passive gastrointestinal absorption (white region) and blood-brain barrier penetration (yellow yolk). Molecules in the white are predicted to be absorbed by the GI tract. Molecules in the yolk are predicted to also cross the BBB. Scroll to zoom in on dense regions; drag to pan when zoomed.
           </p>
         )}

@@ -87,11 +87,11 @@ function themeSvg(svg: string): string {
       m.replace(/fill:\s*(white|#FFFFFF)/i, 'fill:transparent')
     );
   if (isDark) {
-    s = s.replace(/fill:#0000FF/gi, 'fill:#809FFF')
-      .replace(/fill:#FF0000/gi, 'fill:#FF8A80')
+    s = s.replace(/fill:#0000FF/gi, 'fill:#56B4E9')
+      .replace(/fill:#D55E00/gi, 'fill:#D55E00')
       .replace(/fill:#00CC00/gi, 'fill:#69DB7C')
       .replace(/fill:#33CCCC/gi, 'fill:#66E0E0')
-      .replace(/fill:#B2B200/gi, 'fill:#E0D64A');
+      .replace(/fill:#E69F00/gi, 'fill:#F0E442');
   }
   return s;
 }
@@ -248,13 +248,13 @@ function DeltaBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(Math.abs(value) / max, 1) * 100 : 0;
   const isPositive = value > 0;
   return (
-    <div className="flex-1 h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden relative">
+    <div className="flex-1 h-[3px] bg-[var(--border-5)] rounded-[2px] overflow-hidden relative">
       <div
-        className="absolute top-0 h-full rounded-full transition-all"
+        className="absolute top-0 h-full rounded-[2px] transition-all"
         style={{
           width: `${pct}%`,
           left: isPositive ? '50%' : `${50 - pct}%`,
-          backgroundColor: isPositive ? '#ef4444' : '#22c55e',
+          backgroundColor: isPositive ? '#D55E00' : '#009E73',
           opacity: 0.7,
         }}
       />
@@ -277,24 +277,24 @@ function MolCard({ mol, isSelected, onClick }: {
       onClick={onClick}
       className={`flex items-center gap-2.5 p-2 rounded-md cursor-pointer border transition-colors ${
         isSelected
-          ? 'bg-[#5F7367]/10 border-[#5F7367]/30'
+          ? 'bg-[#F03C31]/10 border-[#F03C31]/30'
           : 'bg-[var(--bg)] border-[var(--border-5)] hover:border-[var(--border-10)]'
       }`}
     >
       <div className="shrink-0 w-[48px] h-[36px] rounded overflow-hidden border border-[var(--border-5)] bg-[var(--surface)] flex items-center justify-center">
         {themed
           ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: themed }} style={{ lineHeight: 0 }} />
-          : <span className="text-[8px] text-[var(--text2)]">?</span>
+          : <span className="text-[10px] text-[var(--text2)]">?</span>
         }
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-medium text-[var(--text)] truncate">{mol.name}</span>
+          <span className="text-[10px] font-medium text-[var(--text)] truncate">{mol.name}</span>
           {mol.paretoRank === 1 && (
-            <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+            <span className="shrink-0 text-[10px] font-medium text-[var(--green)] bg-[#009E73]/10 px-1 py-0.5 rounded">P</span>
           )}
         </div>
-        <div className="text-[9px] text-[var(--text2)] mt-0.5">
+        <div className="text-[10px] text-[var(--text2)] mt-0.5">
           MW {mol.props.MW.toFixed(0)} / LogP {mol.props.LogP.toFixed(1)} / TPSA {mol.props.TPSA.toFixed(0)}
         </div>
       </div>
@@ -410,7 +410,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-40 gap-3 text-[var(--text2)] text-[13px]">
-        <div className="w-4 h-4 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
+        <div className="w-4 h-4 border-2 border-[#F03C31]/30 border-t-[#F03C31] rounded-full animate-spin" />
         Computing Murcko scaffolds...
       </div>
     );
@@ -418,7 +418,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
 
   if (error) {
     return (
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-8 text-center text-[#ef4444] text-[13px]">
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-8 text-center text-[var(--red)] text-[13px]">
         {error}
       </div>
     );
@@ -438,8 +438,8 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Scaffold Analysis</h3>
-          <p className="text-[12px] text-[var(--text2)] mt-0.5">
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Scaffold Analysis</h3>
+          <p className="text-[13px] text-[var(--text2)] mt-0.5">
             {scaffolds.length} unique scaffold{scaffolds.length !== 1 ? 's' : ''} across {molecules.length} molecules
             {scaffolds.length === 30 ? ' (top 30)' : ''}
             {hasAdmet && <> · {availableEndpoints.length} ADMET endpoints</>}
@@ -449,14 +449,14 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
         <div className="flex items-center gap-2">
           {bestScaffold && bestScaffold.count > 1 && (
             <button
-              className="text-[11px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+              className="text-[10px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
               onClick={() => { handleSelectScaffold(bestScaffold.smiles); setSubTab('detail'); }}
             >
               Best: {(bestScaffold.paretoFraction * 100).toFixed(0)}% Pareto, {bestScaffold.count} mols
             </button>
           )}
           <button
-            className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)] transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-medium rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)] transition-colors"
             title="Export scaffold summary as CSV"
             onClick={() => {
               const admetCols = availableEndpoints.slice(0, 10);
@@ -502,7 +502,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
             <button
               key={t.id}
               onClick={() => setSubTab(t.id)}
-              className={`px-3 py-1.5 text-[12px] font-medium transition-colors border-b-2 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-[13px] font-medium transition-colors border-b-2 flex items-center gap-1.5 ${
                 subTab === t.id
                   ? 'border-[var(--accent)] text-[var(--text-heading)]'
                   : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'
@@ -510,7 +510,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
             >
               {t.label}
               {showBadge && (
-                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#ef4444]/15 text-[#ef4444] leading-none">
+                <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold bg-[#D55E00]/15 text-[var(--red)] leading-none">
                   {totalAlerts}
                 </span>
               )}
@@ -521,10 +521,10 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
 
       {/* Alerts banner (visible on all tabs when liabilities exist) */}
       {hasStats && totalAlerts > 0 && (
-        <div className="p-3 bg-[#ef4444]/5 border border-[#ef4444]/20 rounded-lg space-y-2">
-          <div className="flex items-center gap-2 text-[12px]">
-            <span className="w-2 h-2 rounded-full bg-[#ef4444] shrink-0" />
-            <span className="font-semibold text-[#ef4444]">{totalAlerts} scaffold-level liabilit{totalAlerts === 1 ? 'y' : 'ies'}</span>
+        <div className="p-3 bg-[#D55E00]/5 border border-[#D55E00]/20 rounded-lg space-y-2">
+          <div className="flex items-center gap-2 text-[13px]">
+            <span className="w-2 h-2 rounded-[2px] bg-[#D55E00] shrink-0" />
+            <span className="font-semibold text-[var(--red)]">{totalAlerts} scaffold-level liabilit{totalAlerts === 1 ? 'y' : 'ies'}</span>
             <span className="text-[var(--text2)]">across {reports.filter(r => r.liabilityCount > 0).length} scaffold{reports.filter(r => r.liabilityCount > 0).length !== 1 ? 's' : ''}</span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -532,19 +532,19 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
               <button
                 key={r.scaffold.smiles}
                 onClick={() => { handleSelectScaffold(r.scaffold.smiles); setSubTab('detail'); }}
-                className={`flex items-center gap-2 px-2.5 py-1.5 bg-[var(--surface)] border rounded text-[11px] transition-colors ${
+                className={`flex items-center gap-2 px-2.5 py-1.5 bg-[var(--surface)] border rounded text-[10px] transition-colors ${
                   selectedScaffold === r.scaffold.smiles
-                    ? 'border-[#ef4444]/40 ring-1 ring-[#ef4444]/20'
-                    : 'border-[#ef4444]/20 hover:border-[#ef4444]/40'
+                    ? 'border-[#D55E00]/40 ring-1 ring-[#D55E00]/20'
+                    : 'border-[#D55E00]/20 hover:border-[#D55E00]/40'
                 }`}
               >
                 {r.scaffold.svg ? (
                   <div className="w-8 h-6 shrink-0" dangerouslySetInnerHTML={{ __html: r.scaffold.svg }} />
                 ) : (
-                  <span className="text-[9px] text-[var(--text2)] w-8 shrink-0">{r.scaffold.smiles === '' ? 'acyc' : '...'}</span>
+                  <span className="text-[10px] text-[var(--text2)] w-8 shrink-0">{r.scaffold.smiles === '' ? 'acyc' : '...'}</span>
                 )}
                 <span className="text-[var(--text)] font-medium">{r.scaffold.count} mols</span>
-                <span className="text-[#ef4444] font-semibold">{r.liabilityCount}</span>
+                <span className="text-[var(--red)] font-semibold">{r.liabilityCount}</span>
               </button>
             ))}
           </div>
@@ -568,37 +568,37 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                   onClick={() => { handleSelectScaffold(s.smiles); setSubTab('detail'); }}
                   className={`relative text-left rounded-lg border p-2.5 transition-all ${
                     isSelected
-                      ? 'bg-[#5F7367]/10 border-[#5F7367]/50 ring-1 ring-[#5F7367]/30'
+                      ? 'bg-[#F03C31]/10 border-[#F03C31]/50 ring-1 ring-[#F03C31]/30'
                       : liabCount > 0
-                        ? 'bg-[var(--surface)] border-[#ef4444]/15 hover:border-[#ef4444]/30'
+                        ? 'bg-[var(--surface)] border-[#D55E00]/15 hover:border-[#D55E00]/30'
                         : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)] hover:bg-[var(--bg)]'
                   }`}
                 >
-                  <span className="absolute top-1.5 left-2 text-[9px] font-mono text-[var(--text2)]">#{idx + 1}</span>
+                  <span className="absolute top-1.5 left-2 text-[10px] font-mono text-[var(--text2)]">#{idx + 1}</span>
                   <span className="absolute top-1.5 right-2 text-[10px] font-semibold text-[var(--text-heading)]">{s.count}</span>
 
                   <div className="w-full flex items-center justify-center mt-3 mb-2" style={{ height: 70 }}>
                     {s.svg
                       ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: s.svg }} style={{ lineHeight: 0 }} />
-                      : <span className="text-[11px] text-[var(--text2)] text-center leading-relaxed">{s.smiles === '' ? 'Acyclic' : s.smiles.slice(0, 16)}</span>
+                      : <span className="text-[10px] text-[var(--text2)] text-center leading-relaxed">{s.smiles === '' ? 'Acyclic' : s.smiles.slice(0, 16)}</span>
                     }
                   </div>
 
                   {/* Pareto bar */}
                   {s.paretoFraction > 0 && (
                     <div className="flex items-center gap-1.5 mt-1">
-                      <div className="flex-1 h-1 bg-[var(--border-5)] rounded-full overflow-hidden">
-                        <div className="h-full rounded-full bg-[#22c55e]/70" style={{ width: `${s.paretoFraction * 100}%` }} />
+                      <div className="flex-1 h-1 bg-[var(--border-5)] rounded-[2px] overflow-hidden">
+                        <div className="h-full rounded-[2px] bg-[#009E73]/70" style={{ width: `${s.paretoFraction * 100}%` }} />
                       </div>
-                      <span className="text-[9px] text-[#22c55e] shrink-0">{(s.paretoFraction * 100).toFixed(0)}%</span>
+                      <span className="text-[10px] text-[var(--green)] shrink-0">{(s.paretoFraction * 100).toFixed(0)}%</span>
                     </div>
                   )}
 
                   {/* Liability indicator */}
                   {liabCount > 0 && (
                     <div className="flex items-center gap-1 mt-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />
-                      <span className="text-[9px] text-[#ef4444]">{liabCount} liabilit{liabCount === 1 ? 'y' : 'ies'}</span>
+                      <span className="w-1.5 h-1.5 rounded-[2px] bg-[#D55E00]" />
+                      <span className="text-[10px] text-[var(--red)]">{liabCount} liabilit{liabCount === 1 ? 'y' : 'ies'}</span>
                     </div>
                   )}
                 </button>
@@ -627,7 +627,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-4 text-[12px]">
+                <div className="flex items-center gap-4 text-[13px]">
                   {[
                     { label: 'MW', value: activeScaffold.avgMW.toFixed(0) },
                     { label: 'LogP', value: activeScaffold.avgLogP.toFixed(2) },
@@ -640,7 +640,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                   ))}
                   <div className="text-center">
                     <div className="text-[10px] text-[var(--text2)]">Pareto</div>
-                    <div className={`font-mono font-semibold ${activeScaffold.paretoFraction > 0 ? 'text-[#22c55e]' : 'text-[var(--text2)]'}`}>
+                    <div className={`font-mono font-semibold ${activeScaffold.paretoFraction > 0 ? 'text-[var(--green)]' : 'text-[var(--text2)]'}`}>
                       {(activeScaffold.paretoFraction * 100).toFixed(0)}%
                     </div>
                   </div>
@@ -667,7 +667,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
       {subTab === 'safety' && (
         <>
           {!hasAdmet && (
-            <div className="p-3 bg-[#f59e0b]/5 border border-[#f59e0b]/20 rounded-lg text-[12px] text-[#f59e0b]">
+            <div className="p-3 bg-[#E69F00]/5 border border-[#E69F00]/20 rounded-lg text-[13px] text-[var(--yellow)]">
               <span className="font-medium">ADMET predictions needed.</span>{' '}
               <span className="opacity-80">Go to the ADMET tab (predictions run automatically), then return here.</span>
             </div>
@@ -678,14 +678,14 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
               <table className="min-w-full border-collapse" style={{ width: 'max-content' }}>
                 <thead>
                   <tr className="bg-[var(--surface)]">
-                    <th className="sticky left-0 bg-[var(--surface)] z-10 px-3 py-2 text-left text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium border-b border-[var(--border-5)] min-w-[130px]">Scaffold</th>
-                    <th className="px-2 py-2 text-center text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium border-b border-[var(--border-5)] min-w-[32px]">n</th>
+                    <th className="sticky left-0 bg-[var(--surface)] z-10 px-3 py-2 text-left text-[10px] text-[var(--text2)] font-medium border-b border-[var(--border-5)] min-w-[130px]">Scaffold</th>
+                    <th className="px-2 py-2 text-center text-[10px] text-[var(--text2)] font-medium border-b border-[var(--border-5)] min-w-[32px]">n</th>
                     {heatmapKeys.map(k => {
                       const meta = ADMET_AI_PROPERTY_META[k];
                       return (
                         <th
                           key={k}
-                          className="px-2 py-2 text-center text-[10px] uppercase tracking-wider font-medium border-b border-[var(--border-5)] min-w-[52px]"
+                          className="px-2 py-2 text-center text-[10px] font-medium border-b border-[var(--border-5)] min-w-[52px]"
                           style={{ color: meta ? getAdmetAICategoryColor(meta.category) : 'var(--text2)' }}
                           title={meta?.description}
                         >
@@ -704,7 +704,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                         key={g.smiles}
                         onClick={() => { handleSelectScaffold(g.smiles); setSubTab('detail'); }}
                         className={`cursor-pointer transition-colors border-b border-[var(--border-5)]/50 ${
-                          isSelected ? 'bg-[#5F7367]/10' : 'hover:bg-white/[0.02]'
+                          isSelected ? 'bg-[#F03C31]/10' : 'hover:bg-white/[0.02]'
                         }`}
                       >
                         <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 border-b border-[var(--border-5)]">
@@ -712,25 +712,25 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                             <div className="shrink-0 w-10 h-8 rounded border border-[var(--border-5)] overflow-hidden flex items-center justify-center bg-[var(--surface)]">
                               {g.svg
                                 ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: g.svg }} style={{ lineHeight: 0 }} />
-                                : <span className="text-[8px] text-[var(--text2)]">{g.smiles === '' ? 'acyc' : '?'}</span>
+                                : <span className="text-[10px] text-[var(--text2)]">{g.smiles === '' ? 'acyc' : '?'}</span>
                               }
                             </div>
                             <div className="min-w-0">
                               {g.molIndices.length === 1
-                                ? <div className="text-[11px] font-medium text-[var(--text)] truncate max-w-[70px]">{molecules[g.molIndices[0]].name}</div>
+                                ? <div className="text-[10px] font-medium text-[var(--text)] truncate max-w-[70px]">{molecules[g.molIndices[0]].name}</div>
                                 : <div className="text-[10px] font-mono text-[var(--text2)] truncate max-w-[70px]" title={g.smiles}>{g.smiles.slice(0, 14) || 'Acyclic'}</div>
                               }
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center text-[11px] font-medium text-[var(--text2)] border-b border-[var(--border-5)]">{g.count}</td>
+                        <td className="px-2 py-1.5 text-center text-[10px] font-medium text-[var(--text2)] border-b border-[var(--border-5)]">{g.count}</td>
                         {heatmapKeys.map(ep => {
                           const vals = mols.map(m => getVal(m, ep)).filter((v): v is number => v !== null);
-                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[11px] text-[var(--text2)]/40 border-b border-[var(--border-5)]">--</td>;
+                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[10px] text-[var(--text-dim)] border-b border-[var(--border-5)]">--</td>;
                           const mean = vals.reduce((a, b) => a + b) / vals.length;
                           const fmt = formatAdmetAIValue(ep, mean);
                           return (
-                            <td key={ep} className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]" style={{ color: fmt.color }} title={`${ep}: ${vals.map(v => v.toFixed(3)).join(', ')}`}>
+                            <td key={ep} className="px-2 py-1.5 text-center text-[10px] font-mono border-b border-[var(--border-5)]" style={{ color: fmt.color }} title={`${ep}: ${vals.map(v => v.toFixed(3)).join(', ')}`}>
                               {fmt.text}
                             </td>
                           );
@@ -741,21 +741,21 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                 </tbody>
               </table>
               <div className="flex items-center gap-4 px-3 py-2 border-t border-[var(--border-5)] text-[10px] text-[var(--text2)]">
-                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" /> Safe</span>
-                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#f59e0b]" /> Moderate</span>
-                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#ef4444]" /> High risk</span>
-                <span className="text-[var(--text2)]/50 ml-1">Mean per scaffold. Computational (ADMET-AI D-MPNN).</span>
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-[2px] bg-[#009E73]" /> Safe</span>
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-[2px] bg-[#E69F00]" /> Moderate</span>
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-[2px] bg-[#D55E00]" /> High risk</span>
+                <span className="text-[var(--text-dim)] ml-1">Mean per scaffold. Computational (ADMET-AI D-MPNN).</span>
               </div>
             </div>
           )}
 
           {hasStats && totalAlerts === 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-[#22c55e]/5 border border-[#22c55e]/20 rounded text-[12px] text-[#22c55e]">
+            <div className="flex items-center gap-2 px-3 py-2 bg-[#009E73]/5 border border-[#009E73]/20 rounded text-[13px] text-[var(--green)]">
               No significant scaffold-level liabilities (Bonferroni p &lt; 0.05, n≥3 scaffolds).
             </div>
           )}
           {hasAdmet && !hasStats && (
-            <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)]">
+            <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[13px] text-[var(--text2)]">
               All scaffolds have fewer than 3 compounds. Statistical testing requires n≥3 per scaffold.
             </div>
           )}
@@ -772,28 +772,28 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
             <div className="shrink-0 w-[72px] h-[54px] rounded border border-[var(--border-5)] bg-[var(--bg)] overflow-hidden flex items-center justify-center">
               {activeScaffold.svg
                 ? <span className="block w-full h-full p-1" dangerouslySetInnerHTML={{ __html: activeScaffold.svg }} style={{ lineHeight: 0 }} />
-                : <span className="text-[11px] text-[var(--text2)]">{activeScaffold.smiles === '' ? 'Acyclic' : '?'}</span>
+                : <span className="text-[10px] text-[var(--text2)]">{activeScaffold.smiles === '' ? 'Acyclic' : '?'}</span>
               }
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[13px] font-semibold text-[var(--text-heading)]">{activeScaffold.count} compounds</span>
                 {/* Pareto */}
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                <span className={`px-2 py-0.5 rounded-[2px] text-[10px] font-medium border ${
                   activeScaffold.paretoFraction > 0
-                    ? 'bg-[#22c55e]/10 border-[#22c55e]/20 text-[#22c55e]'
+                    ? 'bg-[#009E73]/10 border-[#009E73]/20 text-[var(--green)]'
                     : 'bg-[var(--surface2)] border-[var(--border-10)] text-[var(--text2)]'
                 }`}>
                   {(activeScaffold.paretoFraction * 100).toFixed(0)}% Pareto
                 </span>
                 {/* Liability badge */}
                 {activeReport && activeReport.liabilityCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ef4444]/10 border border-[#ef4444]/20 text-[#ef4444]">
+                  <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold bg-[#D55E00]/10 border border-[#D55E00]/20 text-[var(--red)]">
                     {activeReport.liabilityCount} liabilit{activeReport.liabilityCount === 1 ? 'y' : 'ies'}
                   </span>
                 )}
                 {activeReport && activeReport.liabilityCount === 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#22c55e]/10 border border-[#22c55e]/20 text-[#22c55e]">
+                  <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-medium bg-[#009E73]/10 border border-[#009E73]/20 text-[var(--green)]">
                     Safety clear
                   </span>
                 )}
@@ -803,7 +803,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
               </div>
             </div>
             {/* Properties summary */}
-            <div className="hidden sm:flex items-center gap-4 text-[12px]">
+            <div className="hidden sm:flex items-center gap-4 text-[13px]">
               {[
                 { label: 'MW', value: activeScaffold.avgMW.toFixed(0) },
                 { label: 'LogP', value: activeScaffold.avgLogP.toFixed(2) },
@@ -844,15 +844,15 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
           {/* ADMET endpoint comparison (if stats available) */}
           {activeReport && (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="w-full border-collapse text-[10px]">
                 <thead>
                   <tr className="bg-[var(--bg)]">
-                    <th className="text-left px-4 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Endpoint</th>
-                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Scaffold</th>
-                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Rest</th>
-                    <th className="text-center px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider w-[100px]">Δ</th>
-                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">% &gt;0.5</th>
-                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">p (corr.)</th>
+                    <th className="text-left px-4 py-2 font-medium text-[var(--text2)] text-[10px]">Endpoint</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px]">Scaffold</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px]">Rest</th>
+                    <th className="text-center px-3 py-2 font-medium text-[var(--text2)] text-[10px] w-[100px]">Δ</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px]">% &gt;0.5</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px]">p (corr.)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -872,21 +872,21 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                       return (
                         <React.Fragment key={ep.endpoint}>
                           {showCat && (
-                            <tr><td colSpan={6} className="px-4 pt-3 pb-1"><span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: catColor }}>{ep.category}</span></td></tr>
+                            <tr><td colSpan={6} className="px-4 pt-3 pb-1"><span className="text-[10px] font-medium" style={{ color: catColor }}>{ep.category}</span></td></tr>
                           )}
-                          <tr className={`border-t border-[var(--border-5)]/50 ${ep.isLiability ? 'bg-[#ef4444]/[0.03]' : ''}`}>
+                          <tr className={`border-t border-[var(--border-5)]/50 ${ep.isLiability ? 'bg-[#D55E00]/[0.03]' : ''}`}>
                             <td className="px-4 py-1.5 font-medium text-[var(--text)]">
                               <span className="flex items-center gap-1.5">
                                 {meta?.label ?? ep.endpoint}
-                                {ep.isLiability && <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shrink-0" />}
-                                {ep.stars && <span className="text-[#f59e0b] font-bold text-[10px]">{ep.stars}</span>}
+                                {ep.isLiability && <span className="w-1.5 h-1.5 rounded-[2px] bg-[#D55E00] shrink-0" />}
+                                {ep.stars && <span className="text-[var(--yellow)] font-bold text-[10px]">{ep.stars}</span>}
                               </span>
                             </td>
                             <td className="text-right px-3 py-1.5 font-mono">{ep.scaffoldMean.toFixed(3)}</td>
                             <td className="text-right px-3 py-1.5 font-mono text-[var(--text2)]">{ep.restMean.toFixed(3)}</td>
                             <td className="px-3 py-1.5">
                               <div className="flex items-center gap-1">
-                                <span className={`text-right font-mono text-[10px] w-12 shrink-0 ${ep.delta > 0 ? 'text-[#ef4444]' : ep.delta < -0.01 ? 'text-[#22c55e]' : 'text-[var(--text2)]'}`}>
+                                <span className={`text-right font-mono text-[10px] w-12 shrink-0 ${ep.delta > 0 ? 'text-[var(--red)]' : ep.delta < -0.01 ? 'text-[var(--green)]' : 'text-[var(--text2)]'}`}>
                                   {ep.delta > 0 ? '+' : ''}{ep.delta.toFixed(3)}
                                 </span>
                                 <DeltaBar value={ep.delta} max={maxDelta} />
@@ -906,19 +906,19 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
 
           {/* No ADMET data notice */}
           {!activeReport && hasAdmet && activeScaffold.count < 3 && (
-            <div className="p-4 text-[12px] text-[var(--text2)]">
+            <div className="p-4 text-[13px] text-[var(--text2)]">
               Statistical testing requires n≥3 compounds per scaffold. This scaffold has {activeScaffold.count}.
             </div>
           )}
           {!activeReport && !hasAdmet && (
-            <div className="p-4 text-[12px] text-[var(--text2)]">
+            <div className="p-4 text-[13px] text-[var(--text2)]">
               Run ADMET predictions (ADMET tab) to see safety analysis for this scaffold.
             </div>
           )}
 
           {/* Members list */}
           <div className="border-t border-[var(--border-5)] p-4">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium mb-2">
+            <div className="text-[10px] text-[var(--text2)] font-medium mb-2">
               Compounds ({activeScaffold.count})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto custom-scrollbar">

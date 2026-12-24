@@ -6,17 +6,17 @@ import { validateFormula, parseFormula } from '../../utils/formula';
 const PAGE_SIZE = 100; // rows per page — keeps DOM small
 
 const FILTER_COLORS: Record<string, string> = {
-  lipinski: '#22c55e',
-  veber: '#22c55e',
-  ghose: '#22c55e',
-  leadlike: '#22c55e',
+  lipinski: '#009E73',
+  veber: '#009E73',
+  ghose: '#009E73',
+  leadlike: '#009E73',
 };
 
 type SortState = { key: string; dir: 1 | -1 } | null;
 
 function SortIndicator({ active, dir }: { active: boolean; dir: 1 | -1 }) {
   if (!active) return <span className="ml-1 opacity-20 text-[10px]">⇅</span>;
-  return <span className="ml-1 text-[#5F7367] text-[10px]">{dir === 1 ? '▲' : '▼'}</span>;
+  return <span className="ml-1 text-[var(--accent-text)] text-[10px]">{dir === 1 ? '▲' : '▼'}</span>;
 }
 
 function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNames = [], formulaColumns, setFormulaColumns }: { molecules: Molecule[], selectedMolIdx: number | null, setSelectedMolIdx?: (idx: number | null) => void, customPropNames?: string[], formulaColumns?: FormulaColumn[], setFormulaColumns?: (cols: FormulaColumn[]) => void }) {
@@ -87,13 +87,13 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
     <div className="space-y-6">
       {/* Filters row */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[11px] text-[var(--text2)] py-1">Show filters:</span>
+        <span className="text-[10px] text-[var(--text2)] py-1">Show filters:</span>
         {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => (
           <button
             key={fname}
             onClick={() => toggleFilter(fname)}
-            style={activeFilters.has(fname) ? { backgroundColor: `${FILTER_COLORS[fname] ?? '#22c55e'}15`, borderColor: FILTER_COLORS[fname] ?? '#22c55e', color: FILTER_COLORS[fname] ?? '#22c55e' } : {}}
-            className={`px-3 py-1 text-[11px] rounded-full border transition-colors ${
+            style={activeFilters.has(fname) ? { backgroundColor: `${FILTER_COLORS[fname] ?? '#009E73'}15`, borderColor: FILTER_COLORS[fname] ?? '#009E73', color: FILTER_COLORS[fname] ?? '#009E73' } : {}}
+            className={`px-3 py-1 text-[10px] rounded-[2px] border transition-colors ${
               activeFilters.has(fname)
                 ? ''
                 : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
@@ -107,15 +107,15 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
         <div className="p-4 border-b border-[var(--border-5)] flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Molecular Properties</h3>
-            <p className="text-[12px] text-[var(--text2)]">click column headers to sort · click again to reverse · third click to clear</p>
+            <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Molecular Properties</h3>
+            <p className="text-[13px] text-[var(--text2)]">click column headers to sort · click again to reverse · third click to clear</p>
           </div>
           <div className="flex items-center gap-2">
             {/* Add computed column button */}
             {setFormulaColumns && (
               <button
                 onClick={() => { setShowFormulaModal(true); setFormulaName(''); setFormulaExpr(''); setFormulaError(null); }}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-5)] hover:border-[var(--accent)] rounded-md transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1.5 text-[10px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-5)] hover:border-[var(--accent)] rounded-md transition-colors"
                 title="Add computed column"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
@@ -129,12 +129,12 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                 value={nameSearch}
                 onChange={(e) => { setNameSearch(e.target.value); setPage(0); }}
                 placeholder="Filter by name..."
-                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md px-3 py-1.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[#5F7367] transition-colors w-[180px]"
+                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md px-3 py-1.5 text-[13px] text-[var(--text)] placeholder-[var(--text2)]/60  focus:border-[#F03C31] transition-colors w-[180px]"
               />
               {nameSearch && (
                 <button
                   onClick={() => { setNameSearch(''); setPage(0); }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text2)] hover:text-[var(--text)] text-[11px]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text2)] hover:text-[var(--text)] text-[10px]"
                 >✕</button>
               )}
             </div>
@@ -151,7 +151,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                 value={formulaName}
                 onChange={e => setFormulaName(e.target.value)}
                 placeholder="Column name (e.g. LLE)"
-                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] text-[var(--text)] outline-none focus:border-[#5F7367] transition-colors w-full"
+                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[13px] text-[var(--text)]  focus:border-[#F03C31] transition-colors w-full"
               />
               <input
                 type="text"
@@ -167,12 +167,12 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                   }
                 }}
                 placeholder="Expression (e.g. LogP - log(MW))"
-                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] font-mono text-[var(--text)] outline-none focus:border-[#5F7367] transition-colors w-full"
+                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[13px] font-mono text-[var(--text)]  focus:border-[#F03C31] transition-colors w-full"
               />
-              {formulaError && <div className="text-[11px] text-[#ef4444]">{formulaError}</div>}
+              {formulaError && <div className="text-[10px] text-[var(--red)]">{formulaError}</div>}
               {/* Preview value for first molecule */}
               {formulaExpr.trim() && !formulaError && molecules.length > 0 && (
-                <div className="text-[11px] text-[var(--text2)]">
+                <div className="text-[10px] text-[var(--text2)]">
                   Preview ({molecules[0].name}): {(() => {
                     try {
                       const fn = parseFormula(formulaExpr);
@@ -203,13 +203,13 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                     setShowFormulaModal(false);
                   }}
                   disabled={!formulaName.trim() || !formulaExpr.trim() || !!formulaError}
-                  className="px-3 py-1.5 text-[12px] font-medium bg-[var(--accent)] text-white rounded hover:opacity-90 transition-opacity disabled:opacity-30"
+                  className="px-3 py-1.5 text-[13px] font-medium bg-[var(--accent)] text-white rounded hover:opacity-90 transition-opacity disabled:opacity-30"
                 >
                   Add
                 </button>
                 <button
                   onClick={() => setShowFormulaModal(false)}
-                  className="px-3 py-1.5 text-[12px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+                  className="px-3 py-1.5 text-[13px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
                 >
                   Cancel
                 </button>
@@ -219,9 +219,9 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
         )}
         
         <div className="overflow-x-auto" style={{ maxWidth: '100%' }}>
-          <table className="min-w-full text-left border-collapse text-[12px]" style={{ width: 'max-content' }}>
+          <table className="min-w-full text-left border-collapse text-[13px]" style={{ width: 'max-content' }}>
             <thead className="sticky top-0 z-20">
-              <tr className="bg-[var(--bg)] text-[var(--text2)] border-b border-[var(--border-10)] uppercase tracking-wider">
+              <tr className="bg-[var(--bg)] text-[var(--text2)] border-b border-[var(--border-10)]">
                 <th className="p-3 font-medium whitespace-nowrap min-w-[200px] sticky left-0 bg-[var(--bg)] z-10">Molecule</th>
                 {(['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => (
                   <th key={key} className={thClass(key)} onClick={() => handleSort(key)}>
@@ -231,13 +231,13 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                 {customPropNames.map(cp => {
                   const isFormula = formulaColumns?.some(fc => fc.name === cp);
                   return (
-                    <th key={cp} className={`${thClass(cp)} text-[#14b8a6]/70 hover:text-[#14b8a6]`} onClick={() => handleSort(cp)}>
+                    <th key={cp} className={`${thClass(cp)} text-[#0072B2]/70 hover:text-[var(--blue)]`} onClick={() => handleSort(cp)}>
                       <span className="inline-flex items-center gap-1">
                         {cp}<SortIndicator active={sort?.key === cp} dir={sort?.dir ?? 1} />
                         {isFormula && setFormulaColumns && (
                           <button
                             onClick={(e) => { e.stopPropagation(); setFormulaColumns((formulaColumns ?? []).filter(fc => fc.name !== cp)); }}
-                            className="text-[9px] text-[var(--text2)]/40 hover:text-[#ef4444] ml-0.5"
+                            className="text-[10px] text-[var(--text-dim)] hover:text-[var(--red)] ml-0.5"
                             title="Remove computed column"
                           >✕</button>
                         )}
@@ -256,7 +256,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
             <tbody>
               {visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7 + customPropNames.length + filterCols.length + 1} className="p-6 text-center text-[var(--text2)] text-[12px]">
+                  <td colSpan={7 + customPropNames.length + filterCols.length + 1} className="p-6 text-center text-[var(--text2)] text-[13px]">
                     No molecules match "{nameSearch}"
                   </td>
                 </tr>
@@ -267,7 +267,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                 return (
                   <tr
                     key={m.smiles}
-                    className={`border-b border-[var(--border-5)] hover:bg-[var(--bg)] cursor-pointer ${isSelected ? 'bg-[#14b8a6]/10' : ''}`}
+                    className={`border-b border-[var(--border-5)] hover:bg-[var(--bg)] cursor-pointer ${isSelected ? 'bg-[#0072B2]/10' : ''}`}
                     onClick={() => setSelectedMolIdx?.(isSelected ? null : originalIdx)}
                   >
                     <td className="p-3 font-medium text-[var(--text-heading)] truncate max-w-[200px] sticky left-0 bg-[var(--surface)] z-10" title={m.name}>{m.name}</td>
@@ -277,14 +277,14 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                       const propDef = PROPERTIES.find(p => p.key === key);
                       const isBad = propDef?.lipinski ? v > propDef.lipinski.max : false;
                       return (
-                        <td key={key} className={`p-3 font-mono ${isBad ? 'text-[#ef4444]' : 'text-[var(--text2)]'}`}>
+                        <td key={key} className={`p-3 font-mono ${isBad ? 'text-[var(--red)]' : 'text-[var(--text2)]'}`}>
                           {v.toFixed(1)}
                         </td>
                       );
                     })}
 
                     {customPropNames.map(cp => (
-                      <td key={cp} className="p-3 font-mono text-[#14b8a6]/80">
+                      <td key={cp} className="p-3 font-mono text-[#0072B2]/80">
                         {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : '—'}
                       </td>
                     ))}
@@ -294,16 +294,16 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                       return (
                         <td key={fn} className="p-3">
                           {res?.pass ? (
-                            <span className="text-[#22c55e]">pass</span>
+                            <span className="text-[var(--green)]">pass</span>
                           ) : (
-                            <span className="text-[#ef4444]">{res?.violations || 1} fail</span>
+                            <span className="text-[var(--red)]">{res?.violations || 1} fail</span>
                           )}
                         </td>
                       );
                     })}
 
                     <td
-                      className={`p-3 font-medium ${m.paretoRank === 1 ? 'text-[#22c55e]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[#ef4444]'}`}
+                      className={`p-3 font-medium ${m.paretoRank === 1 ? 'text-[var(--green)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--red)]'}`}
                       title={m.paretoRank === null ? `Not ranked — no value for ${m.missingObjectives?.join(', ')}` : undefined}
                     >
                       {m.paretoRank === 1 ? 'yes' : m.paretoRank === null ? 'unranked' : 'no'}
@@ -318,7 +318,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
 
       {/* Pagination */}
       {pageCount > 1 && (
-        <div className="flex items-center justify-between text-[12px] text-[var(--text2)] px-1">
+        <div className="flex items-center justify-between text-[13px] text-[var(--text2)] px-1">
           <span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, sortedMolecules.length)} of {sortedMolecules.length}{nameSearch ? ` (filtered from ${molecules.length})` : ''}</span>
           <div className="flex gap-1">
             <button
@@ -338,7 +338,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
                 <button
                   key={p}
                   onClick={() => setPage(p)}
-                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-[#5F7367]/20 border-[#5F7367]/50 text-[#9db8a5]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
+                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-[#F03C31]/20 border-[#F03C31]/50 text-[var(--accent-text)]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
                 >{p + 1}</button>
               );
             })}
@@ -376,8 +376,8 @@ function DominanceMatrix({ molecules }: { molecules: Molecule[] }) {
       {showMatrix && (
         <>
           <div className="mb-4">
-            <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Dominance Matrix</h3>
-            <p className="text-[12px] text-[var(--text2)]">Row dominates column? (on MW, LogP, HBD, HBA, TPSA, RotBonds)</p>
+            <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Dominance Matrix</h3>
+            <p className="text-[13px] text-[var(--text2)]">Row dominates column? (on MW, LogP, HBD, HBA, TPSA, RotBonds)</p>
           </div>
 
           <div className="overflow-auto" style={{ maxHeight: 500 }}>
@@ -424,7 +424,7 @@ function DominanceMatrix({ molecules }: { molecules: Molecule[] }) {
                             minWidth: cellSize, maxWidth: cellSize,
                             fontSize,
                             backgroundColor: isDiag ? 'var(--surface2)' : dominates ? 'rgba(34,197,94,0.15)' : dominated ? 'rgba(239,68,68,0.15)' : 'var(--surface)',
-                            color: dominates ? '#22c55e' : dominated ? '#ef4444' : 'var(--text2)',
+                            color: dominates ? '#009E73' : dominated ? '#D55E00' : 'var(--text2)',
                             fontWeight: dominates ? 700 : 400,
                             opacity: isDiag ? 0.5 : (!dominates && !dominated) ? 0.3 : 1,
                             padding: 0,
@@ -445,14 +445,14 @@ function DominanceMatrix({ molecules }: { molecules: Molecule[] }) {
 
       <div className={showMatrix ? 'mt-6 border-t border-[var(--border-5)] pt-4' : ''}>
         <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Dominance Summary</h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[13px]">
           {molecules.map(m => (
             <div key={'s_'+m.smiles} className="flex justify-between items-center p-2 bg-[var(--bg)] rounded border border-[var(--border-5)]">
               <span className="text-[var(--text-heading)] font-medium truncate" style={{ maxWidth: 150 }}>{m.name}</span>
               <span className="text-[var(--text2)] flex-1 text-center">
                 dominates {m.dominates?.length || 0}, dominated by {m.dominatedBy?.length || 0}
               </span>
-              <span className={`shrink-0 text-right font-medium ${m.paretoRank === 1 ? 'text-[#22c55e]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[#ef4444]'}`}>
+              <span className={`shrink-0 text-right font-medium ${m.paretoRank === 1 ? 'text-[var(--green)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--red)]'}`}>
                 {m.paretoRank === 1 ? 'pareto-optimal' : m.paretoRank === null ? 'unranked' : 'dominated'}
               </span>
             </div>

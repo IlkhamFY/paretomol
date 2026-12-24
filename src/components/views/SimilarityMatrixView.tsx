@@ -7,8 +7,8 @@ const MATRIX_LIMIT = 50;
 
 function lerpColor(t: number): string {
   // Blue (low) → purple (mid) → amber (high)
-  if (t <= 0) return '#3b82f6';
-  if (t >= 1) return '#eab308';
+  if (t <= 0) return '#0072B2';
+  if (t >= 1) return '#E69F00';
   const r = Math.round(59 + (234 - 59) * t);
   const g = Math.round(130 + (179 - 130) * t);
   const b = Math.round(246 + (8 - 246) * t);
@@ -35,7 +35,7 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
 
   return (
     <div className="space-y-1">
-      <div className="text-[11px] text-[var(--text2)] mb-3">
+      <div className="text-[10px] text-[var(--text2)] mb-3">
         Showing top 50 most similar pairs out of {(molecules.length * (molecules.length - 1) / 2).toLocaleString()} total
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -43,10 +43,10 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
           <button
             key={idx}
             onClick={() => onComparePair?.(p.i, p.j)}
-            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-[#5F7367]/40 transition-colors text-left"
+            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-[#F03C31]/40 transition-colors text-left"
           >
             <div className="flex-1 min-w-0">
-              <div className="text-[12px] text-[var(--text)] truncate">{molecules[p.i].name}</div>
+              <div className="text-[13px] text-[var(--text)] truncate">{molecules[p.i].name}</div>
               <div className="text-[10px] text-[var(--text2)] truncate">vs {molecules[p.j].name}</div>
             </div>
             <div className="ml-3 shrink-0">
@@ -141,10 +141,10 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
         </table>
       </div>
       {hover && (
-        <div className="mt-3 text-[12px] text-[var(--text2)]">
+        <div className="mt-3 text-[13px] text-[var(--text2)]">
           <span className="text-[var(--text)]">{molecules[hover.i].name}</span>{' '}vs{' '}
           <span className="text-[var(--text)]">{molecules[hover.j].name}</span>:{' '}
-          <span className="font-mono text-[#798F81]">{(matrix[hover.i][hover.j] * 100).toFixed(1)}%</span>
+          <span className="font-mono text-[var(--accent-text)]">{(matrix[hover.i][hover.j] * 100).toFixed(1)}%</span>
           {hover.i !== hover.j && <span className="ml-2 opacity-50">click to compare</span>}
         </div>
       )}
@@ -206,11 +206,11 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Similarity</h3>
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Similarity</h3>
           <select
             value={metric}
             onChange={e => setMetric(e.target.value as SimilarityMetric)}
-            className="text-[12px] px-2 py-1 rounded border border-[var(--border-5)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+            className="text-[13px] px-2 py-1 rounded border border-[var(--border-5)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
             title={METRIC_DESCRIPTIONS[metric]}
           >
             {(Object.keys(METRIC_LABELS) as SimilarityMetric[]).map(m => (
@@ -218,7 +218,7 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
             ))}
           </select>
         </div>
-        <span className="text-[12px] text-[var(--text2)]">
+        <span className="text-[13px] text-[var(--text2)]">
           Diversity: <span className="font-mono text-[var(--text)]">{(diversity * 100).toFixed(1)}%</span>
           <span className="ml-1 opacity-50">({n} molecules)</span>
         </span>
@@ -232,10 +232,10 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
 
       {metric === 'selfies-ted' && tedError && (
         <div className="py-4 flex items-center gap-3">
-          <span className="text-[12px] text-red-500 flex-1">{tedError}</span>
+          <span className="text-[13px] text-red-500 flex-1">{tedError}</span>
           <button
             onClick={retryTED}
-            className="text-[12px] px-3 py-1 rounded bg-[#5F7367] text-white shrink-0"
+            className="text-[13px] px-3 py-1 rounded bg-[#F03C31] text-white shrink-0"
           >
             Retry
           </button>

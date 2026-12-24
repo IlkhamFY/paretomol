@@ -66,7 +66,7 @@ function Histogram({ label, values, color }: { label: string; values: number[]; 
       </div>
 
       {/* Axis labels */}
-      <div className="flex justify-between text-[9px] text-[var(--text2)]/60 mb-3">
+      <div className="flex justify-between text-[10px] text-[var(--text-dim)] mb-3">
         <span>{min.toFixed(1)}</span>
         <span>{max.toFixed(1)}</span>
       </div>
@@ -74,19 +74,19 @@ function Histogram({ label, values, color }: { label: string; values: number[]; 
       {/* Stats row */}
       <div className="grid grid-cols-4 gap-2 text-[10px]">
         <div>
-          <div className="text-[var(--text2)]/60">mean</div>
+          <div className="text-[var(--text-dim)]">mean</div>
           <div className="text-[var(--text)] font-medium">{stats.mean.toFixed(2)}</div>
         </div>
         <div>
-          <div className="text-[var(--text2)]/60">median</div>
+          <div className="text-[var(--text-dim)]">median</div>
           <div className="text-[var(--text)] font-medium">{stats.median.toFixed(2)}</div>
         </div>
         <div>
-          <div className="text-[var(--text2)]/60">std</div>
+          <div className="text-[var(--text-dim)]">std</div>
           <div className="text-[var(--text)] font-medium">{stats.std.toFixed(2)}</div>
         </div>
         <div>
-          <div className="text-[var(--text2)]/60">range</div>
+          <div className="text-[var(--text-dim)]">range</div>
           <div className="text-[var(--text)] font-medium">{(stats.max - stats.min).toFixed(1)}</div>
         </div>
       </div>
@@ -108,13 +108,13 @@ const HistogramView = React.memo(function HistogramView({ molecules, customPropN
     }).filter(d => d.values.length > 0);
   }, [molecules, customPropNames]);
 
-  const coreColors = ['#5F7367', '#14b8a6', '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b'];
+  const coreColors = ['#F03C31', '#0072B2', '#6366f1', '#CC79A7', '#CC79A7', '#E69F00'];
 
   return (
     <div>
       <div className="flex items-baseline justify-between mb-4">
-        <h3 className="text-[15px] font-semibold text-[var(--text)]">Property Distributions</h3>
-        <span className="text-[11px] text-[var(--text2)]">{molecules.length} molecules</span>
+        <h3 className="text-[16px] font-semibold text-[var(--text)]">Property Distributions</h3>
+        <span className="text-[10px] text-[var(--text2)]">{molecules.length} molecules</span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">

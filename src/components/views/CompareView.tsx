@@ -129,8 +129,8 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
         winnerB = row.valB > row.valA;
       }
 
-      const colorA = winnerA ? '#22c55e' : winnerB ? '#ef4444' : 'rgba(20,184,166,0.6)';
-      const colorB = winnerB ? '#22c55e' : winnerA ? '#ef4444' : 'rgba(6,182,212,0.6)';
+      const colorA = winnerA ? '#009E73' : winnerB ? '#D55E00' : 'rgba(20,184,166,0.6)';
+      const colorB = winnerB ? '#009E73' : winnerA ? '#D55E00' : 'rgba(6,182,212,0.6)';
 
       // Bar A: draws right-to-left from divX
       const barAW = pctA * (BAR_AREA - 4);
@@ -156,11 +156,11 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
       };
       ctx.font = '10px monospace';
       ctx.textAlign = 'right';
-      ctx.fillStyle = winnerA ? '#22c55e' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = winnerA ? '#009E73' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
       ctx.fillText(fmt(row.valA) + (row.unit ? ' ' + row.unit : ''), divX - barAW - 6, midY + 3.5);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = winnerB ? '#22c55e' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = winnerB ? '#009E73' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
       ctx.fillText(fmt(row.valB) + (row.unit ? ' ' + row.unit : ''), divX + barBW + 6, midY + 3.5);
     });
 
@@ -217,17 +217,17 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
     const idx1 = compareIndices?.[1] ?? -1;
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-8">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">Select 2 molecules to compare</h3>
+        <h3 className="text-[16px] font-medium text-[var(--text-heading)] mb-2">Select 2 molecules to compare</h3>
         <p className="text-[var(--text2)] text-[13px] mb-6">
           Pick from dropdowns below, or right-click two molecule cards in the sidebar.
         </p>
         <div className="flex gap-4 items-end">
           <label className="flex-1">
-            <span className="text-[11px] text-[var(--text2)] uppercase tracking-wider">Molecule A</span>
+            <span className="text-[10px] text-[var(--text2)]">Molecule A</span>
             <select
               value={idx0}
               onChange={e => setCompareIndices?.(prev => [parseInt(e.target.value), prev[1] ?? -1])}
-              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)]  focus:border-[var(--accent)]"
             >
               <option value={-1}>Select...</option>
               {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
@@ -235,11 +235,11 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
           </label>
           <span className="text-[var(--text2)] text-[16px] pb-2">vs</span>
           <label className="flex-1">
-            <span className="text-[11px] text-[var(--text2)] uppercase tracking-wider">Molecule B</span>
+            <span className="text-[10px] text-[var(--text2)]">Molecule B</span>
             <select
               value={idx1}
               onChange={e => setCompareIndices?.(prev => [prev[0] ?? -1, parseInt(e.target.value)])}
-              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)]  focus:border-[var(--accent)]"
             >
               <option value={-1}>Select...</option>
               {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
@@ -291,15 +291,15 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
       {
         label: m1.name,
         data: COMPARE_PROPS.map(p => m1.props[p.key as keyof Molecule['props']] as number),
-        backgroundColor: 'rgba(20, 184, 166, 0.7)', // #14b8a6
-        borderColor: '#14b8a6',
+        backgroundColor: 'rgba(20, 184, 166, 0.7)', // #0072B2
+        borderColor: '#0072B2',
         borderWidth: 1,
       },
       {
         label: m2.name,
         data: COMPARE_PROPS.map(p => m2.props[p.key as keyof Molecule['props']] as number),
-        backgroundColor: 'rgba(6, 182, 212, 0.7)', // #06b6d4
-        borderColor: '#06b6d4',
+        backgroundColor: 'rgba(6, 182, 212, 0.7)', // #56B4E9
+        borderColor: '#56B4E9',
         borderWidth: 1,
       },
     ]
@@ -309,14 +309,14 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Molecule Comparison</h3>
-          <p className="text-[12px] text-[var(--text2)]">{m1.name} vs {m2.name}</p>
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Molecule Comparison</h3>
+          <p className="text-[13px] text-[var(--text2)]">{m1.name} vs {m2.name}</p>
         </div>
         {setCompareIndices && (
           <button
             type="button"
             onClick={() => setCompareIndices(prev => [prev[1], prev[0]])}
-            className="px-3 py-1.5 text-[11px] bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
+            className="px-3 py-1.5 text-[10px] bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
             title="Swap A and B"
           >
             ⇄ Swap
@@ -327,27 +327,27 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
       {/* Score summary */}
       <div className="flex justify-center gap-12 mb-8 p-4 bg-[var(--bg)] rounded-md border border-[var(--border-5)]">
         <div className="text-center">
-          <div className="text-3xl font-bold text-[#14b8a6]">{m1Wins}</div>
-          <div className="text-[11px] text-[var(--text2)] mt-1">{m1.name} wins</div>
+          <div className="text-3xl font-bold text-[var(--blue)]">{m1Wins}</div>
+          <div className="text-[10px] text-[var(--text2)] mt-1">{m1.name} wins</div>
         </div>
         <div className="text-center">
           <div className="text-3xl font-bold text-[var(--text2)]">{ties}</div>
-          <div className="text-[11px] text-[var(--text2)] mt-1">ties</div>
+          <div className="text-[10px] text-[var(--text2)] mt-1">ties</div>
         </div>
         <div className="text-center">
-          <div className="text-3xl font-bold text-[#06b6d4]">{m2Wins}</div>
-          <div className="text-[11px] text-[var(--text2)] mt-1">{m2.name} wins</div>
+          <div className="text-3xl font-bold text-[var(--cyan)]">{m2Wins}</div>
+          <div className="text-[10px] text-[var(--text2)] mt-1">{m2.name} wins</div>
         </div>
       </div>
 
       {/* Structures */}
       <div className="grid grid-cols-2 gap-4 mb-8">
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#14b8a6]/30">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#0072B2]/30">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m1.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m1.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m1.smiles}</div>
         </div>
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#06b6d4]/30">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#56B4E9]/30">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m2.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m2.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m2.smiles}</div>
@@ -356,7 +356,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
       {/* Property comparison bars */}
       <div className="mb-8 overflow-hidden">
-        <div className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 mb-2 text-[10px] text-[var(--text2)] uppercase tracking-wide">
+        <div className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 mb-2 text-[10px] text-[var(--text2)] tracking-wide">
           <div className="text-right truncate pr-2">{m1.name}</div>
           <div></div>
           <div className="text-center">Property</div>
@@ -376,17 +376,17 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
             return (
               <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-[var(--bg)]/50 py-1 hover:bg-[var(--bg)]">
-                <div className={`text-right font-mono text-[12px] pr-2 ${winner === 1 ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <div className={`text-right font-mono text-[13px] pr-2 ${winner === 1 ? 'text-[var(--green)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v1.toFixed(fmt)}
                 </div>
                 <div className="relative h-4 flex justify-end items-center mr-2">
-                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[#22c55e]' : 'bg-[#14b8a6]/80'}`} style={{ width: `${pct1}%` }} />
+                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[#009E73]' : 'bg-[#0072B2]/80'}`} style={{ width: `${pct1}%` }} />
                 </div>
-                <div className="text-center text-[12px] text-[var(--text2)] truncate px-1">{p.label}</div>
+                <div className="text-center text-[13px] text-[var(--text2)] truncate px-1">{p.label}</div>
                 <div className="relative h-4 flex justify-start items-center ml-2">
-                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[#22c55e]' : 'bg-[#06b6d4]/80'}`} style={{ width: `${pct2}%` }} />
+                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[#009E73]' : 'bg-[#56B4E9]/80'}`} style={{ width: `${pct2}%` }} />
                 </div>
-                <div className={`text-left font-mono text-[12px] pl-2 ${winner === 2 ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <div className={`text-left font-mono text-[13px] pl-2 ${winner === 2 ? 'text-[var(--green)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v2.toFixed(fmt)}
                 </div>
               </div>
@@ -401,8 +401,8 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
         <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg p-3 overflow-x-auto">
           <PropertyDeltaChart rows={deltaRows} nameA={m1.name} nameB={m2.name} />
           <div className="mt-2 flex gap-4 text-[10px] text-[var(--text2)] justify-center">
-            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#22c55e]" />wins this property</span>
-            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#ef4444]" />loses this property</span>
+            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#009E73]" />wins this property</span>
+            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#D55E00]" />loses this property</span>
           </div>
         </div>
       </div>
@@ -433,9 +433,9 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
       {/* Verdict */}
       <div className="mb-8 p-3 bg-[var(--bg)] border border-[var(--border-5)] rounded-lg flex items-center justify-between text-[13px]">
-        <span className="text-[#14b8a6] font-medium">{m1.name}: {m1Wins} win{m1Wins !== 1 ? 's' : ''}</span>
+        <span className="text-[var(--blue)] font-medium">{m1.name}: {m1Wins} win{m1Wins !== 1 ? 's' : ''}</span>
         <span className="text-[var(--text2)]">{ties > 0 ? `${ties} tie${ties > 1 ? 's' : ''}` : ''}</span>
-        <span className="text-[#06b6d4] font-medium">{m2.name}: {m2Wins} win{m2Wins !== 1 ? 's' : ''}</span>
+        <span className="text-[var(--cyan)] font-medium">{m2.name}: {m2Wins} win{m2Wins !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Filter comparison */}
@@ -446,12 +446,12 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
             const r1 = m1.filters[fname];
             const r2 = m2.filters[fname];
             return (
-              <div key={fname} className="flex justify-between items-center px-4 py-2.5 text-[12px]">
-                <span className={`w-24 text-right ${r1?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+              <div key={fname} className="flex justify-between items-center px-4 py-2.5 text-[13px]">
+                <span className={`w-24 text-right ${r1?.pass ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
                   {r1?.pass ? 'Pass' : `Fail (${r1?.violations})`}
                 </span>
                 <span className="text-[var(--text2)] truncate px-4">{(fdef as any).label}</span>
-                <span className={`w-24 text-left ${r2?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+                <span className={`w-24 text-left ${r2?.pass ? 'text-[var(--green)]' : 'text-[var(--red)]'}`}>
                   {r2?.pass ? 'Pass' : `Fail (${r2?.violations})`}
                 </span>
               </div>

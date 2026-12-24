@@ -81,52 +81,52 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
         {/* Header */}
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-[14px] font-semibold text-[var(--text)]">Get Unlimited Predictions</div>
-            <div className="text-[11px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face — free, unlimited, yours.</div>
+            <div className="text-[13px] font-semibold text-[var(--text)]">Get Unlimited Predictions</div>
+            <div className="text-[10px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face — free, unlimited, yours.</div>
           </div>
-          <button onClick={handleClose} aria-label="Close" disabled={!canClose} className="text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed text-[18px] leading-none ml-3">×</button>
+          <button onClick={handleClose} aria-label="Close" disabled={!canClose} className="text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed text-[16px] leading-none ml-3">×</button>
         </div>
 
         {state === 'idle' || state === 'error' ? (
           <>
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="text-[11px] text-[var(--text2)] uppercase tracking-wider font-medium">Hugging Face Username</label>
+                <label className="text-[10px] text-[var(--text2)] font-medium">Hugging Face Username</label>
                 <input
                   type="text"
                   value={username}
                   onChange={e => setUsername(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleDeploy()}
                   placeholder="your-hf-username"
-                  className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[12px] font-mono text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                  className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[13px] font-mono text-[var(--text)] focus:border-[var(--accent)]"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-[var(--text2)] uppercase tracking-wider font-medium">Hugging Face Token</label>
+                <label className="text-[10px] text-[var(--text2)] font-medium">Hugging Face Token</label>
                 <input
                   type="password"
                   value={token}
                   onChange={e => setToken(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleDeploy()}
                   placeholder="hf_..."
-                  className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[12px] font-mono text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                  className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[13px] font-mono text-[var(--text)] focus:border-[var(--accent)]"
                 />
               </div>
               <p className="text-[10px] text-[var(--text2)] leading-relaxed">
                 Create a token with <code className="text-[var(--text)]">write</code> scope at{' '}
-                <a href="https://hf.co/settings/tokens" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">hf.co/settings/tokens</a>.
+                <a href="https://hf.co/settings/tokens" target="_blank" rel="noreferrer" className="text-[var(--accent-text)] underline">hf.co/settings/tokens</a>.
                 Token is used once and not stored.
               </p>
             </div>
             {error && (
-              <div className="p-3 bg-[#ef4444]/10 border border-[#ef4444]/20 rounded text-[11px] text-[#ef4444]">
+              <div className="p-3 bg-[#D55E00]/10 border border-[#D55E00]/20 rounded text-[10px] text-[var(--red)]">
                 {error}
               </div>
             )}
             <button
               onClick={handleDeploy}
               disabled={!token.trim() || !username.trim()}
-              className="w-full py-2 bg-[#5F7367] hover:bg-[#6d8475] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[12px] font-medium rounded-lg transition-colors"
+              className="w-full py-2 bg-[#F03C31] hover:bg-[#F03C31] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[13px] font-medium rounded-lg transition-colors"
             >
               Deploy My Space
             </button>
@@ -134,9 +134,9 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
         ) : state === 'deploying' ? (
           <div className="space-y-3 text-center py-4">
             <div className="text-[13px] font-medium text-[var(--text)]">{stage}</div>
-            <div className="text-[11px] text-[var(--text2)]">One-time setup. Your Space will stay warm after this.</div>
+            <div className="text-[10px] text-[var(--text2)]">One-time setup. Your Space will stay warm after this.</div>
             <div className="w-full bg-[var(--border-5)] rounded-full h-1 overflow-hidden">
-              <div className="h-1 bg-[var(--accent)] rounded-full animate-pulse w-2/3" />
+              <div className="h-1 bg-[var(--accent)] rounded-[2px] animate-pulse w-2/3" />
             </div>
           </div>
         ) : (
@@ -145,10 +145,10 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
             <code className="block text-[10px] text-[var(--text2)] bg-[var(--surface)] rounded p-2 break-all">
               {deployedUrl}
             </code>
-            <div className="text-[11px] text-[var(--text2)]">ParetoMol is now using your personal Space for all ADMET predictions.</div>
+            <div className="text-[10px] text-[var(--text2)]">ParetoMol is now using your personal Space for all ADMET predictions.</div>
             <button
               onClick={onClose}
-              className="w-full py-2 bg-[#5F7367] hover:bg-[#6d8475] text-white text-[12px] font-medium rounded-lg"
+              className="w-full py-2 bg-[#F03C31] hover:bg-[#F03C31] text-white text-[13px] font-medium rounded-lg"
             >
               Done
             </button>

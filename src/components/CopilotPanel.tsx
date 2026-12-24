@@ -143,8 +143,8 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
       }`}
     >
       <div className="px-5 py-4 border-b border-[var(--border-5)] flex items-center justify-between">
-        <h3 className="text-[14px] font-semibold text-[var(--text-heading)] flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#5F7367] animate-pulse" />
+        <h3 className="text-[13px] font-semibold text-[var(--text-heading)] flex items-center gap-2">
+          <span className="w-2 h-2 rounded-[2px] bg-[#F03C31] animate-pulse" />
           AI Copilot
         </h3>
         <button
@@ -161,7 +161,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
           <button
             type="button"
             onClick={() => setSettingsOpen((o) => !o)}
-            className="w-full px-3 py-2 flex items-center justify-between text-left text-[12px] text-[var(--text2)] hover:text-[var(--text)]"
+            className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-[var(--text2)] hover:text-[var(--text)]"
           >
             <span className="flex items-center gap-2">
               <Key size={14} />
@@ -171,11 +171,11 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
           </button>
           {settingsOpen && (
             <div className="px-3 pb-3 pt-0 space-y-2 border-t border-[var(--border-5)]">
-              <label className="block text-[11px] text-[var(--text2)]">Provider</label>
+              <label className="block text-[10px] text-[var(--text2)]">Provider</label>
               <select
                 value={provider}
                 onChange={(e) => setProvider(e.target.value as AIProvider)}
-                className="w-full bg-[var(--surface)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[12px] text-[var(--text)]"
+                className="w-full bg-[var(--surface)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[13px] text-[var(--text)]"
               >
                 {PROVIDERS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -183,7 +183,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
                   </option>
                 ))}
               </select>
-              <label className="block text-[11px] text-[var(--text2)]">API key</label>
+              <label className="block text-[10px] text-[var(--text2)]">API key</label>
               <div className="flex gap-1">
                 <input
                   type={keyVisible ? 'text' : 'password'}
@@ -191,7 +191,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   onBlur={handleSaveKey}
                   placeholder="Paste key — never sent to our server"
-                  className="flex-1 bg-[var(--surface)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]"
+                  className="flex-1 bg-[var(--surface)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[13px] text-[var(--text)] placeholder-[var(--text2)]"
                 />
                 <button
                   type="button"
@@ -205,16 +205,16 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
               <button
                 type="button"
                 onClick={handleSaveKey}
-                className="w-full py-1.5 bg-[#5F7367] text-white text-[11px] font-medium rounded hover:bg-[var(--accent2)]"
+                className="w-full py-1.5 bg-[#F03C31] text-white text-[10px] font-medium rounded hover:bg-[var(--accent2)]"
               >
                 Save key
               </button>
-              {hasKey && <p className="text-[10px] text-[#22c55e]">Key saved for {PROVIDERS.find((p) => p.id === provider)?.label}</p>}
+              {hasKey && <p className="text-[10px] text-[var(--green)]">Key saved for {PROVIDERS.find((p) => p.id === provider)?.label}</p>}
             </div>
           )}
         </div>
 
-        <div className="text-[11px] text-[var(--text2)] text-center p-1">
+        <div className="text-[10px] text-[var(--text2)] text-center p-1">
           {hasKey ? 'Ask anything about your molecules.' : 'Add a key above for full AI, or try canned queries below.'}
         </div>
 
@@ -235,7 +235,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
                 key={q}
                 type="button"
                 onClick={() => { setInput(q); }}
-                className="px-2.5 py-1.5 text-[11px] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
+                className="px-2.5 py-1.5 text-[10px] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
               >
                 {q}
               </button>
@@ -244,10 +244,10 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
         )}
         {replies.map((r, i) => (
           <div key={i} className="space-y-1">
-            <div className="text-[11px] text-[var(--accent2)] font-medium">You</div>
-            <div className="text-[12px] text-[var(--text)] bg-[var(--bg)] rounded px-2 py-1.5 border border-[var(--border-5)]">{r.user}</div>
-            <div className="text-[11px] text-[var(--accent2)] font-medium mt-2">Copilot</div>
-            <div className={`text-[12px] bg-[var(--bg)] rounded px-2 py-1.5 border border-[var(--border-5)] whitespace-pre-wrap ${r.error ? 'text-[#ef4444] border-[#ef4444]/30' : 'text-[var(--text)]'}`}>{r.text}</div>
+            <div className="text-[10px] text-[var(--accent2)] font-medium">You</div>
+            <div className="text-[13px] text-[var(--text)] bg-[var(--bg)] rounded px-2 py-1.5 border border-[var(--border-5)]">{r.user}</div>
+            <div className="text-[10px] text-[var(--accent2)] font-medium mt-2">Copilot</div>
+            <div className={`text-[13px] bg-[var(--bg)] rounded px-2 py-1.5 border border-[var(--border-5)] whitespace-pre-wrap ${r.error ? 'text-[var(--red)] border-[#D55E00]/30' : 'text-[var(--text)]'}`}>{r.text}</div>
           </div>
         ))}
       </div>
@@ -258,11 +258,11 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSubmit())}
-            className="flex-1 bg-[var(--bg)] border border-[var(--border-5)] rounded-md text-[var(--text)] text-[13px] px-3.5 py-2.5 outline-none font-sans min-h-[40px] max-h-[120px] resize-none focus:border-[var(--accent)]"
+            className="flex-1 bg-[var(--bg)] border border-[var(--border-5)] rounded-md text-[var(--text)] text-[13px] px-3.5 py-2.5  font-sans min-h-[40px] max-h-[120px] resize-none focus:border-[var(--accent)]"
             placeholder="Ask about your molecules..."
             rows={1}
           />
-          <button type="button" onClick={handleSubmit} disabled={loading} className="bg-[#5F7367] text-white w-10 h-10 rounded-md flex-shrink-0 flex items-center justify-center hover:bg-[var(--accent2)] disabled:opacity-50 transition-colors">
+          <button type="button" onClick={handleSubmit} disabled={loading} className="bg-[#F03C31] text-white w-10 h-10 rounded-md flex-shrink-0 flex items-center justify-center hover:bg-[var(--accent2)] disabled:opacity-50 transition-colors">
             {loading ? '…' : '→'}
           </button>
         </div>

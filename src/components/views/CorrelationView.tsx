@@ -226,14 +226,14 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
       {/* Heatmap card */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Property Correlation Matrix</h3>
-          <span className="text-[12px] text-[var(--text2)]">
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Property Correlation Matrix</h3>
+          <span className="text-[13px] text-[var(--text2)]">
             {molecules.length} molecules · {propKeys.length} properties
           </span>
         </div>
 
         {/* Color legend */}
-        <div className="flex items-center gap-3 mb-4 text-[11px] text-[var(--text2)]">
+        <div className="flex items-center gap-3 mb-4 text-[10px] text-[var(--text2)]">
           <div className="flex items-center gap-1.5">
             <div className="w-4 h-4 rounded-sm" style={{ background: correlationColor(-1) }} />
             <span>−1 (anti-corr.)</span>
@@ -266,18 +266,18 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
             Top 5 Correlations
           </h4>
           {topPairs.top5Pos.length === 0 ? (
-            <p className="text-[12px] text-[var(--text2)]">No positive correlations found.</p>
+            <p className="text-[13px] text-[var(--text2)]">No positive correlations found.</p>
           ) : (
             <div className="space-y-2">
               {topPairs.top5Pos.map((p, idx) => (
                 <div key={idx} className="flex items-center justify-between">
-                  <span className="text-[12px] text-[var(--text2)]">
+                  <span className="text-[13px] text-[var(--text2)]">
                     <span className="text-[var(--text)]">{propKeys[p.i]}</span>
                     {' × '}
                     <span className="text-[var(--text)]">{propKeys[p.j]}</span>
                   </span>
                   <span
-                    className="text-[12px] font-mono font-medium px-2 py-0.5 rounded"
+                    className="text-[13px] font-mono font-medium px-2 py-0.5 rounded"
                     style={{
                       background: correlationColor(p.r) + '30',
                       color: p.r > 0.3 ? 'rgb(220,80,80)' : 'var(--text2)',
@@ -297,18 +297,18 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
             Top 5 Anti-Correlations
           </h4>
           {topPairs.top5Neg.length === 0 ? (
-            <p className="text-[12px] text-[var(--text2)]">No negative correlations found.</p>
+            <p className="text-[13px] text-[var(--text2)]">No negative correlations found.</p>
           ) : (
             <div className="space-y-2">
               {topPairs.top5Neg.map((p, idx) => (
                 <div key={idx} className="flex items-center justify-between">
-                  <span className="text-[12px] text-[var(--text2)]">
+                  <span className="text-[13px] text-[var(--text2)]">
                     <span className="text-[var(--text)]">{propKeys[p.i]}</span>
                     {' × '}
                     <span className="text-[var(--text)]">{propKeys[p.j]}</span>
                   </span>
                   <span
-                    className="text-[12px] font-mono font-medium px-2 py-0.5 rounded"
+                    className="text-[13px] font-mono font-medium px-2 py-0.5 rounded"
                     style={{
                       background: correlationColor(p.r) + '30',
                       color: p.r < -0.3 ? 'rgb(59,130,246)' : 'var(--text2)',
@@ -326,13 +326,13 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
       {/* Interpretation guide */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4">
         <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-2">How to read this</h4>
-        <ul className="space-y-1 text-[12px] text-[var(--text2)]">
+        <ul className="space-y-1 text-[13px] text-[var(--text2)]">
           <li className="flex items-start gap-2">
-            <span className="text-[#ef4444] mt-0.5 shrink-0">›</span>
+            <span className="text-[var(--red)] mt-0.5 shrink-0">›</span>
             <span><strong className="text-[var(--text)]">r &gt; 0.7 (strong red)</strong> — redundant objectives. Including both in Pareto adds little extra information.</span>
           </li>
           <li className="flex items-start gap-2">
-            <span className="text-[#3b82f6] mt-0.5 shrink-0">›</span>
+            <span className="text-[var(--blue)] mt-0.5 shrink-0">›</span>
             <span><strong className="text-[var(--text)]">r &lt; −0.7 (strong blue)</strong> — trade-off objectives. Optimizing one inherently penalizes the other.</span>
           </li>
           <li className="flex items-start gap-2">

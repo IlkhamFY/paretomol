@@ -97,21 +97,21 @@ function DualRangeSlider({
   return (
     <div ref={trackRef} className="relative h-4 flex items-center select-none" style={{ cursor: 'default' }}>
       {/* Track background */}
-      <div className="absolute inset-x-0 h-[3px] bg-[var(--border-10)] rounded-full" />
+      <div className="absolute inset-x-0 h-[3px] bg-[var(--border-10)] rounded-[2px]" />
       {/* Active range */}
       <div
-        className="absolute h-[3px] bg-[#5F7367] rounded-full"
+        className="absolute h-[3px] bg-[#F03C31] rounded-[2px]"
         style={{ left: `${leftPct}%`, right: `${100 - rightPct}%` }}
       />
       {/* Min thumb */}
       <div
-        className="absolute w-3.5 h-3.5 rounded-full bg-[#5F7367] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
+        className="absolute w-3.5 h-3.5 rounded-full bg-[#F03C31] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
         style={{ left: `${leftPct}%` }}
         onMouseDown={startDrag('min')}
       />
       {/* Max thumb */}
       <div
-        className="absolute w-3.5 h-3.5 rounded-full bg-[#5F7367] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
+        className="absolute w-3.5 h-3.5 rounded-full bg-[#F03C31] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
         style={{ left: `${rightPct}%` }}
         onMouseDown={startDrag('max')}
       />
@@ -147,7 +147,7 @@ function MiniHistogram({
           <div
             key={i}
             className={`flex-1 rounded-sm transition-colors ${
-              inRange ? 'bg-[#5F7367]/70' : 'bg-[var(--border-10)]'
+              inRange ? 'bg-[#F03C31]/70' : 'bg-[var(--border-10)]'
             }`}
             style={{ height: `${height}%` }}
           />
@@ -178,7 +178,7 @@ function PropertyFilterRow({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-[10px]">
         <span className="text-[var(--text)] font-medium">{prop.key}</span>
         <span className="text-[var(--text2)] font-mono text-[10px]">
           {fmt(prop.currentMin)} — {fmt(prop.currentMax)}
@@ -198,7 +198,7 @@ function PropertyFilterRow({
         currentMax={prop.currentMax}
         onChange={handleChange}
       />
-      <div className="flex justify-between text-[9px] text-[var(--text2)]/60 font-mono">
+      <div className="flex justify-between text-[10px] text-[var(--text-dim)] font-mono">
         <span>{fmt(prop.dataMin)}</span>
         <span>{fmt(prop.dataMax)}</span>
       </div>
@@ -272,7 +272,7 @@ export default function PropertyFilters({
         <PropertyFilterRow key={prop.key} prop={prop} onChange={handleChange} />
       ))}
       <div className="flex items-center justify-between pt-1 border-t border-[var(--border-5)]">
-        <span className="text-[10px] text-[var(--text2)]/60">
+        <span className="text-[10px] text-[var(--text-dim)]">
           {activeCount > 0
             ? `${activeCount} filter${activeCount > 1 ? 's' : ''} active`
             : 'No filters active'}
@@ -293,11 +293,11 @@ export default function PropertyFilters({
 
   return (
     <details className="mt-2 group">
-      <summary className="text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium cursor-pointer select-none hover:text-[var(--text)] transition-colors list-none flex items-center justify-between">
+      <summary className="text-[10px] text-[var(--text-dim)] font-medium cursor-pointer select-none hover:text-[var(--text)] transition-colors list-none flex items-center justify-between">
         <span className="flex items-center gap-1.5">
           Range Filters
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-[#5F7367]/20 text-[#9db8a5] border border-[#5F7367]/30 text-[10px] normal-case tracking-normal">
+            <span className="px-1.5 py-0.5 rounded bg-[#F03C31]/20 text-[var(--accent-text)] border border-[#F03C31]/30 text-[10px] normal-case tracking-normal">
               {activeCount} active
             </span>
           )}

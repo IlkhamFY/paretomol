@@ -29,7 +29,7 @@ const StatisticsView = React.memo(function StatisticsView({ molecules, customPro
           <button
             key={t.id}
             onClick={() => setSubTab(t.id)}
-            className={`px-3 py-1.5 text-[12px] font-medium transition-colors border-b-2 ${
+            className={`px-3 py-1.5 text-[13px] font-medium transition-colors border-b-2 ${
               subTab === t.id
                 ? 'border-[var(--accent)] text-[var(--text-heading)]'
                 : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'

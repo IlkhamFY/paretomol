@@ -229,14 +229,14 @@ export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mo
       {status === 'loading' && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg)] rounded z-10">
           <div className="flex flex-col items-center gap-2">
-            <div className="w-4 h-4 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[#F03C31]/30 border-t-[#F03C31] rounded-full animate-spin" />
             <span className="text-[10px] text-[var(--text2)]">Loading 3D…</span>
           </div>
         </div>
       )}
       {status === 'error' && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg)] rounded z-10">
-          <span className="text-[10px] text-[var(--text2)]/60">{errorMsg || '3D unavailable'}</span>
+          <span className="text-[10px] text-[var(--text-dim)]">{errorMsg || '3D unavailable'}</span>
         </div>
       )}
       <div
@@ -245,7 +245,7 @@ export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mo
         style={{ position: 'relative' }}
       />
       {status === 'ready' && !is3D && (
-        <span className="absolute bottom-1 left-1 text-[9px] text-[var(--text2)]/50">2D layout</span>
+        <span className="absolute bottom-1 left-1 text-[10px] text-[var(--text-dim)]">2D layout</span>
       )}
     </div>
   );

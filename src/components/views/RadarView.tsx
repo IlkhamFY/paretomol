@@ -17,8 +17,8 @@ import {
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, ChartTooltip, Legend);
 
 /** Accent green used for selected molecule; everything else is gray */
-const ACTIVE_COLOR = '#5F7367';
-const GRAY_COLOR = '#9ca3af';
+const ACTIVE_COLOR = '#F03C31';
+const GRAY_COLOR = '#767676';
 
 /** Small download arrow icon */
 function DownloadIcon({ size = 12 }: { size?: number }) {
@@ -165,8 +165,8 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Property Radar</h3>
-          <p className="text-[12px] text-[var(--text2)]">normalized to Lipinski limits (1.0 = threshold)</p>
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Property Radar</h3>
+          <p className="text-[13px] text-[var(--text2)]">normalized to Lipinski limits (1.0 = threshold)</p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Segmented filter: All / Pareto / Starred */}
@@ -188,11 +188,11 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
                   key={id}
                   onClick={() => !disabled && setFilterMode(id)}
                   disabled={disabled}
-                  className={`px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 text-[10px] font-medium transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                      ? 'bg-[var(--accent)]/15 text-[var(--accent-text)]'
                       : disabled
-                      ? 'text-[var(--text2)]/25 cursor-not-allowed'
+                      ? 'text-[var(--text-dim)] cursor-not-allowed'
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -205,7 +205,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
           <button
             onClick={downloadFullRadar}
             title="Download combined radar chart as PNG"
-            className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded border border-[var(--border-5)] bg-[var(--surface2)] text-[var(--text2)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors whitespace-nowrap"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] rounded border border-[var(--border-5)] bg-[var(--surface2)] text-[var(--text2)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors whitespace-nowrap"
           >
             <DownloadIcon size={11} />
             PNG
@@ -263,12 +263,12 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
               className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
               style={{ backgroundColor: isSelected ? ACTIVE_COLOR : GRAY_COLOR }}
             />
-            <span className={`text-[11px] ${isSelected ? 'text-[var(--text)] font-medium' : 'text-[var(--text2)]'}`}>{m.name}</span>
+            <span className={`text-[10px] ${isSelected ? 'text-[var(--text)] font-medium' : 'text-[var(--text2)]'}`}>{m.name}</span>
             <button
               onClick={() => downloadMoleculeRadar(origIdx, m.name, datasetIndex)}
               title={`Download ${m.name} radar as PNG`}
               aria-label={`Download ${m.name} radar chart`}
-              className="ml-0.5 opacity-0 group-hover:opacity-100 flex items-center justify-center w-4 h-4 rounded text-[var(--text2)] hover:text-[var(--accent)] transition-all focus:opacity-100"
+              className="ml-0.5 opacity-0 group-hover:opacity-100 flex items-center justify-center w-4 h-4 rounded text-[var(--text2)] hover:text-[var(--accent-text)] transition-all focus:opacity-100"
             >
               <DownloadIcon size={10} />
             </button>

@@ -103,7 +103,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         if (lipinskiLimits[k] !== undefined) {
           const ly = valToY(k, lipinskiLimits[k]);
           if (ly >= padTop && ly <= padTop + plotH) {
-            ctx.strokeStyle = 'rgba(234, 179, 8, 0.4)'; // #eab30866
+            ctx.strokeStyle = 'rgba(234, 179, 8, 0.4)'; // #E69F0066
             ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
@@ -119,7 +119,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
           const by2 = valToY(k, pcBrushes[k][0]);
           ctx.fillStyle = 'rgba(20,184,166,0.15)';
           ctx.fillRect(x - 10, by1, 20, by2 - by1);
-          ctx.strokeStyle = '#14b8a6';
+          ctx.strokeStyle = '#0072B2';
           ctx.lineWidth = 2;
           ctx.strokeRect(x - 10, by1, 20, by2 - by1);
         }
@@ -160,7 +160,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         const sm = molecules[selectedMolIdx];
         ctx.save();
         ctx.setLineDash([5, 3]);
-        ctx.strokeStyle = '#14b8a6';
+        ctx.strokeStyle = '#0072B2';
         ctx.lineWidth = 3;
         ctx.beginPath();
         axes.forEach((k, ai) => {
@@ -262,7 +262,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         if (bestIdx >= 0) {
           const mol = molecules[bestIdx];
           const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(mol.smiles))));
-          el.innerHTML = `<div class="text-[12px]"><div class="font-semibold text-[var(--text-heading)] mb-1">${(mol.name || '').replace(/</g, '&lt;')}</div><div class="text-[var(--text2)] mb-2">MW: ${mol.props.MW.toFixed(0)} · LogP: ${mol.props.LogP.toFixed(2)}</div><img src="${svgDataUrl}" alt="" style="width:96px;height:72px;object-fit:contain;background:var(--bg-deep);border-radius:4px" /></div>`;
+          el.innerHTML = `<div class="text-[13px]"><div class="font-semibold text-[var(--text-heading)] mb-1">${(mol.name || '').replace(/</g, '&lt;')}</div><div class="text-[var(--text2)] mb-2">MW: ${mol.props.MW.toFixed(0)} · LogP: ${mol.props.LogP.toFixed(2)}</div><img src="${svgDataUrl}" alt="" style="width:96px;height:72px;object-fit:contain;background:var(--bg-deep);border-radius:4px" /></div>`;
           el.style.left = Math.min(mx + 12, cr.width - 220) + 'px';
           el.style.top = Math.min(my + 12, cr.height - 120) + 'px';
           el.style.visibility = 'visible';
@@ -308,19 +308,19 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       <div className="mb-4">
-        <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Parallel Coordinates</h3>
-        <p className="text-[12px] text-[var(--text2)]">drag on axes to brush-filter molecules · click axis to clear</p>
+        <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Parallel Coordinates</h3>
+        <p className="text-[13px] text-[var(--text2)]">drag on axes to brush-filter molecules · click axis to clear</p>
       </div>
 
-      <div className="flex items-center gap-4 text-[12px] text-[var(--text2)] mb-6">
+      <div className="flex items-center gap-4 text-[13px] text-[var(--text2)] mb-6">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e]"></span> Pareto-optimal
+          <span className="w-2.5 h-2.5 rounded-full bg-[#009E73]"></span> Pareto-optimal
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> Dominated
+          <span className="w-2.5 h-2.5 rounded-full bg-[#D55E00]"></span> Dominated
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-4 h-0 border-t-2 border-dashed border-[#eab308]"></span> Lipinski limit
+          <span className="w-4 h-0 border-t-2 border-dashed border-[#E69F00]"></span> Lipinski limit
         </div>
       </div>
 
