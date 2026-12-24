@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { Sun, Moon, X } from 'lucide-react';
+import { BIBTEX, DOI_URL, FORMATTED_CITATION, PREPRINT_DOI, PREPRINT_URL } from '../utils/citation';
 
 interface Section {
   id: string;
@@ -418,11 +419,22 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'How do I cite ParetoMol?',
         a: (
           <>
-            <p>ParetoMol is described in a preprint on ChemRxiv. Please cite:</p>
-            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{`Yabbarov, I.; Vargas-Hernández, R. A. ParetoMol: A Free Web Application for
-Multi-Objective Pareto Analysis of Molecular Safety and Pharmacokinetics.
-ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
-            <p className="mt-2">Use the <strong>Cite</strong> button in the header to copy a BibTeX entry.</p>
+            <p>ParetoMol is published in <em>Digital Discovery</em>. Please cite:</p>
+            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{FORMATTED_CITATION}</pre>
+            <p className="mt-2">
+              DOI:{' '}
+              <a href={DOI_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline underline-offset-2">
+                10.1039/d6dd00366d
+              </a>
+            </p>
+            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">{BIBTEX.trim()}</pre>
+            <p className="mt-2">
+              The earlier preprint is at{' '}
+              <a href={PREPRINT_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline underline-offset-2">
+                doi:{PREPRINT_DOI}
+              </a>
+              ; cite the journal article where possible. Use the <strong>Cite</strong> button in the header to copy BibTeX.
+            </p>
           </>
         ),
       },
@@ -436,7 +448,7 @@ ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
               <li><strong>ADMET predictions</strong> — Chemprop D-MPNN models (ADMET-AI, HuggingFace Space). No API key required. Structured numerical predictions on 41 validated endpoints.</li>
               <li><strong>AI Copilot</strong> — conversational LLM assistant (Gemini, OpenAI, or Anthropic). Requires your own API key stored in your browser. Used for interpretation, hypothesis generation, and natural-language questions about your dataset.</li>
             </ul>
-            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[11px] font-mono">/</kbd>.</p>
+            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[11px] font-mono">c</kbd>.</p>
           </>
         ),
       },

@@ -23,6 +23,8 @@ import type { FDADrug } from '../../utils/fda_reference';
 import { PROP_TO_FDA } from '../../utils/fda_reference';
 import { getMolSvg } from '../../utils/chem';
 import { useTheme } from '../../contexts/ThemeContext';
+import type { Constraints } from '../../utils/decisionModel';
+import ParetoDecisionPanel from '../ParetoDecisionPanel';
 
 ChartJS.register(
   LinearScale,
@@ -77,7 +79,27 @@ const FILTER_COLORS: Record<string, string> = {
   leadlike: '#22c55e',
 };
 
-function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, customPropNames = [], paretoObjectives = [] }: { molecules: Molecule[]; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; customPropNames?: string[]; paretoObjectives?: ParetoObjective[] }) {
+function ParetoView({
+  molecules, onSelectMolecule, selectedMolIdx, fdaData, customPropNames = [], paretoObjectives = [],
+  setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
+  excludedBy = {}, excludedCount = 0, pinned, onTogglePin,
+}: {
+  molecules: Molecule[];
+  onSelectMolecule?: (idx: number) => void;
+  selectedMolIdx?: number | null;
+  fdaData?: FDADrug[];
+  customPropNames?: string[];
+  paretoObjectives?: ParetoObjective[];
+  setParetoObjectives?: (o: ParetoObjective[]) => void;
+  constraints?: Constraints;
+  setConstraints?: (c: Constraints) => void;
+  frontDepth?: number;
+  setFrontDepth?: (d: number) => void;
+  excludedBy?: Record<string, number>;
+  excludedCount?: number;
+  pinned?: Set<number>;
+  onTogglePin?: (idx: number) => void;
+}) {
   // Best-compromise ("knee") molecule across the active objectives — the one to pick.
   const knee = useMemo(() => findBestCompromise(molecules, paretoObjectives), [molecules, paretoObjectives]);
   // Deterministic "reading" of the front: size, objectives, sharpest trade-off.
@@ -129,6 +151,25 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
 
   return (
     <div className="space-y-4">
+      {setParetoObjectives && setConstraints && setFrontDepth && (
+        <ParetoDecisionPanel
+          molecules={molecules}
+          customPropNames={customPropNames}
+          objectives={paretoObjectives}
+          setObjectives={setParetoObjectives}
+          constraints={constraints}
+          setConstraints={setConstraints}
+          frontDepth={frontDepth}
+          setFrontDepth={setFrontDepth}
+          excludedBy={excludedBy}
+          excludedCount={excludedCount}
+          selectedMolIdx={selectedMolIdx}
+          onSelectMolecule={onSelectMolecule}
+          pinned={pinned}
+          onTogglePin={onTogglePin}
+        />
+      )}
+
       {/* Filters — segmented control style (not action buttons) */}
       <div className="flex items-center gap-2 mb-2">
         <span className="text-[11px] text-[var(--text2)] py-1">Overlay:</span>
@@ -180,6 +221,11 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
         <div className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-full border-2 border-[#fbbf24] bg-transparent" /> Pareto-optimal
         </div>
+        {frontDepth > 1 && (
+          <div className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full border border-dashed border-[#fbbf24]/60 bg-transparent" /> Fronts 2–{Number.isFinite(frontDepth) ? frontDepth : 'n'}
+          </div>
+        )}
         {fdaData && (
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#6b7280]" /> FDA reference ({fdaData.length})
@@ -271,7 +317,7 @@ function ParetoView({ molecules, onSelectMolecule, selectedMolIdx, fdaData, cust
               </div>
             </div>
             <div className="flex-1 relative min-w-0 min-h-0">
-               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} />
+               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} frontDepth={frontDepth} pinned={pinned} />
             </div>
           </div>
           );
@@ -352,11 +398,15 @@ function getMolPropValue(m: Molecule, key: string): number {
   return m.customProps?.[key] ?? 0;
 }
 
-function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[] }) {
+function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number> }) {
   useTheme(); // subscribe so CSS variables and annotations re-read on theme toggle
   const chartRef = useRef<any>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
+  const frontDepthRef = useRef(frontDepth);
+  const pinnedRef = useRef(pinned);
   selectedMolIdxRef.current = selectedMolIdx;
+  frontDepthRef.current = frontDepth;
+  pinnedRef.current = pinned;
   const [isZoomed, setIsZoomed] = useState(false);
   const data = useMemo(() => {
     const passData: PointData[] = [];
@@ -439,20 +489,25 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  // Force chart redraw when selection changes
+  // Force chart redraw when selection, front depth or pins change
   useEffect(() => {
+    selectedMolIdxRef.current = selectedMolIdx;
+    frontDepthRef.current = frontDepth;
+    pinnedRef.current = pinned;
     if (chartRef.current) {
       chartRef.current.update('none'); // 'none' = no animation
     }
-  }, [selectedMolIdx]);
+  }, [selectedMolIdx, frontDepth, pinned]);
 
-  // Custom plugin: gold ring for Pareto-optimal + teal pulse for selected
-  // Uses ref so the plugin instance is stable but always reads latest selection
+  // Custom plugin: gold ring for fronts within depth + teal pulse for selected.
+  // Uses refs so the plugin instance is stable but always reads latest state.
   const customPlugin = useMemo(() => ({
     id: 'paretoRing',
     afterDatasetsDraw(chart: any) {
       const ctx = chart.ctx as CanvasRenderingContext2D;
       const selIdx = selectedMolIdxRef.current;
+      const depth = frontDepthRef.current;
+      const pins = pinnedRef.current;
       const { left, top, width, height } = chart.chartArea;
       ctx.save();
       ctx.beginPath();
@@ -469,12 +524,23 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
           const ex = element.x as number;
           const ey = element.y as number;
+          const rank = raw.paretoRank;
 
-          if (raw.paretoRank === 1) {
+          if (rank != null && rank <= depth) {
             ctx.beginPath();
             ctx.arc(ex, ey, 12, 0, Math.PI * 2);
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = rank === 1 ? '#fbbf24' : 'rgba(251, 191, 36, 0.55)';
+            ctx.lineWidth = rank === 1 ? 2.5 : 1.5;
+            ctx.setLineDash(rank === 1 ? [] : rank === 2 ? [4, 3] : [2, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (pins && raw.molIndex >= 0 && pins.has(raw.molIndex)) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, 16, 0, Math.PI * 2);
+            ctx.strokeStyle = '#5F7367';
+            ctx.lineWidth = 1.5;
             ctx.stroke();
           }
 

@@ -6,6 +6,8 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useFDAReference } from '../hooks/useFDAReference';
 import { ChartSkeleton, TableSkeleton, CanvasSkeleton, CardSkeleton, DeferredOverlay } from './Skeleton';
 import Shortlist from './Shortlist';
+import PinnedCandidates from './PinnedCandidates';
+import type { Constraints } from '../utils/decisionModel';
 const LandingPage = lazy(() => import('./LandingPage'));
 
 // Lazy: all views — chart.js + plugins stay out of main bundle
@@ -25,7 +27,52 @@ const ADMETAIView = lazy(() => import('./views/ADMETAIView'));
 const StatisticsView = lazy(() => import('./views/StatisticsView'));
 const MakeabilityView = lazy(() => import('./views/MakeabilityView'));
 
-export default function Content({ molecules, compareIndices, selectedMolIdx, setSelectedMolIdx, exportContainerRef, setCompareIndices, isInitialLoading, customPropNames = [], paretoObjectives = [], onADMETPredictions, onComputeMakeability, onCheckBuyability, onCheckAvailability, onExportScores, onLoadExample, onOpenSidebar, onOpenParetoADMET, activeTab: activeTabProp, setActiveTab: setActiveTabProp, showFDARef: showFDARefProp, setShowFDARef: setShowFDARefProp, onToast, shortlist, toggleShortlist, formulaColumns, setFormulaColumns }: { molecules: Molecule[]; compareIndices: number[]; selectedMolIdx: number | null; setSelectedMolIdx?: (idx: number | null) => void; exportContainerRef?: React.RefObject<HTMLDivElement | null>; setCompareIndices?: React.Dispatch<React.SetStateAction<number[]>>; isInitialLoading?: boolean; customPropNames?: string[]; paretoObjectives?: ParetoObjective[]; onADMETPredictions?: (predictions: Map<string, Record<string, number>>) => void; onComputeMakeability?: () => Promise<{ sa: number; ra: number; sc: number; total: number }>; onCheckBuyability?: () => Promise<{ resolved: number; buyable: number; total: number }>; onCheckAvailability?: () => Promise<{ inZinc: number; total: number }>; onExportScores?: () => void; onLoadExample?: (key: string) => void; onOpenSidebar?: () => void; onOpenParetoADMET?: () => void; activeTab?: string; setActiveTab?: (tab: string) => void; showFDARef?: boolean; setShowFDARef?: (v: boolean | ((prev: boolean) => boolean)) => void; onToast?: (msg: string) => void; shortlist?: Set<number>; toggleShortlist?: (idx: number) => void; formulaColumns?: FormulaColumn[]; setFormulaColumns?: (cols: FormulaColumn[]) => void }) {
+export default function Content({
+  molecules, compareIndices, selectedMolIdx, setSelectedMolIdx, exportContainerRef, setCompareIndices,
+  isInitialLoading, customPropNames = [], paretoObjectives = [], onADMETPredictions, onComputeMakeability,
+  onCheckBuyability, onCheckAvailability, onExportScores, onLoadExample, onOpenSidebar, onOpenParetoADMET,
+  activeTab: activeTabProp, setActiveTab: setActiveTabProp, showFDARef: showFDARefProp, setShowFDARef: setShowFDARefProp,
+  onToast, shortlist, toggleShortlist, formulaColumns, setFormulaColumns,
+  setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
+  excludedBy = {}, excludedCount = 0, pinned, togglePin, clearPins,
+}: {
+  molecules: Molecule[];
+  compareIndices: number[];
+  selectedMolIdx: number | null;
+  setSelectedMolIdx?: (idx: number | null) => void;
+  exportContainerRef?: React.RefObject<HTMLDivElement | null>;
+  setCompareIndices?: React.Dispatch<React.SetStateAction<number[]>>;
+  isInitialLoading?: boolean;
+  customPropNames?: string[];
+  paretoObjectives?: ParetoObjective[];
+  onADMETPredictions?: (predictions: Map<string, Record<string, number>>) => void;
+  onComputeMakeability?: () => Promise<{ sa: number; ra: number; sc: number; total: number }>;
+  onCheckBuyability?: () => Promise<{ resolved: number; buyable: number; total: number }>;
+  onCheckAvailability?: () => Promise<{ inZinc: number; total: number }>;
+  onExportScores?: () => void;
+  onLoadExample?: (key: string) => void;
+  onOpenSidebar?: () => void;
+  onOpenParetoADMET?: () => void;
+  activeTab?: string;
+  setActiveTab?: (tab: string) => void;
+  showFDARef?: boolean;
+  setShowFDARef?: (v: boolean | ((prev: boolean) => boolean)) => void;
+  onToast?: (msg: string) => void;
+  shortlist?: Set<number>;
+  toggleShortlist?: (idx: number) => void;
+  formulaColumns?: FormulaColumn[];
+  setFormulaColumns?: (cols: FormulaColumn[]) => void;
+  setParetoObjectives?: (o: ParetoObjective[]) => void;
+  constraints?: Constraints;
+  setConstraints?: (c: Constraints) => void;
+  frontDepth?: number;
+  setFrontDepth?: (d: number) => void;
+  excludedBy?: Record<string, number>;
+  excludedCount?: number;
+  pinned?: Set<number>;
+  togglePin?: (idx: number) => void;
+  clearPins?: () => void;
+}) {
   // Use lifted state from App if provided, otherwise fallback to local state
   const validTabs = ['pareto','admet-ai','egg','table','makeability','radar','scaffolds','chemspace','scoring','mpo','cliffs','compare','parallel','similarity','statistics'];
   // Legacy tab IDs → new tab IDs (for old shared URLs)
@@ -93,6 +140,17 @@ export default function Content({ molecules, compareIndices, selectedMolIdx, set
 
   return (
     <div className="p-3 sm:p-4 md:p-6 overflow-y-auto h-full custom-scrollbar">
+      {pinned && togglePin && clearPins && (
+        <PinnedCandidates
+          molecules={molecules}
+          pinned={pinned}
+          togglePin={togglePin}
+          clearPins={clearPins}
+          objectives={paretoObjectives}
+          onSelectMolecule={setSelectedMolIdx ? (idx) => setSelectedMolIdx(idx) : undefined}
+        />
+      )}
+
       {/* Toolbar row — shortlist chip + selected molecule + FDA toggle */}
       <Shortlist
         molecules={molecules}
@@ -292,7 +350,25 @@ export default function Content({ molecules, compareIndices, selectedMolIdx, set
       <div className="view-container relative" ref={exportContainerRef}>
         <DeferredOverlay isStale={deferredMolecules !== molecules} />
         <Suspense key={themeVersion} fallback={<SuspenseFallback tab={activeTab} />}>
-          {activeTab === 'pareto' && <ParetoView molecules={deferredMolecules} onSelectMolecule={setSelectedMolIdx ? (idx) => setSelectedMolIdx(idx) : undefined} selectedMolIdx={selectedMolIdx} fdaData={fdaData ?? undefined} customPropNames={customPropNames} paretoObjectives={paretoObjectives} />}
+          {activeTab === 'pareto' && (
+            <ParetoView
+              molecules={deferredMolecules}
+              onSelectMolecule={setSelectedMolIdx ? (idx) => setSelectedMolIdx(idx) : undefined}
+              selectedMolIdx={selectedMolIdx}
+              fdaData={fdaData ?? undefined}
+              customPropNames={customPropNames}
+              paretoObjectives={paretoObjectives}
+              setParetoObjectives={setParetoObjectives}
+              constraints={constraints}
+              setConstraints={setConstraints}
+              frontDepth={frontDepth}
+              setFrontDepth={setFrontDepth}
+              excludedBy={excludedBy}
+              excludedCount={excludedCount}
+              pinned={pinned}
+              onTogglePin={togglePin}
+            />
+          )}
           {activeTab === 'admet-ai' && <ADMETAIView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} onPredictionsReady={onADMETPredictions} />}
           {activeTab === 'egg' && <EggView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} fdaData={fdaData ?? undefined} />}
           {activeTab === 'table' && <TableView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} customPropNames={customPropNames} formulaColumns={formulaColumns} setFormulaColumns={setFormulaColumns} />}

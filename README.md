@@ -9,7 +9,7 @@
 
 ---
 
-Paste SMILES, upload SDF/CSV, or fetch from ChEMBL. ParetoMol computes physicochemical properties, identifies the Pareto-optimal subset across your chosen objectives, and provides 14 interactive views — Pareto fronts, BOILED-Egg, radar, MPO, scoring, chemical space, parallel coordinates, activity cliffs, scaffolds, similarity, statistics, and more. Optionally predict 41 ADMET endpoints (Chemprop D-MPNN) and fold them back into the Pareto analysis: **load → analyze → predict → re-Pareto → filter → export**.
+Paste SMILES, upload SDF/CSV, or fetch from ChEMBL. ParetoMol computes physicochemical properties, identifies the Pareto-optimal subset across your chosen objectives, and provides 15 interactive views — Pareto fronts, BOILED-Egg, radar, MPO, scoring, make-ability, chemical space, parallel coordinates, activity cliffs, scaffolds, similarity, statistics, and more. Optionally predict 41 ADMET endpoints (Chemprop D-MPNN) and fold them back into the Pareto analysis: **load → analyze → predict → re-Pareto → filter → export**.
 
 All computation runs client-side via [RDKit.js](https://github.com/rdkit/rdkit-js) WebAssembly. No backend, no accounts, no tracking — your molecules never leave the browser.
 
@@ -54,4 +54,4 @@ If you use ParetoMol, please cite:
 }
 ```
 
-Preprint: [ChemRxiv 10.26434/chemrxiv.15002217/v1](https://doi.org/10.26434/chemrxiv.15002217/v1).
+Paper: [Yabbarov & Vargas-Hernández, Digital Discovery 2026, 5, 4231–4247](https://doi.org/10.1039/d6dd00366d).
