@@ -46,7 +46,7 @@ export async function computeSelfiesTEDMatrix(
       body: JSON.stringify({ smiles: molecules.map(m => m.smiles) }),
     });
   } catch {
-    return { error: 'Cannot reach SELFIES-TED Space — check your internet connection' };
+    return { error: 'Cannot reach SELFIES-TED Space, check your internet connection' };
   }
 
   if (!res.ok) {

@@ -122,7 +122,7 @@ export async function fetchBuyability(smiles: string): Promise<Buyability | null
     cache.set(smiles, result);
     return result;
   } catch {
-    return null;                                      // transient — leave unknown, don't cache
+    return null;                                      // transient, leave unknown, don't cache
   }
 }
 

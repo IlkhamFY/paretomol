@@ -38,7 +38,7 @@ export function buildExportCSV(molecules: Molecule[]): string {
   const customKeys = collectCustomKeys(molecules);
 
   // Header comment with export date
-  const dateComment = `# ParetoMol export — ${new Date().toISOString()}\n`;
+  const dateComment = `# ParetoMol export, ${new Date().toISOString()}\n`;
 
   // Column headers
   const columns = [
@@ -284,7 +284,7 @@ export function downloadManifest(
 // ─── Markdown Report ─────────────────────────────────────────────────────────
 
 function fmtNum(v: number): string {
-  if (!isFinite(v)) return '—';
+  if (!isFinite(v)) return ', ';
   if (Math.abs(v) >= 1000) return v.toFixed(0);
   if (Math.abs(v) >= 10) return v.toFixed(1);
   return v.toFixed(2);
@@ -353,7 +353,7 @@ export function buildSummaryReport(
     top5.forEach((m, i) => {
       const propVals = corePropKeys.map(k => {
         const v = (m.props as unknown as Record<string, number | undefined>)[k];
-        return typeof v === 'number' ? fmtNum(v) : '—';
+        return typeof v === 'number' ? fmtNum(v) : ', ';
       }).join(' | ');
       lines.push(`| ${i + 1} | ${m.name} | \`${m.smiles}\` | ${propVals} |`);
     });
@@ -374,7 +374,7 @@ export function buildSummaryReport(
     const paretoS = propStats(paretoMols, key);
     if (!allS) continue;
     lines.push(
-      `| ${key} | ${fmtNum(allS.min)} | ${fmtNum(allS.max)} | ${fmtNum(allS.mean)} | ${paretoS ? fmtNum(paretoS.mean) : '—'} |`
+      `| ${key} | ${fmtNum(allS.min)} | ${fmtNum(allS.max)} | ${fmtNum(allS.mean)} | ${paretoS ? fmtNum(paretoS.mean) : ', '} |`
     );
   }
   lines.push('');
@@ -410,7 +410,7 @@ export function buildSummaryReport(
       const paretoS = propStats(paretoMols, key);
       if (!allS) continue;
       lines.push(
-        `| ${key} | ${fmtNum(allS.min)} | ${fmtNum(allS.max)} | ${fmtNum(allS.mean)} | ${paretoS ? fmtNum(paretoS.mean) : '—'} |`
+        `| ${key} | ${fmtNum(allS.min)} | ${fmtNum(allS.max)} | ${fmtNum(allS.mean)} | ${paretoS ? fmtNum(paretoS.mean) : ', '} |`
       );
     }
     lines.push('');

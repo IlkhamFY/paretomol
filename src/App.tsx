@@ -92,7 +92,7 @@ export default function App() {
 
   // Auto-detect local ADMET-AI server once on startup
   useEffect(() => {
-    detectLocalServer(); // fire-and-forget — updates localStorage, components re-read on next prediction
+    detectLocalServer(); // fire-and-forget, updates localStorage, components re-read on next prediction
   }, []);
 
   // Persist formula columns
@@ -461,7 +461,7 @@ export default function App() {
     });
     const total = molecules.length;
     setToast(sa + ra + sc === 0
-      ? 'Make-ability: no scores returned — check the endpoint'
+      ? 'Make-ability: no scores returned, check the endpoint'
       : `Make-ability: ${sa} SA, ${ra} RAScore, ${sc} SCScore (of ${total})`);
     return { sa, ra, sc, total };
   }, [molecules]);
@@ -481,7 +481,7 @@ export default function App() {
       setParetoObjectives(prev => prev.some(o => o.key === 'Vendors') ? prev : [...prev, { key: 'Vendors', direction: 'max' as const }]);
     }
     setToast(resolved === 0
-      ? 'Buyability: PubChem did not respond (likely throttled) — try again'
+      ? 'Buyability: PubChem did not respond (likely throttled), try again'
       : `Buyability: ${buyable}/${resolved} purchasable`);
     return { resolved, buyable, total: molecules.length };
   }, [molecules]);
@@ -679,7 +679,7 @@ export default function App() {
           />
         )}
 
-        {/* Sidebar — slide-over on mobile, static + resizable on desktop */}
+        {/* Sidebar, slide-over on mobile, static + resizable on desktop */}
         <div
           className={`fixed inset-y-0 left-0 z-40 w-[340px] max-w-[85vw] bg-[var(--bg-deep)] transform transition-transform duration-300 ease-in-out md:relative md:inset-auto md:z-auto md:max-w-none md:translate-x-0 md:transition-none md:shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
@@ -714,7 +714,7 @@ export default function App() {
             shortlist={shortlist}
             toggleShortlist={toggleShortlist}
           />
-          {/* Drag handle — desktop only */}
+          {/* Drag handle, desktop only */}
           <div
             className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--accent)] opacity-0 hover:opacity-40 transition-opacity z-10"
             onMouseDown={(e) => {

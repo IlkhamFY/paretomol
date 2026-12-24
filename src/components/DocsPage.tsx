@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { BIBTEX, DOI, DOI_URL, FORMATTED_CITATION, PREPRINT_DOI, PREPRINT_URL } from '../utils/citation';
 import { useTheme } from '../contexts/ThemeContext';
 import { Sun, Moon, X } from 'lucide-react';
 
@@ -18,7 +19,7 @@ const sections: Section[] = [
         q: 'What is ParetoMol?',
         a: (
           <>
-            <p>ParetoMol is a free, open-source web tool for multi-objective analysis of drug-like molecules. You paste SMILES (or upload a file), and the tool instantly computes molecular properties, identifies Pareto-optimal candidates, predicts ADMET profiles, and lets you explore the chemical space — all in your browser, with no server, no account, and no data leaving your machine.</p>
+            <p>ParetoMol is a free, open-source web tool for multi-objective analysis of drug-like molecules. You paste SMILES (or upload a file), and the tool instantly computes molecular properties, identifies Pareto-optimal candidates, predicts ADMET profiles, and lets you explore the chemical space, all in your browser, with no server, no account, and no data leaving your machine.</p>
             <p className="mt-2">It is designed for medicinal chemists, computational chemists, and drug discovery scientists who need to quickly triage compound sets against multiple competing objectives (potency, safety, permeability, metabolic stability, etc.).</p>
           </>
         ),
@@ -28,10 +29,10 @@ const sections: Section[] = [
         q: 'Who is it for?',
         a: (
           <ul className="list-disc pl-5 space-y-1">
-            <li><strong>Medicinal chemists</strong> — evaluate and rank compound series during lead optimization</li>
-            <li><strong>Computational chemists</strong> — explore Pareto fronts across many descriptors and predicted endpoints</li>
-            <li><strong>Drug discovery teams</strong> — make multi-objective go/no-go decisions with visual evidence</li>
-            <li><strong>Researchers</strong> — analyze published compound sets or benchmarks quickly without writing code</li>
+            <li><strong>Medicinal chemists</strong>: evaluate and rank compound series during lead optimization</li>
+            <li><strong>Computational chemists</strong>: explore Pareto fronts across many descriptors and predicted endpoints</li>
+            <li><strong>Drug discovery teams</strong>: make multi-objective go/no-go decisions with visual evidence</li>
+            <li><strong>Researchers</strong>: analyze published compound sets or benchmarks quickly without writing code</li>
           </ul>
         ),
       },
@@ -48,7 +49,7 @@ const sections: Section[] = [
       {
         id: 'free',
         q: 'Is it free to use?',
-        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use a free Chemprop D-MPNN endpoint — no API key required. The only optional paid component is the AI Copilot (via your own API key using Gemini, OpenAI, or Anthropic) — you control your own costs.</p>,
+        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use a free Chemprop D-MPNN endpoint, no API key required. The only optional paid component is the AI Copilot (via your own API key using Gemini, OpenAI, or Anthropic), you control your own costs.</p>,
       },
     ],
   },
@@ -63,12 +64,12 @@ const sections: Section[] = [
           <>
             <p>ParetoMol accepts molecules in several ways:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>SMILES (paste)</strong> — one molecule per line. Format: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES name</code> or just <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code></li>
-              <li><strong>CSV / TSV</strong> — must have a SMILES column (header: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">smiles</code>, or <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Smiles</code>). Any numeric columns are imported as custom properties. Use the <strong>Paste</strong> button to paste tab-separated data directly from the clipboard (auto-detects CSV/TSV and triggers analysis immediately).</li>
-              <li><strong>SDF / SD files</strong> — standard structure-data files. Properties embedded in the SDF are imported automatically.</li>
-              <li><strong>ChEMBL IDs</strong> — paste one or more <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">CHEMBL123</code> identifiers; the tool fetches SMILES from ChEMBL.</li>
-              <li><strong>ChEMBL target</strong> — enter a target ID (e.g. CHEMBL203 for EGFR) to fetch all active compounds (pChEMBL ≥ 5).</li>
-              <li><strong>IUPAC / common names</strong> — names are resolved to SMILES via PubChem (requires internet).</li>
+              <li><strong>SMILES (paste)</strong>: one molecule per line. Format: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES name</code> or just <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code></li>
+              <li><strong>CSV / TSV</strong>: must have a SMILES column (header: <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">SMILES</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">smiles</code>, or <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Smiles</code>). Any numeric columns are imported as custom properties. Use the <strong>Paste</strong> button to paste tab-separated data directly from the clipboard (auto-detects CSV/TSV and triggers analysis immediately).</li>
+              <li><strong>SDF / SD files</strong>: standard structure-data files. Properties embedded in the SDF are imported automatically.</li>
+              <li><strong>ChEMBL IDs</strong>: paste one or more <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">CHEMBL123</code> identifiers; the tool fetches SMILES from ChEMBL.</li>
+              <li><strong>ChEMBL target</strong>: enter a target ID (e.g. CHEMBL203 for EGFR) to fetch all active compounds (pChEMBL ≥ 5).</li>
+              <li><strong>IUPAC / common names</strong>: names are resolved to SMILES via PubChem (requires internet).</li>
             </ul>
           </>
         ),
@@ -83,17 +84,17 @@ const sections: Section[] = [
         q: 'Can I bring in my own experimental data (IC50, Ki, selectivity)?',
         a: (
           <>
-            <p>Yes. Include numeric columns in your CSV alongside SMILES — they are imported as custom properties and automatically added to the Pareto objectives panel. For example:</p>
+            <p>Yes. Include numeric columns in your CSV alongside SMILES, they are imported as custom properties and automatically added to the Pareto objectives panel. For example:</p>
             <pre className="mt-2 bg-[var(--surface2)] p-2 rounded text-[10px] font-mono overflow-x-auto">{`SMILES,Name,IC50_nM,selectivity
 CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
-            <p className="mt-2">You can also merge assay data into an already-loaded set using the <strong>Merge assay data</strong> button in the sidebar — useful when your SMILES and IC50 data are in separate files.</p>
+            <p className="mt-2">You can also merge assay data into an already-loaded set using the <strong>Merge assay data</strong> button in the sidebar, useful when your SMILES and IC50 data are in separate files.</p>
           </>
         ),
       },
       {
         id: 'size-limit',
         q: 'How many molecules can I load?',
-        a: <p>ParetoMol handles up to ~2,000 molecules comfortably. Beyond that, scatter plots become dense and parsing slows down — you will be warned before proceeding. For large-scale virtual screening, consider pre-filtering your dataset before loading.</p>,
+        a: <p>ParetoMol handles up to ~2,000 molecules comfortably. Beyond that, scatter plots become dense and parsing slows down, you will be warned before proceeding. For large-scale virtual screening, consider pre-filtering your dataset before loading.</p>,
       },
     ],
   },
@@ -108,15 +109,15 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
           <>
             <p>RDKit computes the following descriptors for every molecule, client-side:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>MW</strong> — molecular weight (Da)</li>
-              <li><strong>LogP</strong> — Wildman-Crippen partition coefficient</li>
-              <li><strong>HBD</strong> — hydrogen bond donors</li>
-              <li><strong>HBA</strong> — hydrogen bond acceptors</li>
-              <li><strong>TPSA</strong> — topological polar surface area (Å²)</li>
-              <li><strong>RotBonds</strong> — rotatable bonds</li>
-              <li><strong>FrCSP3</strong> — fraction of sp³ carbons</li>
-              <li><strong>Rings</strong> — ring count</li>
-              <li><strong>QED*</strong> — Quantitative Estimate of Drug-likeness (Bickerton et al., Nature Chemistry 2012) — composite score 0–1, higher is more drug-like. The asterisk indicates an approximation: structural alert penalties (PAINS/Brenk count) are set to 0 for performance; values for alert-flagged compounds may be slightly inflated.</li>
+              <li><strong>MW</strong>: molecular weight (Da)</li>
+              <li><strong>LogP</strong>: Wildman-Crippen partition coefficient</li>
+              <li><strong>HBD</strong>: hydrogen bond donors</li>
+              <li><strong>HBA</strong>: hydrogen bond acceptors</li>
+              <li><strong>TPSA</strong>: topological polar surface area (Å²)</li>
+              <li><strong>RotBonds</strong>: rotatable bonds</li>
+              <li><strong>FrCSP3</strong>: fraction of sp³ carbons</li>
+              <li><strong>Rings</strong>: ring count</li>
+              <li><strong>QED*</strong>: Quantitative Estimate of Drug-likeness (Bickerton et al., Nature Chemistry 2012), composite score 0–1, higher is more drug-like. The asterisk indicates an approximation: structural alert penalties (PAINS/Brenk count) are set to 0 for performance; values for alert-flagged compounds may be slightly inflated.</li>
             </ul>
             <p className="mt-2">Drug-likeness filters are automatically evaluated: Lipinski Ro5, Veber, Ghose, and Lead-like rules. QED is also available as a Pareto objective (maximize it to select the most drug-like compounds).</p>
           </>
@@ -127,8 +128,8 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
         q: 'What does "Pareto-optimal" mean?',
         a: (
           <>
-            <p>A molecule is Pareto-optimal (Pareto rank 1) if no other molecule in the set is strictly better on <em>all</em> selected objectives simultaneously. Pareto-optimal molecules represent the best available trade-offs — you cannot improve one objective without sacrificing another.</p>
-            <p className="mt-2">Example: if you optimize for low MW and low TPSA, a molecule on the Pareto front might have the lowest MW but slightly higher TPSA than another Pareto molecule — neither dominates the other.</p>
+            <p>A molecule is Pareto-optimal (Pareto rank 1) if no other molecule in the set is strictly better on <em>all</em> selected objectives simultaneously. Pareto-optimal molecules represent the best available trade-offs, you cannot improve one objective without sacrificing another.</p>
+            <p className="mt-2">Example: if you optimize for low MW and low TPSA, a molecule on the Pareto front might have the lowest MW but slightly higher TPSA than another Pareto molecule, neither dominates the other.</p>
           </>
         ),
       },
@@ -140,7 +141,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'fda-ref',
         q: 'What is the FDA reference comparison?',
-        a: <p>When you expand a molecule card, ParetoMol shows percentile ranks for MW, LogP, HBD, HBA, TPSA, and RotBonds against a reference set of 1,949 FDA-approved oral drugs. A 70th percentile means your molecule has a higher MW than 70% of approved drugs — useful for quickly assessing how drug-like a candidate is.</p>,
+        a: <p>When you expand a molecule card, ParetoMol shows percentile ranks for MW, LogP, HBD, HBA, TPSA, and RotBonds against a reference set of 1,949 FDA-approved oral drugs. A 70th percentile means your molecule has a higher MW than 70% of approved drugs, useful for quickly assessing how drug-like a candidate is.</p>,
       },
     ],
   },
@@ -150,23 +151,23 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
     questions: [
       {
         id: 'tab-pareto',
-        q: 'Pareto — what does this tab show?',
+        q: 'Pareto, what does this tab show?',
         a: <p>Scatter plots of all possible pairs of your selected Pareto objectives. Pareto-optimal molecules are highlighted in green. Click any point to select that molecule and see its full property card. Use the objective dropdowns to focus on specific pairs.</p>,
       },
       {
         id: 'tab-admet',
-        q: 'ADMET — how do the predictions work?',
+        q: 'ADMET, how do the predictions work?',
         a: (
           <>
-            <p>ADMET predictions are powered by <strong>ADMET-AI</strong> (Swanson et al., <em>Bioinformatics</em> 2024) — Chemprop D-MPNN graph neural network models trained on TDC benchmark datasets, ranked #1 on the Therapeutics Data Commons leaderboard.</p>
+            <p>ADMET predictions are powered by <strong>ADMET-AI</strong> (Swanson et al., <em>Bioinformatics</em> 2024), Chemprop D-MPNN graph neural network models trained on TDC benchmark datasets, ranked #1 on the Therapeutics Data Commons leaderboard.</p>
             <p className="mt-2">The models run on a <strong>self-hosted FastAPI service deployed on HuggingFace Spaces</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[10px]">ilkhamfy-admet-ai-api.hf.space</code>). Your SMILES are sent to this endpoint; no data is stored. On first use the Space may need ~30 seconds to cold-start.</p>
             <p className="mt-2"><strong>41 endpoints are predicted</strong> across 5 ADMET categories:</p>
             <ul className="list-disc pl-5 mt-2 space-y-0.5 text-[13px]">
-              <li><strong>Absorption</strong> — Caco-2, HIA, Pgp inhibitor, bioavailability, aqueous solubility, lipophilicity, PAMPA, hydration ΔG</li>
-              <li><strong>Distribution</strong> — BBB penetration, plasma protein binding (PPBR), volume of distribution (VDss)</li>
-              <li><strong>Metabolism</strong> — CYP1A2/2C9/2C19/2D6/3A4 inhibition and substrate classification</li>
-              <li><strong>Excretion</strong> — half-life, hepatocyte clearance, microsome clearance</li>
-              <li><strong>Toxicity</strong> — hERG, DILI, Ames, LD50, ClinTox, carcinogenicity, skin sensitization, full Tox21 nuclear receptor panel (12 endpoints)</li>
+              <li><strong>Absorption</strong>: Caco-2, HIA, Pgp inhibitor, bioavailability, aqueous solubility, lipophilicity, PAMPA, hydration ΔG</li>
+              <li><strong>Distribution</strong>: BBB penetration, plasma protein binding (PPBR), volume of distribution (VDss)</li>
+              <li><strong>Metabolism</strong>: CYP1A2/2C9/2C19/2D6/3A4 inhibition and substrate classification</li>
+              <li><strong>Excretion</strong>: half-life, hepatocyte clearance, microsome clearance</li>
+              <li><strong>Toxicity</strong>: hERG, DILI, Ames, LD50, ClinTox, carcinogenicity, skin sensitization, full Tox21 nuclear receptor panel (12 endpoints)</li>
             </ul>
             <p className="mt-2">Classification endpoints output <strong>predicted probability (0–1)</strong>; regression endpoints output the raw value in the given unit. Color-coding: green = safe direction, amber = borderline, red = concern.</p>
             <p className="mt-2">After prediction, all 41 values are available as Pareto objectives, filter ranges, and Scoring weights throughout the app.</p>
@@ -176,14 +177,14 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       },
       {
         id: 'tab-egg',
-        q: 'BOILED-Egg — what is this?',
+        q: 'BOILED-Egg, what is this?',
         a: (
           <>
             <p>The BOILED-Egg plot (Brain Or IntestinaL EstimateD, Daina & Zoete 2016) visualizes predicted passive permeability on a 2D plot of <strong>TPSA (x-axis)</strong> vs <strong>WLogP (y-axis)</strong>.</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Yolk (yellow)</strong> — predicted to cross the blood-brain barrier (CNS-penetrant)</li>
-              <li><strong>White (outer ellipse)</strong> — predicted to be absorbed via the gastrointestinal tract (HIA), but not CNS-penetrant</li>
-              <li><strong>Outside</strong> — predicted to have poor passive permeability</li>
+              <li><strong>Yolk (yellow)</strong>: predicted to cross the blood-brain barrier (CNS-penetrant)</li>
+              <li><strong>White (outer ellipse)</strong>: predicted to be absorbed via the gastrointestinal tract (HIA), but not CNS-penetrant</li>
+              <li><strong>Outside</strong>: predicted to have poor passive permeability</li>
             </ul>
             <p className="mt-2">The two ellipses are derived from discriminant analysis of 1,000+ known CNS/non-CNS and absorbed/non-absorbed compounds. The boundaries are fixed reference regions, not computed per session.</p>
           </>
@@ -191,64 +192,64 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       },
       {
         id: 'tab-scaffold',
-        q: 'Scaffolds — how are scaffolds grouped?',
+        q: 'Scaffolds, how are scaffolds grouped?',
         a: <p>The Scaffolds tab uses Bemis-Murcko scaffold decomposition (via RDKit) to group your molecules by core scaffold. Each scaffold shows the member count, average properties, and the fraction of Pareto-optimal members. Useful for quickly identifying which chemotypes dominate your Pareto front.</p>,
       },
       {
         id: 'tab-chemspace',
-        q: 'Chem Space — what is the dimensionality reduction?',
-        a: <p>The Chem Space tab embeds molecules into 2D using <strong>Morgan fingerprints (radius 2, 2048 bits)</strong> as input to UMAP, PCA, or t-SNE. All three projections run entirely in the browser (umap-js, custom PCA, tsne-js). Points are colored by Pareto rank, property value, or drug-likeness. Scroll to zoom, drag to pan. Structurally similar molecules cluster together — two molecules close on the plot share more structural features than two that are far apart.</p>,
+        q: 'Chem Space, what is the dimensionality reduction?',
+        a: <p>The Chem Space tab embeds molecules into 2D using <strong>Morgan fingerprints (radius 2, 2048 bits)</strong> as input to UMAP, PCA, or t-SNE. All three projections run entirely in the browser (umap-js, custom PCA, tsne-js). Points are colored by Pareto rank, property value, or drug-likeness. Scroll to zoom, drag to pan. Structurally similar molecules cluster together, two molecules close on the plot share more structural features than two that are far apart.</p>,
       },
       {
         id: 'tab-mpo',
-        q: 'MPO — what is multi-parameter optimization scoring?',
+        q: 'MPO, what is multi-parameter optimization scoring?',
         a: (
           <>
             <p>The MPO tab computes a composite desirability score using a <strong>geometric mean of per-property desirability functions</strong> (each 0–1). Four built-in profiles are provided:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Balanced</strong> — equal emphasis across all properties</li>
-              <li><strong>CNS</strong> — favors brain-penetrant molecules (low MW, low TPSA, moderate LogP)</li>
-              <li><strong>Oral</strong> — optimized for oral bioavailability (Lipinski-aligned)</li>
-              <li><strong>Custom</strong> — manually adjust weights for each property</li>
+              <li><strong>Balanced</strong>: equal emphasis across all properties</li>
+              <li><strong>CNS</strong>: favors brain-penetrant molecules (low MW, low TPSA, moderate LogP)</li>
+              <li><strong>Oral</strong>: optimized for oral bioavailability (Lipinski-aligned)</li>
+              <li><strong>Custom</strong>: manually adjust weights for each property</li>
             </ul>
-            <p className="mt-2">The final score is the geometric mean across all weighted desirabilities — a single zero-desirability property can significantly drag down the overall score. Higher is better; 1.0 is ideal.</p>
+            <p className="mt-2">The final score is the geometric mean across all weighted desirabilities, a single zero-desirability property can significantly drag down the overall score. Higher is better; 1.0 is ideal.</p>
           </>
         ),
       },
       {
         id: 'tab-cliffs',
-        q: 'Activity Cliffs — what does this show?',
-        a: <p>Activity Cliffs identifies pairs of structurally similar molecules (default Tanimoto ≥ 0.3, adjustable via slider) that have large differences in a selected property (e.g. LogP, TPSA, or any custom property). These pairs represent SAR leverage points — small structural changes with large property consequences. Pairs are visualized as a network: nodes are molecules, edges connect similar pairs, edge thickness encodes the property difference.</p>,
+        q: 'Activity Cliffs, what does this show?',
+        a: <p>Activity Cliffs identifies pairs of structurally similar molecules (default Tanimoto ≥ 0.3, adjustable via slider) that have large differences in a selected property (e.g. LogP, TPSA, or any custom property). These pairs represent SAR leverage points, small structural changes with large property consequences. Pairs are visualized as a network: nodes are molecules, edges connect similar pairs, edge thickness encodes the property difference.</p>,
       },
       {
         id: 'tab-compare',
-        q: 'Compare — how do I compare two molecules?',
+        q: 'Compare, how do I compare two molecules?',
         a: <p>Select up to two molecules using the checkbox on their cards, then switch to the Compare tab. The view shows both molecules side by side with their 2D structures, full property profiles, ADMET predictions, and drug-likeness scores. Use this to justify lead selection decisions or document why one candidate is preferred over another.</p>,
       },
       {
         id: 'tab-similarity',
-        q: 'Similarity Matrix — what does it show?',
+        q: 'Similarity Matrix, what does it show?',
         a: <p>A heatmap of pairwise Tanimoto similarity (Morgan fingerprints) between all loaded molecules. High values (orange/red) indicate structurally similar pairs. Useful for identifying redundant compounds or clusters before selecting a diverse screening set.</p>,
       },
       {
         id: 'tab-scoring',
-        q: 'Scoring — can I define my own scoring function?',
+        q: 'Scoring, can I define my own scoring function?',
         a: <p>The Scoring tab computes a <strong>weighted sum score</strong> across MW, LogP, HBD, HBA, TPSA, RotBonds, FrCSP3, and QED using one of four pre-set profiles (Balanced, CNS, Oral, Custom). In Custom mode you set each property's weight directly. The score is normalized 0–1. Use this when your program has hard targets for specific properties and you want a single ranked list rather than a Pareto front.</p>,
       },
       {
         id: 'tab-radar',
-        q: 'Radar — what does the radar chart show?',
+        q: 'Radar, what does the radar chart show?',
         a: <p>A radar chart overlaying normalized MW, LogP, HBD, HBA, TPSA, and RotBonds for each selected molecule. Useful for quickly visualizing how a molecule's property profile compares to Lipinski / Veber space visually. Select up to 5 molecules for comparison.</p>,
       },
       {
         id: 'tab-parallel',
-        q: 'Parallel coordinates — how do I use it?',
-        a: <p>The Parallel Coordinates view plots every molecule as a line across all property axes simultaneously. Pareto-optimal molecules are highlighted. Brush any axis to filter molecules to a specific range — useful for finding molecules that satisfy multiple hard constraints at once.</p>,
+        q: 'Parallel coordinates, how do I use it?',
+        a: <p>The Parallel Coordinates view plots every molecule as a line across all property axes simultaneously. Pareto-optimal molecules are highlighted. Brush any axis to filter molecules to a specific range, useful for finding molecules that satisfy multiple hard constraints at once.</p>,
       },
       {
         id: 'tab-statistics',
-        q: 'Statistics — what summary data is shown?',
-        a: <p>Histograms, box plots, and correlation heatmaps across all properties. Quickly see the distribution of your dataset — e.g. is your compound set biased toward high MW? The correlation heatmap shows which properties co-vary, useful for understanding redundancy in your objectives.</p>,
+        q: 'Statistics, what summary data is shown?',
+        a: <p>Histograms, box plots, and correlation heatmaps across all properties. Quickly see the distribution of your dataset, e.g. is your compound set biased toward high MW? The correlation heatmap shows which properties co-vary, useful for understanding redundancy in your objectives.</p>,
       },
     ],
   },
@@ -258,14 +259,14 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
     questions: [
       {
         id: 'make-overview',
-        q: 'Make-ability — what does this tab show?',
+        q: 'Make-ability, what does this tab show?',
         a: (
           <>
             <p>The Make-ability tab answers one question for each compound: <em>can I make or buy this, and how easily?</em> Every molecule is ranked by synthetic difficulty (1 easy – 10 hard) and given a make-vs-buy call once commercial availability is known:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>buy</strong> — commercial vendors found; purchase rather than synthesize</li>
-              <li><strong>make</strong> — no vendors found, but tractable to synthesize</li>
-              <li><strong>hard to source</strong> — no vendors and high predicted synthetic difficulty</li>
+              <li><strong>buy</strong>: commercial vendors found; purchase rather than synthesize</li>
+              <li><strong>make</strong>: no vendors found, but tractable to synthesize</li>
+              <li><strong>hard to source</strong>: no vendors and high predicted synthetic difficulty</li>
             </ul>
             <p className="mt-2">By default the tab shows the instant client-side estimate (labelled <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">est.</code>). Use <strong>Compute SA / RA / SC</strong> in the tab header to replace it with exact, literature-validated synthesizability scores, and <strong>Check buyability</strong> / <strong>Check availability</strong> in the sidebar to add commercial sourcing.</p>
           </>
@@ -276,11 +277,11 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
         q: 'What are the SA score, RAScore, and SCScore?',
         a: (
           <>
-            <p>Three complementary, literature-validated synthesizability scores, computed on demand by a free micro-service (no API key). Click <strong>Compute SA / RA / SC</strong> in the Make-ability tab header — each is added as a Pareto objective:</p>
+            <p>Three complementary, literature-validated synthesizability scores, computed on demand by a free micro-service (no API key). Click <strong>Compute SA / RA / SC</strong> in the Make-ability tab header, each is added as a Pareto objective:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>SA score</strong> — Ertl &amp; Schuffenhauer synthetic accessibility (J. Cheminform. 2009). 1 = readily synthesizable, 10 = difficult. The exact RDKit reference implementation; it replaces the instant estimate in place.</li>
-              <li><strong>RAScore</strong> — retrosynthetic accessibility (Thakkar et al., Chem. Sci. 2021). The probability (0 hard – 1 easy) that AiZynthFinder can find a synthesis route.</li>
-              <li><strong>SCScore</strong> — synthetic complexity (Coley et al., J. Chem. Inf. Model. 2018). 1 simple – 5 complex, learned from a large reaction corpus.</li>
+              <li><strong>SA score</strong>: Ertl &amp; Schuffenhauer synthetic accessibility (J. Cheminform. 2009). 1 = readily synthesizable, 10 = difficult. The exact RDKit reference implementation; it replaces the instant estimate in place.</li>
+              <li><strong>RAScore</strong>: retrosynthetic accessibility (Thakkar et al., Chem. Sci. 2021). The probability (0 hard – 1 easy) that AiZynthFinder can find a synthesis route.</li>
+              <li><strong>SCScore</strong>: synthetic complexity (Coley et al., J. Chem. Inf. Model. 2018). 1 simple – 5 complex, learned from a large reaction corpus.</li>
             </ul>
             <p className="mt-2">All three run server-side because they need unfolded fragment counts (SA) or pretrained models (RA, SC) that exceed what the in-browser fingerprint API exposes. Only SMILES are sent to the endpoint; nothing is stored.</p>
           </>
@@ -291,7 +292,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
         q: 'How is the instant make-ability estimate computed?',
         a: (
           <>
-            <p>A transparent, descriptor-based proxy computed instantly client-side from structural drivers chemists recognize — no network needed. A linear penalty is accumulated and mapped onto a saturating 1–10 scale:</p>
+            <p>A transparent, descriptor-based proxy computed instantly client-side from structural drivers chemists recognize, no network needed. A linear penalty is accumulated and mapped onto a saturating 1–10 scale:</p>
             <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{`raw = 1
     + 0.90 · stereocentres
     + 1.30 · (spiro + bridgehead atoms)
@@ -300,7 +301,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
     + 1.20 · fraction sp³ carbons
 
 score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pre>
-            <p className="mt-2">Lower is easier to make. It is a triage estimate, not a retrosynthetic route — run <strong>Compute SA / RA / SC</strong> for the exact Ertl SA score. The dominant contributing factors are listed beneath each molecule (e.g. <em>“3 stereocentres · large size”</em>).</p>
+            <p className="mt-2">Lower is easier to make. It is a triage estimate, not a retrosynthetic route, run <strong>Compute SA / RA / SC</strong> for the exact Ertl SA score. The dominant contributing factors are listed beneath each molecule (e.g. <em>“3 stereocentres · large size”</em>).</p>
           </>
         ),
       },
@@ -311,8 +312,8 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
           <>
             <p>Two free sources, both triggered from the <strong>Make-ability &amp; cost</strong> section of the sidebar:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Check buyability (PubChem)</strong> — commercial vendor count per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Vendors</code> as a Pareto axis. Vendor links open the PubChem supplier list, where per-quantity prices are shown.</li>
-              <li><strong>Check availability (ZINC)</strong> — ZINC-22 catalogue availability (in-stock + make-on-demand, e.g. Enamine REAL), catching compounds PubChem misses. ZINC list prices are nominal placeholders — request a vendor quote for real pricing.</li>
+              <li><strong>Check buyability (PubChem)</strong>: commercial vendor count per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[13px]">Vendors</code> as a Pareto axis. Vendor links open the PubChem supplier list, where per-quantity prices are shown.</li>
+              <li><strong>Check availability (ZINC)</strong>: ZINC-22 catalogue availability (in-stock + make-on-demand, e.g. Enamine REAL), catching compounds PubChem misses. ZINC list prices are nominal placeholders, request a vendor quote for real pricing.</li>
             </ul>
             <p className="mt-2">Both are free and require no API key; results feed the make-vs-buy call in the ranked list.</p>
           </>
@@ -329,17 +330,17 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'What can I export?',
         a: (
           <ul className="list-disc pl-5 space-y-1">
-            <li><strong>CSV</strong> — all molecules with all computed properties, ADMET predictions, Pareto rank, and filter results</li>
-            <li><strong>SDF</strong> — structure-data file with all properties embedded (all molecules or Pareto-optimal only)</li>
-            <li><strong>JSON</strong> — full molecule data in machine-readable format</li>
-            <li><strong>PNG ↓</strong> (toolbar button) — exports the active chart view as PNG; also available via <em>Export → Figure (PNG)</em> in the header menu, which stitches multi-panel views (e.g. Pareto 2×3 grid) into a single image</li>
+            <li><strong>CSV</strong>: all molecules with all computed properties, ADMET predictions, Pareto rank, and filter results</li>
+            <li><strong>SDF</strong>: structure-data file with all properties embedded (all molecules or Pareto-optimal only)</li>
+            <li><strong>JSON</strong>: full molecule data in machine-readable format</li>
+            <li><strong>PNG ↓</strong> (toolbar button), exports the active chart view as PNG; also available via <em>Export → Figure (PNG)</em> in the header menu, which stitches multi-panel views (e.g. Pareto 2×3 grid) into a single image</li>
           </ul>
         ),
       },
       {
         id: 'shortlist',
         q: 'What is the shortlist?',
-        a: <p>Click the star (☆) icon on any molecule card to add it to your shortlist. The shortlist tab collects your hand-picked candidates. You can export the shortlist separately as CSV or SDF — useful for sending a focused set to a synthesis team.</p>,
+        a: <p>Click the star (☆) icon on any molecule card to add it to your shortlist. The shortlist tab collects your hand-picked candidates. You can export the shortlist separately as CSV or SDF, useful for sending a focused set to a synthesis team.</p>,
       },
     ],
   },
@@ -363,14 +364,15 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
                 {[
                   ['↑ / ↓', 'Navigate molecules up / down'],
                   ['← / →', 'Same as ↑ / ↓'],
-                  ['1–9', 'Switch to tab 1–9'],
-                  ['0', 'Switch to last tab'],
-                  ['[ / ]', 'Previous / next tab'],
+                  ['1–9', 'Switch to view 1 to 9'],
+                  ['0', 'Switch to the last view'],
+                  ['[ / ]', 'Previous or next view'],
                   ['s', 'Focus substructure search input'],
                   ['d', 'Toggle dark / light mode'],
                   ['f', 'Toggle FDA reference overlay'],
                   ['r', 'Reset (clear all molecules)'],
-                  ['/', 'Open AI Copilot'],
+                  ['Cmd K or /', 'Open the command palette'],
+                  ['c', 'Open the copilot'],
                   ['Escape', 'Close panel / clear filter / deselect'],
                   ['?', 'Show / hide keyboard shortcuts'],
                 ].map(([key, desc]) => (
@@ -395,7 +397,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
       {
         id: 'how-works',
         q: 'How does client-side chemistry work?',
-        a: <p>ParetoMol uses <strong>RDKit.js</strong> — a WebAssembly build of the RDKit cheminformatics library — to compute all molecular descriptors, generate 2D depictions, perform substructure searches, and compute fingerprints entirely in the browser. No chemistry is computed on any server.</p>,
+        a: <p>ParetoMol uses <strong>RDKit.js</strong>: a WebAssembly build of the RDKit cheminformatics library, to compute all molecular descriptors, generate 2D depictions, perform substructure searches, and compute fingerprints entirely in the browser. No chemistry is computed on any server.</p>,
       },
       {
         id: 'browser-support',
@@ -408,7 +410,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         a: (
           <>
             <p>Predictions use the <strong>ADMET-AI</strong> Chemprop D-MPNN models (Swanson et al., <em>Bioinformatics</em> 2024), which are <strong>ranked #1 on the Therapeutics Data Commons (TDC) ADMET benchmark</strong> at time of publication. Each model is trained on a specific TDC dataset (e.g. hERG on the hERG dataset, ClinTox on the ClinTox dataset).</p>
-            <p className="mt-2">Accuracy varies by endpoint. Well-studied endpoints (hERG, Caco-2, AMES) have strong models; less common endpoints (some Tox21 panels) are noisier. Always check the applicability domain warning shown on each molecule — predictions outside the training distribution are flagged.</p>
+            <p className="mt-2">Accuracy varies by endpoint. Well-studied endpoints (hERG, Caco-2, AMES) have strong models; less common endpoints (some Tox21 panels) are noisier. Always check the applicability domain warning shown on each molecule, predictions outside the training distribution are flagged.</p>
             <p className="mt-2">These are <strong>computational predictions, not experimental measurements</strong>. For regulatory submissions or publication-grade data, validate experimentally.</p>
           </>
         ),
@@ -418,11 +420,14 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'How do I cite ParetoMol?',
         a: (
           <>
-            <p>ParetoMol is described in a preprint on ChemRxiv. Please cite:</p>
-            <pre className="mt-2 bg-[var(--surface2)] p-3 rounded text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{`Yabbarov, I.; Vargas-Hernández, R. A. ParetoMol: A Free Web Application for
-Multi-Objective Pareto Analysis of Molecular Safety and Pharmacokinetics.
-ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
-            <p className="mt-2">Use the <strong>Cite</strong> button in the header to copy a BibTeX entry.</p>
+            <p>ParetoMol is published in <em>Digital Discovery</em>. Please cite:</p>
+            <pre className="mt-2 bg-[var(--surface2)] p-3 text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{FORMATTED_CITATION}</pre>
+            <p className="mt-2">
+              <a href={DOI_URL} target="_blank" rel="noreferrer" className="text-[var(--accent-text)] underline underline-offset-4">doi:{DOI}</a>
+            </p>
+            <p className="mt-2">Use the <strong>Cite</strong> button in the header to copy the BibTeX entry:</p>
+            <pre className="mt-2 bg-[var(--surface2)] p-3 text-[10px] font-mono overflow-x-auto whitespace-pre-wrap">{BIBTEX.trim()}</pre>
+            <p className="mt-2">The earlier preprint is at <a href={PREPRINT_URL} target="_blank" rel="noreferrer" className="text-[var(--accent-text)] underline underline-offset-4">doi:{PREPRINT_DOI}</a>; cite the journal article where possible.</p>
           </>
         ),
       },
@@ -433,10 +438,10 @@ ChemRxiv 2026. DOI: 10.26434/chemrxiv.15002217/v1`}</pre>
           <>
             <p>These are two separate systems:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>ADMET predictions</strong> — Chemprop D-MPNN models (ADMET-AI, HuggingFace Space). No API key required. Structured numerical predictions on 41 validated endpoints.</li>
-              <li><strong>AI Copilot</strong> — conversational LLM assistant (Gemini, OpenAI, or Anthropic). Requires your own API key stored in your browser. Used for interpretation, hypothesis generation, and natural-language questions about your dataset.</li>
+              <li><strong>ADMET predictions</strong>: Chemprop D-MPNN models (ADMET-AI, HuggingFace Space). No API key required. Structured numerical predictions on 41 validated endpoints.</li>
+              <li><strong>AI Copilot</strong>: conversational LLM assistant (Gemini, OpenAI, or Anthropic). Requires your own API key stored in your browser. Used for interpretation, hypothesis generation, and natural-language questions about your dataset.</li>
             </ul>
-            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[10px] font-mono">/</kbd>.</p>
+            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions, it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 text-[10px] font-mono">c</kbd>.</p>
           </>
         ),
       },
@@ -496,7 +501,7 @@ export default function DocsPage({ onClose }: DocsPageProps) {
             <X size={20} />
           </button>
           <span className="text-[var(--text-heading)] font-semibold text-[16px]">
-            <span className="bg-gradient-to-r from-[#F03C31] to-[#F03C31] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
+            <span className="text-[var(--text-heading)]">ParetoMol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
           </span>
         </div>
         <div className="flex items-center gap-3">

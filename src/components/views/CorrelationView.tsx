@@ -329,15 +329,15 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
         <ul className="space-y-1 text-[13px] text-[var(--text2)]">
           <li className="flex items-start gap-2">
             <span className="text-[var(--red)] mt-0.5 shrink-0">›</span>
-            <span><strong className="text-[var(--text)]">r &gt; 0.7 (strong red)</strong> — redundant objectives. Including both in Pareto adds little extra information.</span>
+            <span><strong className="text-[var(--text)]">r &gt; 0.7 (strong red)</strong>: redundant objectives. Including both in Pareto adds little extra information.</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="text-[var(--blue)] mt-0.5 shrink-0">›</span>
-            <span><strong className="text-[var(--text)]">r &lt; −0.7 (strong blue)</strong> — trade-off objectives. Optimizing one inherently penalizes the other.</span>
+            <span><strong className="text-[var(--text)]">r &lt; −0.7 (strong blue)</strong>: trade-off objectives. Optimizing one inherently penalizes the other.</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="text-[var(--text2)] mt-0.5 shrink-0">›</span>
-            <span><strong className="text-[var(--text)]">|r| &lt; 0.3 (white)</strong> — independent. Both objectives capture distinct molecular features; keep both in multi-objective optimization.</span>
+            <span><strong className="text-[var(--text)]">|r| &lt; 0.3 (white)</strong>: independent. Both objectives capture distinct molecular features; keep both in multi-objective optimization.</span>
           </li>
         </ul>
       </div>

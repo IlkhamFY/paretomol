@@ -276,7 +276,7 @@ export default function Content({
         </div>
       </nav>
 
-      {/* View Content — Suspense shows skeleton while lazy chunks load */}
+      {/* View Content, Suspense shows skeleton while lazy chunks load */}
       <div className="view-container relative" ref={exportContainerRef}>
         <DeferredOverlay isStale={deferredMolecules !== molecules} />
         <Suspense key={themeVersion} fallback={<SuspenseFallback tab={activeTab} />}>

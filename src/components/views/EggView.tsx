@@ -509,7 +509,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, fdaData }: EggV
       <div className="mb-3 sm:mb-4 flex items-start justify-between">
         <div>
           <h3 className="text-[13px] sm:text-[13px] font-medium text-[var(--text-heading)]">BOILED-Egg Plot</h3>
-          <p className="text-[10px] sm:text-[13px] text-[var(--text2)] hidden sm:block">Brain Or Intestinal EstimateD permeation — Daina & Zoete, ChemMedChem 2016</p>
+          <p className="text-[10px] sm:text-[13px] text-[var(--text2)] hidden sm:block">Brain Or Intestinal EstimateD permeation, Daina & Zoete, ChemMedChem 2016</p>
         </div>
         {isZoomed && (
           <button

@@ -584,7 +584,7 @@ function ChemSpaceView({
           { color: 'rgba(95,195,135,0.92)', label: 'Lipinski pass' },
           { color: 'rgba(239,100,80,0.85)', label: 'Lipinski fail' },
         ]
-      : null;  // gradient — handled separately
+      : null;  // gradient, handled separately
 
   const propMeta = PROPERTIES.find(p => p.key === colorBy);
 
@@ -610,7 +610,7 @@ function ChemSpaceView({
         <div>
           <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
           <p className="text-[13px] text-[var(--text2)] mt-0.5">
-            2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits) — points closer together = more structurally similar
+            2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits), points closer together = more structurally similar
           </p>
         </div>
 
@@ -757,7 +757,7 @@ function ChemSpaceView({
 
       {/* Footer explanation */}
       <div className="mt-4 text-[10px] text-[var(--text2)] leading-relaxed">
-        <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints — clusters indicate scaffold families.
+        <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints, clusters indicate scaffold families.
         Click a point to select that molecule. Hover to see its name. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>. Use the "Projection" dropdown to switch between UMAP, PCA, and t-SNE. Use "Color by" to highlight different properties.
       </div>
     </div>

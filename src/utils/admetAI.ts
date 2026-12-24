@@ -285,7 +285,7 @@ export async function interpretAtoms(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ smiles, endpoint }),
-    signal: AbortSignal.timeout(60000), // 60s — masking is slow per atom
+    signal: AbortSignal.timeout(60000), // 60s, masking is slow per atom
   });
 
   if (!res.ok) {

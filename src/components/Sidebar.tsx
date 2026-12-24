@@ -235,7 +235,7 @@ export default function Sidebar({
       return;
     }
     if (result.matchCount === 0) {
-      setAssayStatus('No molecules matched — check SMILES or Name column');
+      setAssayStatus('No molecules matched, check SMILES or Name column');
       return;
     }
     // Merge new prop names
@@ -256,7 +256,7 @@ export default function Sidebar({
     // key each match was made on, what was aggregated, what disagreed, what was
     // censored, and what failed to match at all.
     const rep = result.report;
-    const parts = [`Merged ${result.newPropNames.join(', ')} — ${rep.matched}/${molecules.length} matched`];
+    const parts = [`Merged ${result.newPropNames.join(', ')}, ${rep.matched}/${molecules.length} matched`];
     const via = [
       rep.matchedBy.canonicalSmiles ? `${rep.matchedBy.canonicalSmiles} by structure` : '',
       rep.matchedBy.inchi ? `${rep.matchedBy.inchi} by InChI` : '',
@@ -517,7 +517,7 @@ export default function Sidebar({
       setSelectedMolIdx(null);
       setInput(lines);
       const fmtLabel = assayFormat === 'B' ? 'binding' : assayFormat === 'F' ? 'functional' : 'all formats';
-      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${data.activities.length} ${fmtLabel} activities) — assays: ${baoSummary}`, type: 'success' });
+      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${data.activities.length} ${fmtLabel} activities), assays: ${baoSummary}`, type: 'success' });
       onToast?.(`${result.molecules.length} compounds from ${targetId} (${fmtLabel})`);
     } catch (e: unknown) {
       setStatus({ msg: `ChEMBL error: ${e instanceof Error ? e.message : String(e)}`, type: 'error' });
@@ -528,7 +528,7 @@ export default function Sidebar({
 
   return (
     <aside className="border-r border-[var(--border-5)] p-4 sm:p-5 flex flex-col h-full max-h-[100vh] md:max-h-[calc(100vh-73px)] overflow-hidden">
-      {/* Controls (input, sections, filters) — recede above the cards; this region
+      {/* Controls (input, sections, filters), recede above the cards; this region
           scrolls internally only when it is taller than the pane, so the card list
           below is the single, calm scroll area in the common case. */}
       <div className="min-h-0 overflow-y-auto custom-scrollbar">
@@ -631,7 +631,7 @@ export default function Sidebar({
                     setTimeout(() => handleAnalyze(), 0);
                   }
                 } catch {
-                  onToast?.('Clipboard access denied — paste manually into the text box');
+                  onToast?.('Clipboard access denied, paste manually into the text box');
                 }
               }}
               disabled={!isRDKitReady || isLoading}
@@ -642,7 +642,7 @@ export default function Sidebar({
               <span className="text-[10px] text-[var(--text2)] leading-tight whitespace-nowrap">TSV, CSV</span>
             </button>
           </div>
-          {/* Assay merge — only when molecules already loaded */}
+          {/* Assay merge, only when molecules already loaded */}
           {molecules.length > 0 && (
             <div className="mt-2">
               <input
@@ -811,9 +811,9 @@ export default function Sidebar({
         </>
       ) : null}
 
-      {/* Assay Data Merge — hidden in expanded input view instead */}
+      {/* Assay Data Merge, hidden in expanded input view instead */}
 
-      {/* Tools — one quiet row of triggers; single-open, so the molecule cards lead */}
+      {/* Tools, one quiet row of triggers; single-open, so the molecule cards lead */}
       {molecules.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
           {([['props', 'Properties'], ['substr', 'Substructure'], ['range', 'Ranges']] as const).map(([id, label]) => (
@@ -833,7 +833,7 @@ export default function Sidebar({
       {/* Molecular Properties panel */}
       {molecules.length > 0 && openTool === 'props' && (
           <div className="mt-2 p-2 bg-[var(--bg)] border border-[var(--border-5)] rounded-md space-y-1">
-            {/* Built-in properties — synthetic complexity (make-ability) leads */}
+            {/* Built-in properties, synthetic complexity (make-ability) leads */}
             {(['SC', 'MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => {
               const obj = paretoObjectives.find(o => o.key === key);
               const isActive = !!obj;
@@ -867,7 +867,7 @@ export default function Sidebar({
                 </div>
               );
             })}
-            {/* QED — built-in drug-likeness score, maximize */}
+            {/* QED, built-in drug-likeness score, maximize */}
             {(() => {
               const obj = paretoObjectives.find(o => o.key === 'QED');
               const isActive = !!obj;
@@ -882,7 +882,7 @@ export default function Sidebar({
                     }}
                     className="accent-[var(--ink)] w-3 h-3"
                   />
-                  <span className="text-[var(--text)] flex-1" title="Quantitative Estimate of Drug-likeness (Bickerton 2012); approx. — structural alerts counted as 0">QED ↑ *</span>
+                  <span className="text-[var(--text)] flex-1" title="Quantitative Estimate of Drug-likeness (Bickerton 2012); approx., structural alerts counted as 0">QED ↑ *</span>
                   {isActive && (
                     <button
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === 'QED' ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
@@ -1288,7 +1288,7 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
               <span className="font-mono text-[var(--text-heading)]">{m.props.LogP.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span title="Quantitative Estimate of Drug-likeness (Bickerton 2012; approx. — no PAINS alert count)">QED*:</span>
+              <span title="Quantitative Estimate of Drug-likeness (Bickerton 2012; approx., no PAINS alert count)">QED*:</span>
               <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[var(--green)]' : 'text-[var(--text-heading)]'}`}>{m.props.QED.toFixed(3)}</span>
             </div>
           </div>
@@ -1307,13 +1307,13 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
               href={`https://pubchem.ncbi.nlm.nih.gov/compound/${m.customProps.PubChemCID ?? ''}#section=Chemical-Vendors`}
               target="_blank" rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              title={`${m.customProps.Vendors} commercial vendors on PubChem — click to view suppliers & prices`}
+              title={`${m.customProps.Vendors} commercial vendors on PubChem, click to view suppliers & prices`}
               className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#0072B2]/15 text-[var(--blue)] hover:bg-[#0072B2]/25 transition-colors"
             >
               {m.customProps.Vendors} vendors
             </a>
           ) : (
-            <span title="No commercial vendors found on PubChem — likely must be synthesized" className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface2)] text-[var(--text2)]">
+            <span title="No commercial vendors found on PubChem, likely must be synthesized" className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface2)] text-[var(--text2)]">
               not buyable
             </span>
           )
@@ -1384,7 +1384,7 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
               </div>
             ))}
             <div className="flex justify-between col-span-1">
-              <span className="text-[var(--text2)]" title="Quantitative Estimate of Drug-likeness (Bickerton 2012) — structural alerts counted as 0 (approx.)">QED*</span>
+              <span className="text-[var(--text2)]" title="Quantitative Estimate of Drug-likeness (Bickerton 2012), structural alerts counted as 0 (approx.)">QED*</span>
               <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[var(--green)]' : m.props.QED >= 0.4 ? 'text-[var(--text)]' : 'text-[var(--text2)]'}`}>{m.props.QED.toFixed(3)}</span>
             </div>
           </div>

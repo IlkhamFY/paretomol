@@ -3,7 +3,7 @@ import type { Molecule, FormulaColumn } from '../../utils/types';
 import { PROPERTIES, DRUG_FILTERS } from '../../utils/types';
 import { validateFormula, parseFormula } from '../../utils/formula';
 
-const PAGE_SIZE = 100; // rows per page — keeps DOM small
+const PAGE_SIZE = 100; // rows per page, keeps DOM small
 
 const FILTER_COLORS: Record<string, string> = {
   lipinski: '#009E73',
@@ -285,7 +285,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
 
                     {customPropNames.map(cp => (
                       <td key={cp} className="p-3 font-mono text-[#0072B2]/80">
-                        {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : '—'}
+                        {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : ', '}
                       </td>
                     ))}
 
@@ -304,7 +304,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
 
                     <td
                       className={`p-3 font-medium ${m.paretoRank === 1 ? 'text-[var(--green)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--red)]'}`}
-                      title={m.paretoRank === null ? `Not ranked — no value for ${m.missingObjectives?.join(', ')}` : undefined}
+                      title={m.paretoRank === null ? `Not ranked, no value for ${m.missingObjectives?.join(', ')}` : undefined}
                     >
                       {m.paretoRank === 1 ? 'yes' : m.paretoRank === null ? 'unranked' : 'no'}
                     </td>

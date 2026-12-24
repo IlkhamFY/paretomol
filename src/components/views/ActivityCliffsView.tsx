@@ -549,7 +549,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                         const v = readMolProp(mol, cliffProp);
                         return (
                           <div className="text-[10px] mt-0.5 font-mono text-[var(--yellow)]">
-                            {cliffProp}: {v === undefined ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(2)}
+                            {cliffProp}: {v === undefined ? ', ' : Number.isInteger(v) ? String(v) : v.toFixed(2)}
                           </div>
                         );
                       })()}

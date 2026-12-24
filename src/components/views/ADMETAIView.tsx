@@ -552,7 +552,7 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
               })}
             </div>
             <p className="text-[10px] text-[var(--text-dim)] leading-relaxed">
-              Highlighted atoms mark the matched substructure — click a molecule to enlarge it and isolate each alert. PAINS: pan-assay interference; Brenk: reactive/undesirable groups; NIH: assay-interference / reactivity. Alert SMARTS from RDKit's FilterCatalog, matched client-side.
+              Highlighted atoms mark the matched substructure, click a molecule to enlarge it and isolate each alert. PAINS: pan-assay interference; Brenk: reactive/undesirable groups; NIH: assay-interference / reactivity. Alert SMARTS from RDKit's FilterCatalog, matched client-side.
             </p>
           </div>
         )}
@@ -997,7 +997,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           {apiStatus === 'error' && tierState.tier === 'personal' && (
             <div className="p-3 bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[10px] text-[var(--text2)] space-y-1">
               <div className="font-medium text-[var(--text)]">Space is sleeping</div>
-              <p>Free HF Spaces sleep after inactivity. Click <strong className="text-[var(--text)]">Re-predict</strong> to send a request — the Space will wake up in ~30 seconds.</p>
+              <p>Free HF Spaces sleep after inactivity. Click <strong className="text-[var(--text)]">Re-predict</strong> to send a request, the Space will wake up in ~30 seconds.</p>
             </div>
           )}
           {apiStatus === 'error' && tierState.tier === 'local' && (
@@ -1030,10 +1030,10 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         ))}
       </div>
 
-      {/* Applicability domain — ADMET-AI training-range cue, not a KERMT domain */}
+      {/* Applicability domain, ADMET-AI training-range cue, not a KERMT domain */}
       {backend === 'admet-ai' && predictions.size > 0 && <ApplicabilityDomain molecules={molecules} />}
 
-      {/* Risk summary — only the TDC safety endpoints this table actually contains */}
+      {/* Risk summary, only the TDC safety endpoints this table actually contains */}
       {predictions.size > 0 && RISK_KEYS.some(rk => filteredKeys.includes(rk)) && (
         <div className="flex flex-wrap gap-2">
           {RISK_KEYS.map(rk => {
@@ -1058,7 +1058,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {/* Structural Alerts section — collapsible */}
+      {/* Structural Alerts section, collapsible */}
       {structuralAlerts.size > 0 && <StructuralAlertsPanel molecules={molecules} structuralAlerts={structuralAlerts} />}
 
       {/* Main table */}
@@ -1188,7 +1188,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {/* Selected molecule detail — slide-over drawer from right */}
+      {/* Selected molecule detail, slide-over drawer from right */}
       {selectedMol && selectedPred && (() => {
         // Safety summary for radar
         const safetyEndpoints: Array<{ key: string; label: string; value: number; concern: string }> = [];
@@ -1280,8 +1280,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 <span className="text-[13px] font-semibold" style={{ color: riskColor }}>{riskLevel}</span>
                 <span className="text-[10px] text-[var(--text2)]">
                   {safetyEndpoints.length === 0
-                    ? '— no safety concerns flagged'
-                    : `— ${safetyEndpoints.length} concern${safetyEndpoints.length > 1 ? 's' : ''} flagged`}
+                    ? ',  no safety concerns flagged'
+                    : `,  ${safetyEndpoints.length} concern${safetyEndpoints.length > 1 ? 's' : ''} flagged`}
                 </span>
               </div>
               {safetyEndpoints.length > 0 && (
@@ -1290,7 +1290,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                     <li key={key} className="flex items-center gap-1.5 text-[10px]">
                       <span className="w-1.5 h-1.5 rounded-[2px] bg-[#D55E00] flex-shrink-0" />
                       <span className="font-semibold text-[var(--text)]">{label}: {(value * 100).toFixed(1)}%</span>
-                      <span className="text-[var(--text2)]">— {concern}</span>
+                      <span className="text-[var(--text2)]">,  {concern}</span>
                     </li>
                   ))}
                 </ul>

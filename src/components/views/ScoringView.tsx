@@ -191,7 +191,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
               </div>
             ))}
           </div>
-          {/* ADMET safety weights — only shown when ADMET predictions are loaded */}
+          {/* ADMET safety weights, only shown when ADMET predictions are loaded */}
           {admetPresent && (
             <div className="space-y-2 pt-2 border-t border-[var(--border-5)]">
               <div className="text-[10px] font-medium text-[var(--text2)]">ADMET Safety (optional)</div>
@@ -272,7 +272,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                     }}
                   />
                 </div>
-                {/* Property breakdown — compact inline */}
+                {/* Property breakdown, compact inline */}
                 <div className="flex items-center gap-2 mt-1 text-[10px] text-[var(--text2)]">
                   {(Object.entries(r.terms) as [string, number][])
                     .sort((a, b) => a[1] - b[1])

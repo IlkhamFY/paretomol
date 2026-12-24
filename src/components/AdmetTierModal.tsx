@@ -82,7 +82,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
         <div className="flex items-start justify-between">
           <div>
             <div className="text-[13px] font-semibold text-[var(--text)]">Get Unlimited Predictions</div>
-            <div className="text-[10px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face — free, unlimited, yours.</div>
+            <div className="text-[10px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face, free, unlimited, yours.</div>
           </div>
           <button onClick={handleClose} aria-label="Close" disabled={!canClose} className="text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed text-[16px] leading-none ml-3">×</button>
         </div>

@@ -11,7 +11,7 @@ import { loadDomainReference, assessDomain, type DomainResult } from '../../util
 const VERDICT_LABEL: Record<DomainResult['verdict'], string> = {
   typical: 'typical',
   edge: 'edge of domain',
-  novel: 'novel — extrapolation',
+  novel: 'novel, extrapolation',
 };
 
 export default function ApplicabilityDomain({ molecules }: { molecules: Molecule[] }) {
@@ -45,8 +45,8 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
 
       <p className="text-[10px] text-[var(--text2)] leading-relaxed">
         {flagged === 0
-          ? 'All compounds sit within the structural and property space of approved oral drugs — the ADMET predictions are interpolations.'
-          : `${flagged} of ${results.size} compound${results.size === 1 ? '' : 's'} sit outside the approved-drug reference (low structural similarity and/or extreme physicochemical properties); their ADMET predictions are extrapolations — interpret with caution.`}
+          ? 'All compounds sit within the structural and property space of approved oral drugs, the ADMET predictions are interpolations.'
+          : `${flagged} of ${results.size} compound${results.size === 1 ? '' : 's'} sit outside the approved-drug reference (low structural similarity and/or extreme physicochemical properties); their ADMET predictions are extrapolations, interpret with caution.`}
       </p>
 
       {flagged > 0 && (
@@ -68,7 +68,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
       )}
 
       <p className="text-[10px] text-[var(--text-dim)] leading-snug">
-        A proxy for the model domain — nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical extremity — not the exact ADMET-AI training set.
+        A proxy for the model domain, nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical extremity, not the exact ADMET-AI training set.
       </p>
     </div>
   );

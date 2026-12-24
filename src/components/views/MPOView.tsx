@@ -303,7 +303,7 @@ function MPOView({
           ))}
         </div>
         <div className="flex items-center gap-3 pb-1">
-          {/* ADMET toggle — only shown when predictions are loaded */}
+          {/* ADMET toggle, only shown when predictions are loaded */}
           {admetPresent && (
             <button
               onClick={() => setIncludeAdmet(v => !v)}
@@ -566,7 +566,7 @@ function MPOView({
                     })}
                   </div>
 
-                  {/* ADMET desirability panel — shown when predictions available */}
+                  {/* ADMET desirability panel, shown when predictions available */}
                   {Object.keys(r.admetD).length > 0 && (
                     <div className="mt-3 pt-3 border-t border-[var(--border-5)]">
                       <div className="text-[10px] font-medium text-[var(--text2)] mb-2">ADMET Safety</div>

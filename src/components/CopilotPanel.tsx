@@ -33,7 +33,7 @@ function buildWhyPareto(molecules: Molecule[], nameOrIndex: string): string {
   const m = idx >= 0 ? molecules[idx] : null;
   if (!m) return `I couldn't find a molecule matching "${nameOrIndex}". Try using the exact name from the sidebar or its position (1-based).`;
   if (m.paretoRank !== 1) {
-    return `${m.name} is not Pareto-optimal — it's dominated by at least one other molecule (better or equal on all 6 properties, strictly better on one). Check the Dominance matrix to see who dominates it.`;
+    return `${m.name} is not Pareto-optimal, it's dominated by at least one other molecule (better or equal on all 6 properties, strictly better on one). Check the Dominance matrix to see who dominates it.`;
   }
   const best: string[] = [];
   const keys = ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const;
@@ -131,7 +131,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
       const name = q.replace(/why\s*(is\s*)?/i, '').replace(/\s*(pareto|optimal).*$/i, '').trim() || (molecules.length > 0 ? molecules[0].name : '');
       text = buildWhyPareto(molecules, name);
     } else {
-      text = 'Add an API key in settings (BYOK — stored only in your browser) to get full AI answers. Try the suggestion buttons or:\n\n- "Summarize my set"\n- "Why is [name] Pareto-optimal?"\n- "Which molecules fail Ro5?"\n- "What are the trade-offs?"';
+      text = 'Add an API key in settings (BYOK, stored only in your browser) to get full AI answers. Try the suggestion buttons or:\n\n- "Summarize my set"\n- "Why is [name] Pareto-optimal?"\n- "Which molecules fail Ro5?"\n- "What are the trade-offs?"';
     }
     setReplies((prev) => [...prev, { user: userMsg, text }]);
   };
@@ -165,7 +165,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
           >
             <span className="flex items-center gap-2">
               <Key size={14} />
-              API key (BYOK — stored in browser only)
+              API key (BYOK, stored in browser only)
             </span>
             <span className="text-[10px]">{settingsOpen ? '▼' : '▶'}</span>
           </button>
@@ -190,7 +190,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   onBlur={handleSaveKey}
-                  placeholder="Paste key — never sent to our server"
+                  placeholder="Paste key, never sent to our server"
                   className="flex-1 bg-[var(--surface)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[13px] text-[var(--text)] placeholder-[var(--text2)]"
                 />
                 <button

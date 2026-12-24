@@ -12,26 +12,27 @@ const GROUPS: ShortcutGroup[] = [
     shortcuts: [
       { keys: ['↑', '←'], desc: 'Previous molecule' },
       { keys: ['↓', '→'], desc: 'Next molecule' },
-      { keys: ['['], desc: 'Previous tab' },
-      { keys: [']'], desc: 'Next tab' },
-      { keys: ['1', '–', '9'], desc: 'Jump to tab 1–9' },
-      { keys: ['0'], desc: 'Jump to last tab' },
+      { keys: ['['], desc: 'Previous view' },
+      { keys: [']'], desc: 'Next view' },
+      { keys: ['1', '–', '9'], desc: 'Jump to view 1 to 9' },
+      { keys: ['0'], desc: 'Jump to the last view' },
     ],
   },
   {
     title: 'Actions',
     shortcuts: [
-      { keys: ['/'], desc: 'Open AI Copilot' },
+      { keys: ['Cmd K', '/'], desc: 'Open the command palette' },
+      { keys: ['c'], desc: 'Open the copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
       { keys: ['d'], desc: 'Toggle dark / light mode' },
-      { keys: ['r'], desc: 'Reset / clear all' },
+      { keys: ['r'], desc: 'Reset and clear everything' },
     ],
   },
   {
     title: 'Escape',
     shortcuts: [
-      { keys: ['Esc'], desc: 'Close panel → clear substructure filter → deselect' },
+      { keys: ['Esc'], desc: 'Close the panel, then clear the substructure filter, then deselect' },
     ],
   },
   {
@@ -65,13 +66,13 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--overlay)] animate-fade-in"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
-      <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar">
+      <div className="bg-[var(--bg)] border border-[var(--ink)] w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar">
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <h2 className="text-[16px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>
+          <h2 className="text-[16px] font-semibold text-[var(--text-heading)]">Keyboard shortcuts</h2>
           <button
             onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center text-[var(--text2)] hover:text-[var(--text-heading)] rounded-md hover:bg-[var(--surface2)] transition-colors"
+            className="ctl-sm w-8 text-[var(--text2)] hover:text-[var(--text-heading)]"
             title="Close (Esc)"
           >
             <X size={16} />
@@ -98,7 +99,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
                           {key === '–' ? (
                             <span className="text-[10px] text-[var(--text-dim)] mx-0.5">–</span>
                           ) : (
-                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[10px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded leading-none">
+                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[10px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] leading-none">
                               {key}
                             </kbd>
                           )}

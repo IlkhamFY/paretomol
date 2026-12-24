@@ -181,7 +181,7 @@ function PropertyFilterRow({
       <div className="flex items-center justify-between text-[10px]">
         <span className="text-[var(--text)] font-medium">{prop.key}</span>
         <span className="text-[var(--text2)] font-mono text-[10px]">
-          {fmt(prop.currentMin)} — {fmt(prop.currentMax)}
+          {fmt(prop.currentMin)}, {fmt(prop.currentMax)}
         </span>
       </div>
       <MiniHistogram

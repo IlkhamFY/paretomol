@@ -553,7 +553,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
       )}
 
       {/* ═══════════════════════════════════════════════
-           STRUCTURE tab — Pareto-focused scaffold grid
+           STRUCTURE tab, Pareto-focused scaffold grid
          ═══════════════════════════════════════════════ */}
       {subTab === 'structure' && (
         <>
@@ -662,7 +662,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
       )}
 
       {/* ═══════════════════════════════════════════════
-           SAFETY tab — ADMET heatmap + liability summary
+           SAFETY tab, ADMET heatmap + liability summary
          ═══════════════════════════════════════════════ */}
       {subTab === 'safety' && (
         <>
@@ -763,7 +763,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
       )}
 
       {/* ═══════════════════════════════════════════════
-           DETAIL tab — deep-dive on selected scaffold
+           DETAIL tab, deep-dive on selected scaffold
          ═══════════════════════════════════════════════ */}
       {subTab === 'detail' && activeScaffold && (
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">

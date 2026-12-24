@@ -54,7 +54,7 @@ function percentile(sorted: number[], p: number): number {
 }
 
 function fmt(v: number): string {
-  if (!isFinite(v)) return '—';
+  if (!isFinite(v)) return ', ';
   if (Math.abs(v) >= 1000) return v.toFixed(0);
   if (Math.abs(v) >= 10) return v.toFixed(1);
   return v.toFixed(2);
@@ -169,25 +169,25 @@ function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }
         />
       </td>
       <td className="py-2 pl-3 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.min) : '—'}
+        {displayStats ? fmt(displayStats.min) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.q1) : '—'}
+        {displayStats ? fmt(displayStats.q1) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text)] whitespace-nowrap text-right font-semibold">
-        {displayStats ? fmt(displayStats.median) : '—'}
+        {displayStats ? fmt(displayStats.median) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.mean) : '—'}
+        {displayStats ? fmt(displayStats.mean) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.q3) : '—'}
+        {displayStats ? fmt(displayStats.q3) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.max) : '—'}
+        {displayStats ? fmt(displayStats.max) : ', '}
       </td>
       <td className="py-2 pl-2 text-[10px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.std) : '—'}
+        {displayStats ? fmt(displayStats.std) : ', '}
       </td>
     </tr>
   );
@@ -226,7 +226,7 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
       {/* Header controls */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Property Distributions — Box Plots</h3>
+          <h3 className="text-[13px] font-medium text-[var(--text-heading)]">Property Distributions, Box Plots</h3>
           <p className="text-[10px] text-[var(--text2)] mt-0.5">
             Whiskers = 1.5×IQR · Box = Q1–Q3 · Line = median · Dot = mean
           </p>
@@ -303,7 +303,7 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
       {/* Compact stats comparison (Pareto vs All) */}
       {showMode === 'both' && paretoMols.length > 0 && (
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4">
-          <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Pareto-optimal vs. Full Dataset — Median comparison</h4>
+          <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Pareto-optimal vs. Full Dataset, Median comparison</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-[13px]">
               <thead>

@@ -1148,7 +1148,7 @@ function parseMolecule(
     return {
       name,
       smiles,
-      svg: '', // deferred — use getMolSvg(smiles) on demand
+      svg: '', // deferred, use getMolSvg(smiles) on demand
       formula: desc.MolFormula || '',
       fingerprint,
       fpPacked: packFingerprint(fingerprint),

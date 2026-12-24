@@ -119,7 +119,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
           const labels = ['SA score', 'RAScore', 'SCScore'];
           const hi = zs.indexOf(Math.max(...zs));
           const lo = zs.indexOf(Math.min(...zs));
-          disagreeReason = `Synthesizability scores disagree for this set — ${labels[hi]} rates it easier while ${labels[lo]} rates it harder (SA ${(sa as number).toFixed(1)}, RA ${raV.toFixed(2)}, SC ${scV.toFixed(1)}). Inspect before deciding.`;
+          disagreeReason = `Synthesizability scores disagree for this set, ${labels[hi]} rates it easier while ${labels[lo]} rates it harder (SA ${(sa as number).toFixed(1)}, RA ${raV.toFixed(2)}, SC ${scV.toFixed(1)}). Inspect before deciding.`;
         }
       }
       return { idx, mol: m, make, exact, vendors, vendorsKnown, buyable, cid, call, disagree, disagreeReason };
@@ -212,7 +212,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             <button
               onClick={runCompute}
               disabled={computing}
-              title="The exact Ertl SA score, RAScore (retrosynthetic accessibility), and SCScore (synthetic complexity) — computed automatically when you open this tab, added as Pareto objectives. Click to recompute. Free, no API key."
+              title="The exact Ertl SA score, RAScore (retrosynthetic accessibility), and SCScore (synthetic complexity), computed automatically when you open this tab, added as Pareto objectives. Click to recompute. Free, no API key."
               className="px-3 py-1.5 rounded text-[10px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-[#F03C31]/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               {computing ? 'Computing…' : anyScored ? 'Refresh SA / RA / SC' : 'Compute SA / RA / SC'}
@@ -222,7 +222,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             <button
               onClick={onExportScores}
               disabled={computing}
-              title="Download these molecules as a CSV with SA / RA / SC added — your imported columns kept, in original order. Pandas-ready (no header comment). Same numbers shown here; computed in your browser."
+              title="Download these molecules as a CSV with SA / RA / SC added, your imported columns kept, in original order. Pandas-ready (no header comment). Same numbers shown here; computed in your browser."
               className="px-3 py-1.5 rounded text-[10px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               Export scored CSV
@@ -281,7 +281,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
         </div>
       )}
 
-      {/* Make-ability map — where the difficulty is, for the selected compound */}
+      {/* Make-ability map: where the difficulty is, for the selected compound */}
       {selMol && diffMap && (
         <div className="flex flex-wrap items-center gap-4 p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-md">
           <div className="shrink-0 w-[220px] h-[130px] flex items-center justify-center" dangerouslySetInnerHTML={{ __html: diffMap.svg }} />
@@ -290,7 +290,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               <>
                 <div className="text-[13px] font-medium text-[var(--text-heading)]">{diffMap.name} is too small to score</div>
                 <div className="text-[10px] text-[var(--text2)] mt-1 leading-relaxed">
-                  At {diffMap.heavy} heavy atom{diffMap.heavy === 1 ? '' : 's'}, {diffMap.name} is below where the Ertl SA score is reliable — it's calibrated on drug-like molecules and mis-scores very small or unusual ones{diffMap.saText ? ` (hence ${diffMap.saText})` : ''}. Read it as a basic building block, not a synthesis target.
+                  At {diffMap.heavy} heavy atom{diffMap.heavy === 1 ? '' : 's'}, {diffMap.name} is below where the Ertl SA score is reliable, it's calibrated on drug-like molecules and mis-scores very small or unusual ones{diffMap.saText ? ` (hence ${diffMap.saText})` : ''}. Read it as a basic building block, not a synthesis target.
                 </div>
               </>
             ) : diffMap.tier === 'hard' ? (
@@ -308,15 +308,15 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 <div className="text-[13px] font-medium text-[var(--text-heading)]">{diffMap.name} is simple to make</div>
                 <div className="text-[10px] text-[var(--text2)] mt-1 leading-relaxed">
                   {diffMap.driverParts.length > 0
-                    ? <>It has {diffMap.driverParts.join(' and ')}{diffMap.saText ? `, but at ${diffMap.saText} it's a routine target` : ' — a routine target'}.</>
-                    : <>No stereocentres or saturated rings{diffMap.saText ? ` — at ${diffMap.saText} there's nothing structural to simplify` : ''}.</>}
+                    ? <>It has {diffMap.driverParts.join(' and ')}{diffMap.saText ? `, but at ${diffMap.saText} it's a routine target` : ', a routine target'}.</>
+                    : <>No stereocentres or saturated rings{diffMap.saText ? `, at ${diffMap.saText} there's nothing structural to simplify` : ''}.</>}
                 </div>
               </>
             ) : (
               <>
                 <div className="text-[13px] font-medium text-[var(--text-heading)]">{diffMap.name}'s difficulty isn't structural</div>
                 <div className="text-[10px] text-[var(--text2)] mt-1 leading-relaxed">
-                  No stereocentres or saturated rings — at {diffMap.saText} the complexity comes from size or unusual fragments rather than 3D shape, so there's no single region to simplify.
+                  No stereocentres or saturated rings, at {diffMap.saText} the complexity comes from size or unusual fragments rather than 3D shape, so there's no single region to simplify.
                 </div>
               </>
             )}
@@ -356,7 +356,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     <span className="shrink-0 text-[10px] font-medium text-[var(--green)] bg-[#009E73]/10 px-1 py-0.5 rounded">P</span>
                   )}
                   {r.call === 'buy' && (
-                    <span className="shrink-0 text-[10px] font-medium text-[var(--blue)] bg-[#0072B2]/12 px-1.5 py-0.5 rounded" title="Readily purchasable — buy rather than synthesize">buy</span>
+                    <span className="shrink-0 text-[10px] font-medium text-[var(--blue)] bg-[#0072B2]/12 px-1.5 py-0.5 rounded" title="Readily purchasable, buy rather than synthesize">buy</span>
                   )}
                   {r.call === 'make' && (
                     <span className="shrink-0 text-[10px] font-medium text-[var(--text2)] bg-[var(--surface2)] px-1.5 py-0.5 rounded" title="No commercial vendors found, but tractable to synthesize">make</span>
@@ -386,7 +386,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 )}
               </div>
 
-              {/* Make-ability value — SA / RA / SC read uniformly (label + number) once
+              {/* Make-ability value: SA / RA / SC read uniformly (label + number) once
                   computed; the estimate keeps the prominent headline number + "est." */}
               <div className="shrink-0 text-right w-[60px]">
                 {r.exact ? (
@@ -408,26 +408,26 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               {/* Buyability + price */}
               <div className="shrink-0 text-right w-[96px]">
                 {!r.vendorsKnown ? (
-                  <span className="text-[10px] text-[var(--text-dim)]" title="Use Check buyability above">—</span>
+                  <span className="text-[10px] text-[var(--text-dim)]" title="Use Check buyability above">not checked</span>
                 ) : r.buyable ? (
                   <a
                     href={`https://pubchem.ncbi.nlm.nih.gov/compound/${r.cid ?? ''}#section=Chemical-Vendors`}
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
-                    title={`${r.vendors} commercial vendors on PubChem — click for suppliers & prices`}
+                    title={`${r.vendors} commercial vendors on PubChem, click for suppliers & prices`}
                     className="text-[10px] text-[var(--blue)] hover:underline"
                   >
                     {r.vendors} vendors
                   </a>
                 ) : (
-                  <span className="text-[10px] text-[var(--text2)]" title="No commercial vendors found on PubChem — likely must be synthesized">not buyable</span>
+                  <span className="text-[10px] text-[var(--text2)]" title="No commercial vendors found on PubChem, likely must be synthesized">not buyable</span>
                 )}
                 {r.mol.cost?.purchasable && (
                   <a
                     href={`https://cartblanche22.docking.org/substance/${r.mol.cost.zincId ?? ''}`}
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
-                    title={`Found in ${r.mol.cost.catalogs} ZINC vendor catalog${r.mol.cost.catalogs === 1 ? '' : 's'} (Enamine, eMolecules, …), in-stock + make-on-demand. ZINC list prices are nominal placeholders — request a vendor quote for real pricing.`}
+                    title={`Found in ${r.mol.cost.catalogs} ZINC vendor catalog${r.mol.cost.catalogs === 1 ? '' : 's'} (Enamine, eMolecules, …), in-stock + make-on-demand. ZINC list prices are nominal placeholders, request a vendor quote for real pricing.`}
                     className="block mt-0.5 text-[10px] text-[#0072B2]/90 hover:underline"
                   >
                     ZINC{r.mol.cost.catalogs > 0 ? ` · ${r.mol.cost.catalogs}` : ''}
