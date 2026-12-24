@@ -10,7 +10,7 @@ interface ThemeContextValue {
   themeVersion: number;
 }
 
-const ThemeContext = createContext<ThemeContextValue>({ theme: 'dark', toggleTheme: () => {}, themeVersion: 0 });
+const ThemeContext = createContext<ThemeContextValue>({ theme: 'light', toggleTheme: () => {}, themeVersion: 0 });
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
@@ -24,11 +24,12 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  // Light is the default ground. Dark is a stored preference, never a guess.
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const stored = localStorage.getItem('paretomol-theme');
-      return stored === 'light' ? 'light' : 'dark';
-    } catch { return 'dark'; }
+      return stored === 'dark' ? 'dark' : 'light';
+    } catch { return 'light'; }
   });
   const [themeVersion, setThemeVersion] = useState(0);
 

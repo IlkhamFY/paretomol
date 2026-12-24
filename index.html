@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,9 +7,23 @@
     <meta name="author" content="Ilkham Yabbarov" />
     <meta name="keywords" content="drug discovery, Pareto, multi-objective, SMILES, Lipinski, ADMET, cheminformatics, RDKit" />
 
+    <!-- Citation (Highwire Press tags, read by Google Scholar and Zotero) -->
+    <meta name="citation_title" content="ParetoMol: a free web application for multi-objective pareto analysis of molecular safety and pharmacokinetics" />
+    <meta name="citation_author" content="Yabbarov, Ilkham" />
+    <meta name="citation_author" content="Vargas-Hernández, Rodrigo A." />
+    <meta name="citation_journal_title" content="Digital Discovery" />
+    <meta name="citation_publisher" content="Royal Society of Chemistry" />
+    <meta name="citation_publication_date" content="2026" />
+    <meta name="citation_volume" content="5" />
+    <meta name="citation_issue" content="10" />
+    <meta name="citation_firstpage" content="4231" />
+    <meta name="citation_lastpage" content="4247" />
+    <meta name="citation_doi" content="10.1039/d6dd00366d" />
+    <meta name="citation_public_url" content="https://paretomol.com" />
+
     <!-- Open Graph -->
-    <meta property="og:title" content="ParetoMol — Multi-Objective Molecule Analysis" />
-    <meta property="og:description" content="Free, open-source Pareto analysis for drug discovery. 14 interactive views, 41 ADMET predictions, drug-likeness filters. 100% client-side — your molecules never leave the browser." />
+    <meta property="og:title" content="ParetoMol: multi-objective molecule analysis" />
+    <meta property="og:description" content="Free, open-source Pareto analysis for drug discovery. 15 interactive views, 41 ADMET predictions, drug-likeness filters. 100% client-side, so your molecules never leave the browser." />
     <meta property="og:url" content="https://paretomol.com" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ParetoMol" />
@@ -19,21 +33,21 @@
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ParetoMol — Multi-Objective Molecule Analysis" />
-    <meta name="twitter:description" content="Pareto ranking, drug filters, AI copilot — all in the browser. Open source." />
+    <meta name="twitter:title" content="ParetoMol: multi-objective molecule analysis" />
+    <meta name="twitter:description" content="Pareto ranking, drug filters, AI copilot, all in the browser. Open source." />
     <meta name="twitter:image" content="https://paretomol.com/og-image.jpg" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="https://paretomol.com" />
-    <title>ParetoMol — Multi-Objective Molecule Analysis</title>
+    <title>ParetoMol: multi-objective molecule analysis</title>
     <script>
-      // Restore theme preference before first paint to prevent flash
-      try { if (localStorage.getItem('paretomol-theme') === 'light') document.documentElement.classList.remove('dark'); } catch(e) {}
+      // Restore theme preference before first paint to prevent flash.
+      // Light is the default ground; dark is applied only when stored.
+      try { if (localStorage.getItem('paretomol-theme') === 'dark') document.documentElement.classList.add('dark'); } catch(e) {}
     </script>
     <style>
-      body { margin: 0; }
-      .dark body { background-color: #1A1918; color: #E8E6E3; }
-      body { background-color: #FAFAF9; color: #1A1918; }
+      body { margin: 0; background-color: #FFFFFF; color: #111111; }
+      .dark body { background-color: #000000; color: #EEEEEE; }
     </style>
     <!-- RDKit WASM -->
     <script src="https://unpkg.com/@rdkit/rdkit@2025.3.4-1.0.0/dist/RDKit_minimal.js"></script>
@@ -69,6 +83,26 @@
           "url": "https://ravh.ca"
         }
       ],
+      "citation": {
+        "@type": "ScholarlyArticle",
+        "name": "ParetoMol: a free web application for multi-objective pareto analysis of molecular safety and pharmacokinetics",
+        "author": [
+          { "@type": "Person", "name": "Ilkham Yabbarov" },
+          { "@type": "Person", "name": "Rodrigo A. Vargas-Hernández" }
+        ],
+        "isPartOf": {
+          "@type": "Periodical",
+          "name": "Digital Discovery",
+          "publisher": { "@type": "Organization", "name": "Royal Society of Chemistry" }
+        },
+        "volumeNumber": "5",
+        "issueNumber": "10",
+        "pageStart": "4231",
+        "pageEnd": "4247",
+        "datePublished": "2026",
+        "identifier": "https://doi.org/10.1039/d6dd00366d",
+        "sameAs": "https://doi.org/10.1039/d6dd00366d"
+      },
       "license": "https://opensource.org/licenses/MIT",
       "isAccessibleForFree": true,
       "browserRequirements": "Requires a modern browser with WebAssembly support"
