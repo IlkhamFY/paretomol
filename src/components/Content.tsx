@@ -228,7 +228,7 @@ export default function Content({
 
       {/* Two rows of navigation, so fifteen views never overflow one. */}
       <nav className="mb-6" aria-label="Analysis views">
-        <div className="flex items-center gap-1 border-b border-[var(--ink)]">
+        <div className="flex items-center gap-1 border-b border-[var(--ink)] overflow-x-auto no-scrollbar">
           {VIEW_GROUPS.map(g => {
             const isOpen = openGroup === g.id;
             const holdsActive = groupOfView(activeTab) === g.id;
@@ -240,7 +240,7 @@ export default function Content({
                   if (!holdsActive) setActiveTab(viewsInGroup(g.id)[0].id);
                 }}
                 aria-current={holdsActive ? 'true' : undefined}
-                className={`ctl px-3 text-[16px] -mb-px border-b-2 transition-colors ${
+                className={`ctl px-3 text-[16px] -mb-px shrink-0 border-b-2 transition-colors ${
                   holdsActive
                     ? 'border-[var(--ink)] text-[var(--text-heading)] font-semibold'
                     : isOpen

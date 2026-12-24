@@ -113,7 +113,7 @@ export default function LandingPage({ onLoadExample, onOpenSidebar, onOpenPareto
               doi:{DOI}
             </a>
 
-            <h3 className="mt-8 text-[13px] text-[var(--text2)] border-b border-[var(--ink)] pb-2">ParetoADMET v0.1</h3>
+            <h3 className="mt-8 text-[13px] text-[var(--text2)] border-b border-[var(--ink)] pb-2">ParetoADMET</h3>
             <button
               onClick={onOpenParetoADMET}
               className="ctl w-full justify-between gap-4 text-left border-b border-[var(--border-5)] group"

@@ -265,7 +265,7 @@ export default function ParetoDecisionPanel({
               <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
                 <th className="text-left font-normal py-1 pr-3">Molecule</th>
                 <th className="text-left font-normal py-1 pr-3 w-[70px]">Front</th>
-                <th className="text-left font-normal py-1 pr-3 w-[180px]">Distance to ideal</th>
+                <th className="text-left font-normal py-1 pr-3 w-[80px] sm:w-[180px]">Distance to ideal</th>
                 <th className="text-right font-normal py-1 w-[160px]">Worst objective</th>
               </tr>
             </thead>
@@ -288,6 +288,7 @@ export default function ParetoDecisionPanel({
                           <button
                             onClick={() => onTogglePin(row.index)}
                             aria-pressed={pinned?.has(row.index) ?? false}
+                            aria-label={`Pin ${m.name.replace(/_/g, ' ')} for side-by-side comparison`}
                             title={pinned?.has(row.index) ? 'Unpin' : 'Pin for side-by-side comparison'}
                             className={`ctl-sm w-7 font-mono text-[13px] ${
                               pinned?.has(row.index) ? 'text-[var(--accent-text)]' : 'text-[var(--text-dim)] hover:text-[var(--text-heading)]'
@@ -312,7 +313,7 @@ export default function ParetoDecisionPanel({
                     <td className="py-1 pr-3">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[var(--text)] w-[44px]">{row.distance.toFixed(3)}</span>
-                        <span className="flex-1 h-[6px] bg-[var(--surface2)] border border-[var(--border-5)]">
+                        <span className="hidden sm:block flex-1 h-[6px] bg-[var(--surface2)] border border-[var(--border-5)]">
                           <span
                             className="block h-full bg-[var(--ink)]"
                             style={{ width: `${Math.min(100, (row.distance / Math.max(1e-9, compromise[compromise.length - 1].distance)) * 100)}%` }}
