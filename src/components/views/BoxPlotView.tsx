@@ -1,214 +1,214 @@
-import React, { useMemo, useRef, useEffect, useState } from 'react';
-import type { Molecule } from '../../utils/types';
+import React, { useMemo, useState } from 'react';
+import type { Molecule, ParetoObjective } from '../../utils/types';
+import { labelFor } from '../../utils/propertyLabels';
+import {
+  describeSeries,
+  formatPValue,
+  formatStatValue,
+  getMolNumericValue,
+  mannWhitneyU,
+  resolveDirection,
+  type DescriptiveStats,
+  type MannWhitneyResult,
+} from '../../utils/seriesStats';
 
 interface BoxPlotViewProps {
   molecules: Molecule[];
   customPropNames?: string[];
+  paretoObjectives?: ParetoObjective[];
+  selectedMolIdx?: number | null;
+  setSelectedMolIdx?: (idx: number | null) => void;
 }
 
-const CORE_PROPS = ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'];
-
-function getMolValue(m: Molecule, key: string): number | null {
-  const v = (m.props as unknown as Record<string, number | undefined>)[key] ?? m.customProps?.[key];
-  return typeof v === 'number' && isFinite(v) ? v : null;
+interface StripPoint {
+  value: number;
+  molIdx: number;
+  name: string;
+  isPareto: boolean;
 }
 
-interface Stats {
-  min: number;
-  q1: number;
-  median: number;
-  mean: number;
-  q3: number;
-  max: number;
-  std: number;
-  wLow: number; // lower whisker (1.5×IQR clamped)
-  wHigh: number; // upper whisker (1.5×IQR clamped)
-  n: number;
-}
-
-function computeStats(values: number[]): Stats | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
-  const mean = values.reduce((s, v) => s + v, 0) / n;
-  const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / n;
-  const std = Math.sqrt(variance);
-
-  const q1 = percentile(sorted, 25);
-  const median = percentile(sorted, 50);
-  const q3 = percentile(sorted, 75);
-  const iqr = q3 - q1;
-  const wLow = Math.max(sorted[0], q1 - 1.5 * iqr);
-  const wHigh = Math.min(sorted[n - 1], q3 + 1.5 * iqr);
-
-  return { min: sorted[0], q1, median, mean, q3, max: sorted[n - 1], std, wLow, wHigh, n };
-}
-
-function percentile(sorted: number[], p: number): number {
-  const idx = (p / 100) * (sorted.length - 1);
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  if (lo === hi) return sorted[lo];
-  return sorted[lo] + (idx - lo) * (sorted[hi] - sorted[lo]);
-}
-
-function fmt(v: number): string {
-  if (!isFinite(v)) return '—';
-  if (Math.abs(v) >= 1000) return v.toFixed(0);
-  if (Math.abs(v) >= 10) return v.toFixed(1);
-  return v.toFixed(2);
-}
-
-interface BoxRowProps {
-  label: string;
-  allStats: Stats | null;
-  paretoStats: Stats | null;
+interface RowData {
+  key: string;
+  baseStats: DescriptiveStats | null;
+  frontStats: DescriptiveStats | null;
+  basePoints: StripPoint[];
+  frontPoints: StripPoint[];
   globalMin: number;
   globalMax: number;
-  showMode: 'both' | 'all' | 'pareto';
+  delta: number | null;
+  favorable: boolean | null;
+  mwu: MannWhitneyResult | null;
+  isObjective: boolean;
 }
 
-function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }: BoxRowProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const range = globalMax - globalMin || 1;
+const CORE_PROPS = ['MW', 'LogP', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
-    const W = canvas.offsetWidth;
-    const H = canvas.offsetHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, W, H);
+type CompareMode = 'front_vs_rest' | 'front_vs_all' | 'all_only';
+type SortMode = 'default' | 'delta' | 'pvalue';
 
-    const toX = (v: number) => ((v - globalMin) / range) * (W - 20) + 10;
+function jitterOffset(molIdx: number, spread: number): number {
+  const hash = ((molIdx * 37) % 11) - 5;
+  return (hash / 5) * spread;
+}
 
-    const drawBox = (stats: Stats, y: number, h: number, color: string, alpha: number) => {
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-
-      // Whisker lines
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(toX(stats.wLow), y + h / 2);
-      ctx.lineTo(toX(stats.q1), y + h / 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(toX(stats.q3), y + h / 2);
-      ctx.lineTo(toX(stats.wHigh), y + h / 2);
-      ctx.stroke();
-
-      // Whisker caps
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(toX(stats.wLow), y + h * 0.2);
-      ctx.lineTo(toX(stats.wLow), y + h * 0.8);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(toX(stats.wHigh), y + h * 0.2);
-      ctx.lineTo(toX(stats.wHigh), y + h * 0.8);
-      ctx.stroke();
-
-      // IQR box
-      ctx.globalAlpha = alpha * 0.25;
-      ctx.fillStyle = color;
-      ctx.fillRect(toX(stats.q1), y + 2, toX(stats.q3) - toX(stats.q1), h - 4);
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(toX(stats.q1), y + 2, toX(stats.q3) - toX(stats.q1), h - 4);
-
-      // Median line
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(toX(stats.median), y + 1);
-      ctx.lineTo(toX(stats.median), y + h - 1);
-      ctx.stroke();
-
-      // Mean dot
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(toX(stats.mean), y + h / 2, 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = 1;
-    };
-
-    const showAll = showMode === 'both' || showMode === 'all';
-
-    if (showMode === 'both') {
-      // Two rows stacked
-      const rowH = Math.floor(H / 2) - 2;
-      if (allStats) drawBox(allStats, 2, rowH, '#5F7367', 1);
-      if (paretoStats) drawBox(paretoStats, rowH + 4, rowH, '#14b8a6', 1);
-    } else {
-      const stats = showAll ? allStats : paretoStats;
-      const color = showAll ? '#5F7367' : '#14b8a6';
-      if (stats) drawBox(stats, 2, H - 4, color, 1);
-    }
-  }, [allStats, paretoStats, globalMin, globalMax, range, showMode]);
-
-  const displayStats = showMode === 'pareto' ? paretoStats : allStats;
+function SvgBoxLane({
+  stats,
+  points,
+  yCenter,
+  laneH,
+  toX,
+  color,
+  selectedMolIdx,
+  onHoverPoint,
+  onSelectMol,
+}: {
+  stats: DescriptiveStats;
+  points: StripPoint[];
+  yCenter: number;
+  laneH: number;
+  toX: (v: number) => number;
+  color: string;
+  selectedMolIdx: number | null;
+  onHoverPoint: (pt: { name: string; value: number; isPareto: boolean; key?: string } | null) => void;
+  onSelectMol?: (idx: number | null) => void;
+}) {
+  const q1x = toX(stats.q1);
+  const q3x = toX(stats.q3);
+  const medX = toX(stats.median);
+  const meanX = toX(stats.mean);
+  const lowX = toX(stats.wLow);
+  const highX = toX(stats.wHigh);
+  const half = laneH / 2;
 
   return (
-    <tr className="border-b border-[var(--border-5)] hover:bg-[var(--surface2)]/30 transition-colors">
-      <td className="py-2 pr-3 text-[12px] font-medium text-[var(--text)] whitespace-nowrap w-[90px]">{label}</td>
-      <td className="py-1 w-full min-w-[200px]">
-        <canvas
-          ref={canvasRef}
-          style={{ width: '100%', height: showMode === 'both' ? '44px' : '24px', display: 'block' }}
-        />
-      </td>
-      <td className="py-2 pl-3 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.min) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.q1) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text)] whitespace-nowrap text-right font-semibold">
-        {displayStats ? fmt(displayStats.median) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.mean) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.q3) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.max) : '—'}
-      </td>
-      <td className="py-2 pl-2 text-[11px] font-mono text-[var(--text2)] whitespace-nowrap text-right">
-        {displayStats ? fmt(displayStats.std) : '—'}
-      </td>
-    </tr>
+    <g>
+      <line x1={lowX} y1={yCenter} x2={highX} y2={yCenter} stroke={color} strokeWidth={1.1} opacity={0.55} />
+      <line x1={lowX} y1={yCenter - half * 0.55} x2={lowX} y2={yCenter + half * 0.55} stroke={color} strokeWidth={1.2} opacity={0.75} />
+      <line x1={highX} y1={yCenter - half * 0.55} x2={highX} y2={yCenter + half * 0.55} stroke={color} strokeWidth={1.2} opacity={0.75} />
+      <rect
+        x={q1x}
+        y={yCenter - half + 1}
+        width={Math.max(q3x - q1x, 1.5)}
+        height={Math.max(laneH - 2, 2)}
+        rx={2}
+        fill={color}
+        fillOpacity={0.22}
+        stroke={color}
+        strokeWidth={1.2}
+      />
+      <line x1={medX} y1={yCenter - half} x2={medX} y2={yCenter + half} stroke={color} strokeWidth={2.2} />
+      <polygon
+        points={`${meanX},${yCenter - 3} ${meanX + 3},${yCenter} ${meanX},${yCenter + 3} ${meanX - 3},${yCenter}`}
+        fill={color}
+        opacity={0.95}
+      />
+      {points.map((pt) => {
+        const cx = toX(pt.value);
+        const cy = yCenter + jitterOffset(pt.molIdx, half * 0.65);
+        const isSel = selectedMolIdx === pt.molIdx;
+        return (
+          <g
+            key={pt.molIdx}
+            className="cursor-pointer"
+            onMouseEnter={() => onHoverPoint({ name: pt.name, value: pt.value, isPareto: pt.isPareto })}
+            onClick={() => onSelectMol?.(pt.molIdx)}
+          >
+            {isSel && (
+              <circle cx={cx} cy={cy} r={5.4} fill="none" stroke="#2DD4BF" strokeWidth={1.5} />
+            )}
+            <circle
+              cx={cx}
+              cy={cy}
+              r={isSel ? 3.2 : 2.3}
+              fill={isSel ? '#2DD4BF' : color}
+              fillOpacity={isSel ? 1 : 0.72}
+            />
+          </g>
+        );
+      })}
+    </g>
   );
 }
 
-function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
-  const [showMode, setShowMode] = useState<'both' | 'all' | 'pareto'>('both');
+function BoxPlotView({
+  molecules,
+  customPropNames = [],
+  paretoObjectives = [],
+  selectedMolIdx = null,
+  setSelectedMolIdx,
+}: BoxPlotViewProps) {
+  const [mode, setMode] = useState<CompareMode>('front_vs_rest');
+  const [sortBy, setSortBy] = useState<SortMode>('default');
+  const [hovered, setHovered] = useState<{ prop: string; name: string; value: number; isPareto: boolean } | null>(null);
 
-  const allProps = useMemo(() => [...CORE_PROPS, ...customPropNames], [customPropNames]);
+  const allKeys = useMemo(
+    () => Array.from(new Set([...CORE_PROPS, ...customPropNames])),
+    [customPropNames],
+  );
 
-  const paretoMols = useMemo(() => molecules.filter(m => m.paretoRank === 1), [molecules]);
+  const rows = useMemo<RowData[]>(() => {
+    const computed = allKeys
+      .map<RowData | null>((key) => {
+        const allPts: StripPoint[] = [];
+        const frontPts: StripPoint[] = [];
+        const restPts: StripPoint[] = [];
+        molecules.forEach((m, molIdx) => {
+          const val = getMolNumericValue(m, key);
+          if (val === null) return;
+          const isPareto = m.paretoRank === 1;
+          const pt = { value: val, molIdx, name: m.name, isPareto };
+          allPts.push(pt);
+          if (isPareto) frontPts.push(pt);
+          else restPts.push(pt);
+        });
+        if (allPts.length === 0) return null;
 
-  const propData = useMemo(() => {
-    return allProps.map(key => {
-      const allVals = molecules.map(m => getMolValue(m, key)).filter((v): v is number => v !== null);
-      const paretoVals = paretoMols.map(m => getMolValue(m, key)).filter((v): v is number => v !== null);
-      const allStats = computeStats(allVals);
-      const paretoStats = computeStats(paretoVals);
-      const globalMin = allStats ? allStats.min : 0;
-      const globalMax = allStats ? allStats.max : 1;
-      return { key, allStats, paretoStats, globalMin, globalMax };
-    });
-  }, [allProps, molecules, paretoMols]);
+        const basePts = mode === 'front_vs_rest' ? restPts : allPts;
+        const baseStats = describeSeries(basePts.map((p) => p.value));
+        const frontStats = describeSeries(frontPts.map((p) => p.value));
+        const allVals = allPts.map((p) => p.value);
+        const globalMin = Math.min(...allVals);
+        const globalMax = Math.max(...allVals);
+
+        const delta = baseStats && frontStats ? frontStats.median - baseStats.median : null;
+        const dir = resolveDirection(key, paretoObjectives);
+        const favorable =
+          delta !== null && Math.abs(delta) > 1e-6
+            ? (dir === 'min' ? delta < 0 : delta > 0)
+            : null;
+
+        const mwu =
+          frontPts.length >= 2 && restPts.length >= 2
+            ? mannWhitneyU(frontPts.map((p) => p.value), restPts.map((p) => p.value))
+            : null;
+
+        return {
+          key,
+          baseStats,
+          frontStats,
+          basePoints: basePts,
+          frontPoints: frontPts,
+          globalMin,
+          globalMax,
+          delta,
+          favorable,
+          mwu,
+          isObjective: paretoObjectives.some((o) => o.key === key),
+        };
+      })
+      .filter((r): r is RowData => r !== null);
+
+    if (sortBy === 'delta') {
+      return [...computed].sort((a, b) => Math.abs(b.mwu?.cliffsDelta ?? 0) - Math.abs(a.mwu?.cliffsDelta ?? 0));
+    }
+    if (sortBy === 'pvalue') {
+      return [...computed].sort((a, b) => (a.mwu?.pValue ?? 2) - (b.mwu?.pValue ?? 2));
+    }
+    return computed;
+  }, [allKeys, molecules, mode, paretoObjectives, sortBy]);
+
+  const frontCount = useMemo(() => molecules.filter((m) => m.paretoRank === 1).length, [molecules]);
+  const restCount = molecules.length - frontCount;
 
   if (molecules.length === 0) {
     return (
@@ -220,118 +220,224 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
 
   return (
     <div className="space-y-4">
-      {/* Header controls */}
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Controls bar */}
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Property Distributions — Box Plots</h3>
+          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Pareto Front 1 Separation</h3>
           <p className="text-[11px] text-[var(--text2)] mt-0.5">
-            Whiskers = 1.5×IQR · Box = Q1–Q3 · Line = median · Dot = mean
+            Box = Q1–Q3 · Line = median · Diamond = mean · Effect size = Cliff&apos;s δ · Test = Mann–Whitney U
           </p>
         </div>
-        <div className="flex items-center gap-1 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5">
-          {([
-            { val: 'both', label: 'Both' },
-            { val: 'all', label: 'All' },
-            { val: 'pareto', label: 'Pareto only' },
-          ] as const).map(opt => (
-            <button
-              key={opt.val}
-              onClick={() => setShowMode(opt.val)}
-              className={`px-3 py-1.5 text-[11px] font-medium rounded transition-colors ${
-                showMode === opt.val
-                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
-                  : 'text-[var(--text2)] hover:text-[var(--text)]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
+            {([
+              { id: 'front_vs_rest', label: 'F1 vs Rest' },
+              { id: 'front_vs_all', label: 'F1 vs All' },
+              { id: 'all_only', label: 'All only' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setMode(opt.id)}
+                className={`px-2.5 py-1 rounded transition-colors ${
+                  mode === opt.id
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
+            {([
+              { id: 'default', label: 'Default' },
+              { id: 'delta', label: 'Sort |δ|' },
+              { id: 'pvalue', label: 'Sort p' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSortBy(opt.id)}
+                className={`px-2 py-1 rounded transition-colors ${
+                  sortBy === opt.id
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Legend */}
-      {showMode === 'both' && (
-        <div className="flex items-center gap-4 px-1 text-[11px] text-[var(--text2)]">
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-8 h-2 rounded" style={{ background: '#5F7367' }} />
-            All molecules ({molecules.length})
+      {/* Legend + live hover readout */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text2)] min-h-[20px]">
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-2 rounded-sm bg-[#798F81]/75" />
+            {mode === 'front_vs_rest' ? `Rest (${restCount})` : `All (${molecules.length})`}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-8 h-2 rounded" style={{ background: '#14b8a6' }} />
-            Pareto-optimal ({paretoMols.length})
+          {mode !== 'all_only' && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-2 rounded-sm bg-[#E5B96F]/90" />
+              Front 1 ({frontCount})
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full border border-[#2DD4BF]" />
+            Selected
           </span>
         </div>
-      )}
+        {hovered && (
+          <div className="font-mono text-[11px] text-[var(--text-heading)]">
+            {hovered.name.replace(/_/g, ' ')} · {labelFor(hovered.prop)} = {formatStatValue(hovered.value)}
+            {hovered.isPareto ? ' · Front 1' : ''}
+          </div>
+        )}
+      </div>
 
-      {/* Box plots table */}
+      {/* Unified Box + Strip Table */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full min-w-[600px] table-auto">
+          <table className="w-full min-w-[520px]">
             <thead>
-              <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]/50">
-                <th className="py-2 pl-4 pr-2 text-left text-[11px] font-medium text-[var(--text2)] w-[82px]">Property</th>
-                <th className="py-2 px-2 text-left text-[11px] font-medium text-[var(--text2)] min-w-[140px]">Distribution</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Min</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Q1</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text)]">Med</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Mean</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Q3</th>
-                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Max</th>
-                <th className="py-2 pl-1.5 pr-4 text-right text-[11px] font-medium text-[var(--text2)]">SD</th>
+              <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]/40 text-[10px] uppercase tracking-[0.05em] text-[var(--text2)]">
+                <th className="py-2 pl-3 pr-1.5 text-left font-medium w-[92px]">Property</th>
+                <th className="py-2 px-1.5 text-left font-medium min-w-[140px]">Distribution</th>
+                <th className="py-2 px-1.5 text-right font-medium w-[52px]">{mode === 'front_vs_rest' ? 'Rest' : 'All'}</th>
+                {mode !== 'all_only' && (
+                  <>
+                    <th className="py-2 px-1.5 text-right font-medium w-[52px]">F1</th>
+                    <th className="py-2 px-1.5 text-right font-medium w-[52px]">Δ</th>
+                    <th className="py-2 px-1.5 text-right font-medium w-[48px] normal-case" title="Cliff's delta effect size">δ</th>
+                    <th className="py-2 pl-1.5 pr-3 text-right font-medium w-[78px] normal-case" title="Mann–Whitney U two-sided p-value">p (MWU)</th>
+                  </>
+                )}
+                {mode === 'all_only' && (
+                  <>
+                    <th className="py-2 px-2 text-right font-medium w-[66px]">IQR</th>
+                    <th className="py-2 pl-2 pr-4 text-right font-medium w-[86px]">Range</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
-              {propData.map(({ key, allStats, paretoStats, globalMin, globalMax }) => (
-                <BoxRow
-                  key={key}
-                  label={key}
-                  allStats={allStats}
-                  paretoStats={paretoStats}
-                  globalMin={globalMin}
-                  globalMax={globalMax}
-                  showMode={showMode}
-                />
-              ))}
+              {rows.map((row) => {
+                const span = row.globalMax - row.globalMin || 1;
+                const W = 280;
+                const H = mode === 'all_only' ? 28 : 44;
+                const padX = 8;
+                const toX = (v: number) => padX + ((v - row.globalMin) / span) * (W - padX * 2);
+
+                return (
+                  <tr
+                    key={row.key}
+                    className="border-b border-[var(--border-5)] last:border-b-0 hover:bg-[var(--surface2)]/25 transition-colors"
+                    onMouseLeave={() => setHovered(null)}
+                  >
+                    <td className="py-2 pl-3 pr-1.5 text-[12px] font-medium text-[var(--text-heading)] whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate max-w-[78px]" title={labelFor(row.key)}>{labelFor(row.key)}</span>
+                        {row.isObjective && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#E5B96F] shrink-0" title="Active Pareto objective" />
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-1 px-1.5">
+                      <svg viewBox={`0 0 ${W} ${H}`} className="w-full block overflow-visible" style={{ height: H }}>
+                        {row.baseStats && (
+                          <SvgBoxLane
+                            stats={row.baseStats}
+                            points={row.basePoints}
+                            yCenter={mode === 'all_only' ? H / 2 : 12}
+                            laneH={mode === 'all_only' ? 16 : 15}
+                            toX={toX}
+                            color="#798F81"
+                            selectedMolIdx={selectedMolIdx}
+                            onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
+                            onSelectMol={setSelectedMolIdx}
+                          />
+                        )}
+                        {mode !== 'all_only' && row.frontStats && (
+                          <SvgBoxLane
+                            stats={row.frontStats}
+                            points={row.frontPoints}
+                            yCenter={32}
+                            laneH={15}
+                            toX={toX}
+                            color="#E5B96F"
+                            selectedMolIdx={selectedMolIdx}
+                            onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
+                            onSelectMol={setSelectedMolIdx}
+                          />
+                        )}
+                      </svg>
+                    </td>
+                    <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[var(--text2)]">
+                      {row.baseStats ? formatStatValue(row.baseStats.median) : '—'}
+                    </td>
+                    {mode !== 'all_only' && (
+                      <>
+                        <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[#E5B96F]">
+                          {row.frontStats ? formatStatValue(row.frontStats.median) : '—'}
+                        </td>
+                        <td
+                          className={`py-2 px-1.5 text-right font-mono text-[11px] ${
+                            row.favorable === true
+                              ? 'text-[var(--status-pass)]'
+                              : row.favorable === false
+                                ? 'text-[var(--status-warn)]'
+                                : 'text-[var(--text2)]'
+                          }`}
+                        >
+                          {row.delta !== null
+                            ? `${row.delta >= 0 ? '+' : ''}${formatStatValue(row.delta)}`
+                            : '—'}
+                        </td>
+                        <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[var(--text)]">
+                          {row.mwu ? `${row.mwu.cliffsDelta >= 0 ? '+' : ''}${row.mwu.cliffsDelta.toFixed(2)}` : '—'}
+                        </td>
+                        <td className="py-2 pl-1.5 pr-3 text-right font-mono text-[11px] whitespace-nowrap">
+                          {row.mwu ? (
+                            <span className="inline-flex items-center gap-1 justify-end">
+                              <span className={row.mwu.sig !== 'ns' ? 'text-[var(--text-heading)]' : 'text-[var(--text2)]'}>
+                                {formatPValue(row.mwu.pValue)}
+                              </span>
+                              <span
+                                className={`text-[10px] px-1 rounded ${
+                                  row.mwu.sig !== 'ns'
+                                    ? 'bg-[#E5B96F]/15 text-[#E5B96F]'
+                                    : 'text-[var(--text2)]/60'
+                                }`}
+                              >
+                                {row.mwu.sig}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[var(--text2)]/60">—</span>
+                          )}
+                        </td>
+                      </>
+                    )}
+                    {mode === 'all_only' && (
+                      <>
+                        <td className="py-2 px-2 text-right font-mono text-[11px] text-[var(--text2)]">
+                          {row.baseStats ? formatStatValue(row.baseStats.iqr) : '—'}
+                        </td>
+                        <td className="py-2 pl-2 pr-4 text-right font-mono text-[11px] text-[var(--text2)] whitespace-nowrap">
+                          {formatStatValue(row.globalMin)}–{formatStatValue(row.globalMax)}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
-
-      {/* Compact stats comparison (Pareto vs All) */}
-      {showMode === 'both' && paretoMols.length > 0 && (
-        <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4">
-          <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Pareto-optimal vs. Full Dataset — Median comparison</h4>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
-              <thead>
-                <tr className="border-b border-[var(--border-5)]">
-                  <th className="text-left py-1.5 pr-4 text-[var(--text2)] font-medium">Property</th>
-                  <th className="text-right py-1.5 px-3 text-[var(--text2)] font-medium">All (median)</th>
-                  <th className="text-right py-1.5 px-3 text-[var(--text2)] font-medium">Pareto (median)</th>
-                  <th className="text-right py-1.5 pl-3 text-[var(--text2)] font-medium">Δ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {propData.map(({ key, allStats, paretoStats }) => {
-                  if (!allStats || !paretoStats) return null;
-                  const delta = paretoStats.median - allStats.median;
-                  const pct = allStats.median !== 0 ? (delta / Math.abs(allStats.median)) * 100 : 0;
-                  return (
-                    <tr key={key} className="border-b border-[var(--border-5)]/50 hover:bg-[var(--surface2)]/20">
-                      <td className="py-1.5 pr-4 font-medium text-[var(--text)]">{key}</td>
-                      <td className="py-1.5 px-3 text-right font-mono text-[var(--text2)]">{fmt(allStats.median)}</td>
-                      <td className="py-1.5 px-3 text-right font-mono text-[#14b8a6]">{fmt(paretoStats.median)}</td>
-                      <td className={`py-1.5 pl-3 text-right font-mono ${delta < 0 ? 'text-[#22c55e]' : delta > 0 ? 'text-[#f97316]' : 'text-[var(--text2)]'}`}>
-                        {delta >= 0 ? '+' : ''}{fmt(delta)} ({pct >= 0 ? '+' : ''}{pct.toFixed(1)}%)
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

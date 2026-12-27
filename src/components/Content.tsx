@@ -11,7 +11,7 @@ import PinnedCandidates from './PinnedCandidates';
 import type { Constraints } from '../utils/decisionModel';
 
 const CHART_TABS = new Set(['pareto', 'egg', 'radar', 'parallel', 'chemspace', 'statistics', 'mpo', 'scaffolds']);
-const FDA_REF_TABS = new Set(['pareto', 'egg']);
+const FDA_REF_TABS = new Set(['pareto', 'egg', 'statistics']);
 
 import LandingPage from './LandingPage';
 const ParetoView = lazy(() => import('./views/ParetoView'));
@@ -400,7 +400,16 @@ export default function Content({
           {activeTab === 'compare' && <CompareView molecules={deferredMolecules} compareIndices={compareIndices} setCompareIndices={setCompareIndices} />}
           {activeTab === 'parallel' && <ParallelView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'similarity' && <SimilarityMatrixView molecules={deferredMolecules} onComparePair={setCompareIndices ? (i, j) => { setCompareIndices([i, j]); setActiveTab('compare'); } : undefined} />}
-          {activeTab === 'statistics' && <StatisticsView molecules={deferredMolecules} customPropNames={customPropNames} />}
+          {activeTab === 'statistics' && (
+            <StatisticsView
+              molecules={deferredMolecules}
+              customPropNames={customPropNames}
+              paretoObjectives={paretoObjectives}
+              selectedMolIdx={selectedMolIdx}
+              setSelectedMolIdx={setSelectedMolIdx}
+              fdaData={fdaData}
+            />
+          )}
         </Suspense>
       </div>
     </div>
