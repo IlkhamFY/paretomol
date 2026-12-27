@@ -6,6 +6,7 @@ import { maxFrontRank, molValue } from '../utils/decisionModel';
 import { rankByUtopiaDistance } from '../utils/paretoKnee';
 import { MAX_PINS } from './PinnedCandidates';
 import { labelFor } from '../utils/propertyLabels';
+import type { UncertaintyAnalysis } from '../utils/paretoUncertainty';
 
 const BUILTIN = ['MW', 'LogP', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED', 'SC'];
 
@@ -32,12 +33,18 @@ interface Props {
   pinned?: Set<number>;
   onTogglePin?: (idx: number) => void;
   tradeoff?: { a: string; b: string; r: number } | null;
+  uncertainty?: UncertaintyAnalysis | null;
+  uncertaintyEnabled?: boolean;
+  onToggleUncertainty?: () => void;
+  uncertaintyScale?: number;
+  onChangeUncertaintyScale?: (scale: number) => void;
 }
 
 export default function ParetoDecisionPanel({
   molecules, customPropNames, objectives, setObjectives, constraints, setConstraints,
   frontDepth, setFrontDepth, excludedBy, excludedCount,
   selectedMolIdx, onSelectMolecule, pinned, onTogglePin, tradeoff,
+  uncertainty, uncertaintyEnabled = false, onToggleUncertainty, uncertaintyScale = 1, onChangeUncertaintyScale,
 }: Props) {
   const [drawer, setDrawer] = useState<DrawerMode>('closed');
   const [pendingOp, setPendingOp] = useState<Record<string, '<=' | '>='>>({});
@@ -223,7 +230,7 @@ export default function ParetoDecisionPanel({
   return (
     <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg">
       {/* Compact single-row command bar (~44px tall) */}
-      <div className="min-h-[44px] px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+      <div className="min-h-[44px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 shrink-0">
           <button
             type="button"
@@ -291,7 +298,23 @@ export default function ParetoDecisionPanel({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleUncertainty && (
+            <button
+              type="button"
+              onClick={onToggleUncertainty}
+              aria-pressed={uncertaintyEnabled}
+              aria-label="Uncertainty-aware Pareto front"
+              title="Run Monte Carlo Pareto dominance using explicit _std columns, assay noise, and calibrated ADMET spread"
+              className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono font-medium transition-colors whitespace-nowrap border ${
+                uncertaintyEnabled
+                  ? 'bg-[#E5B96F]/15 border-[#E5B96F]/45 text-[#E5B96F]'
+                  : 'border-transparent text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+              }`}
+            >
+              <span>±σ</span>
+            </button>
+          )}
           {top && (
             <button
               type="button"
@@ -340,6 +363,43 @@ export default function ParetoDecisionPanel({
       </div>
 
       {/* Exclusion callout */}
+      {uncertaintyEnabled && uncertainty && (
+        <div className="mx-3 mb-2 px-2.5 py-1.5 rounded-md border border-[var(--border-5)] bg-[var(--bg)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono">
+            <span className="text-[var(--status-pass)]">{uncertainty.robustCount} robust</span>
+            <span className="text-[var(--text2)]">·</span>
+            <span className="text-[var(--status-warn)]">{uncertainty.sensitiveCount} sensitive</span>
+            {uncertainty.contenderCount > 0 && (
+              <>
+                <span className="text-[var(--text2)]">·</span>
+                <span className="text-[var(--selection)]">{uncertainty.contenderCount} contender{uncertainty.contenderCount === 1 ? '' : 's'}</span>
+              </>
+            )}
+            <span className="hidden sm:inline text-[var(--text2)] font-sans">
+              ({uncertainty.draws > 0 ? `${uncertainty.draws} draws` : 'exact RDKit'})
+            </span>
+          </div>
+          {onChangeUncertaintyScale && (
+            <div className="inline-flex items-center gap-0.5 bg-[var(--surface)] border border-[var(--border-5)] rounded p-0.5">
+              {[0.5, 1, 1.5, 2].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onChangeUncertaintyScale(s)}
+                  className={`px-1.5 py-0.5 rounded font-mono text-[10px] transition-colors ${
+                    uncertaintyScale === s
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {s}×
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {excludedCount > 0 && (
         <div
           className={`mx-3 mb-2 px-2.5 py-1.5 rounded-md border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
@@ -430,6 +490,9 @@ export default function ParetoDecisionPanel({
                       <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
                         <th className="text-left font-medium py-1.5 pr-3">Molecule</th>
                         <th className="text-left font-medium py-1.5 pr-3 w-[72px]">Front</th>
+                        {uncertaintyEnabled && uncertainty && (
+                          <th className="text-right font-medium py-1.5 pr-3 w-[82px]">P(F1)</th>
+                        )}
                         <th className="text-left font-medium py-1.5 pr-3 w-[190px]">Proximity to ideal</th>
                         <th className="text-right font-medium py-1.5 w-[180px]">Bottleneck</th>
                       </tr>
@@ -498,6 +561,22 @@ export default function ParetoDecisionPanel({
                                 <span className="text-[var(--text2)]/60 ml-1">/{frontCounts.get(row.front ?? 1) ?? 0}</span>
                               )}
                             </td>
+                            {uncertaintyEnabled && uncertainty && (() => {
+                              const u = uncertainty.byIndex.get(row.index);
+                              if (!u) return <td className="py-1.5 pr-3 text-right font-mono text-[11px] text-[var(--text2)]">—</td>;
+                              const color = u.tier === 'robust'
+                                ? 'text-[var(--status-pass)]'
+                                : u.tier === 'sensitive'
+                                  ? 'text-[var(--status-warn)]'
+                                  : u.tier === 'contender'
+                                    ? 'text-[var(--selection)]'
+                                    : 'text-[var(--text2)]';
+                              return (
+                                <td className={`py-1.5 pr-3 text-right font-mono text-[11px] whitespace-nowrap ${color}`}>
+                                  {u.pFront1}%
+                                </td>
+                              );
+                            })()}
                             <td className="py-1.5 pr-3">
                               <div className="flex items-center gap-2.5">
                                 <span className="flex-1 h-[5px] bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--border-5)]">

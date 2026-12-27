@@ -26,6 +26,7 @@ import type { FDADrug } from '../../utils/fda_reference';
 import { PROP_TO_FDA } from '../../utils/fda_reference';
 import { getMolSvg } from '../../utils/chem';
 import type { Constraints } from '../../utils/decisionModel';
+import { computeProbabilisticFront, type UncertaintyAnalysis } from '../../utils/paretoUncertainty';
 import ParetoDecisionPanel from '../ParetoDecisionPanel';
 
 ChartJS.register(
@@ -114,6 +115,13 @@ function ParetoView({
   const [axes, setAxes] = useState<ScatterAxes[]>(DEFAULT_AXES);
   const [activeFilter, setActiveFilter] = useState<string | null>('lipinski');
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const [uncertaintyEnabled, setUncertaintyEnabled] = useState(false);
+  const [uncertaintyScale, setUncertaintyScale] = useState(1);
+
+  const uncertainty = useMemo<UncertaintyAnalysis | null>(
+    () => (uncertaintyEnabled ? computeProbabilisticFront(molecules, paretoObjectives, { scale: uncertaintyScale }) : null),
+    [uncertaintyEnabled, molecules, paretoObjectives, uncertaintyScale],
+  );
 
   // Grouped, human-labelled axis options — make-ability & cost surfaced first,
   // then physicochemical, then any ADMET / imported columns that are present.
@@ -158,6 +166,11 @@ function ParetoView({
           objectives={paretoObjectives}
           setObjectives={setParetoObjectives}
           constraints={constraints}
+          uncertainty={uncertainty}
+          uncertaintyEnabled={uncertaintyEnabled}
+          onToggleUncertainty={() => setUncertaintyEnabled((v) => !v)}
+          uncertaintyScale={uncertaintyScale}
+          onChangeUncertaintyScale={setUncertaintyScale}
           setConstraints={setConstraints}
           frontDepth={frontDepth}
           setFrontDepth={setFrontDepth}
@@ -303,7 +316,7 @@ function ParetoView({
               </div>
             </div>
             <div className="flex-1 relative min-w-0 min-h-0">
-               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} frontDepth={frontDepth} pinned={pinned} />
+               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} frontDepth={frontDepth} pinned={pinned} uncertainty={uncertainty} />
             </div>
           </div>
           );
@@ -376,11 +389,12 @@ function getMolPropValue(m: Molecule, key: string): number {
   return m.customProps?.[key] ?? 0;
 }
 
-function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number> }) {
+function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned, uncertainty = null }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number>; uncertainty?: UncertaintyAnalysis | null }) {
   const chartRef = useRef<ChartJS<'scatter', PointData[]> | null>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
   const frontDepthRef = useRef(frontDepth);
   const pinnedRef = useRef(pinned);
+  const uncertaintyRef = useRef(uncertainty);
   const [isZoomed, setIsZoomed] = useState(false);
   const data = useMemo(() => {
     const passData: PointData[] = [];
@@ -468,10 +482,11 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
     selectedMolIdxRef.current = selectedMolIdx;
     frontDepthRef.current = frontDepth;
     pinnedRef.current = pinned;
+    uncertaintyRef.current = uncertainty;
     if (chartRef.current) {
       chartRef.current.update('none'); // 'none' = no animation
     }
-  }, [selectedMolIdx, frontDepth, pinned]);
+  }, [selectedMolIdx, frontDepth, pinned, uncertainty]);
 
   // Custom plugin: gold ring for fronts within depth + teal pulse for selected.
   // Uses refs so the plugin instance is stable but always reads latest state.
@@ -482,6 +497,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
       const selIdx = selectedMolIdxRef.current;
       const depth = frontDepthRef.current;
       const pins = pinnedRef.current;
+      const unc = uncertaintyRef.current;
       const { left, top, width, height } = chart.chartArea;
       ctx.save();
       ctx.beginPath();
@@ -499,13 +515,25 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           const ex = element.x;
           const ey = element.y;
           const rank = raw.paretoRank;
+          const u = raw.molIndex >= 0 ? unc?.byIndex.get(raw.molIndex) : undefined;
 
-          if (rank != null && rank <= depth) {
+          if (u && u.tier === 'contender') {
             ctx.beginPath();
             ctx.arc(ex, ey, 12, 0, Math.PI * 2);
-            ctx.strokeStyle = rank === 1 ? '#fbbf24' : 'rgba(251, 191, 36, 0.55)';
-            ctx.lineWidth = rank === 1 ? 2.5 : 1.5;
-            ctx.setLineDash(rank === 1 ? [] : rank === 2 ? [4, 3] : [2, 3]);
+            ctx.strokeStyle = 'rgba(45, 212, 191, 0.78)';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([3, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (rank != null && rank <= depth) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, 12, 0, Math.PI * 2);
+            const isSensitive = u?.tier === 'sensitive';
+            ctx.strokeStyle = rank === 1
+              ? (isSensitive ? 'rgba(251, 191, 36, 0.85)' : '#fbbf24')
+              : 'rgba(251, 191, 36, 0.55)';
+            ctx.lineWidth = rank === 1 ? (isSensitive ? 1.8 : 2.5) : 1.5;
+            ctx.setLineDash(rank === 1 ? (isSensitive ? [4, 3] : []) : rank === 2 ? [4, 3] : [2, 3]);
             ctx.stroke();
             ctx.setLineDash([]);
           }
@@ -595,10 +623,15 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                 const caretY = ctx.tooltip.caretY ?? 0;
                 if (m) {
                   const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(m.smiles))));
+                  const u = uncertaintyRef.current?.byIndex.get(molIndex);
+                  const uncLine = u
+                    ? `<div class="text-[10px] mb-1.5 font-mono ${u.tier === 'robust' ? 'text-[#4ade80]' : u.tier === 'sensitive' ? 'text-[#fbbf24]' : u.tier === 'contender' ? 'text-[#2dd4bf]' : 'text-[var(--text2)]'}">P(Front 1): ${u.pFront1}% · ${u.tier}</div>`
+                    : '';
                   el.innerHTML = `
                     <div class="text-[12px]">
                       <div class="font-semibold text-[var(--text-heading)] mb-1">${(m.name || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[var(--text2)] mb-2">${xKey}: ${getMolPropValue(m, xKey).toFixed(2)} &middot; ${yKey}: ${getMolPropValue(m, yKey).toFixed(2)}</div>
+                      <div class="text-[var(--text2)] mb-1">${xKey}: ${getMolPropValue(m, xKey).toFixed(2)} &middot; ${yKey}: ${getMolPropValue(m, yKey).toFixed(2)}</div>
+                      ${uncLine}
                       <img src="${svgDataUrl}" alt="" class="w-24 h-[72px] object-contain bg-[var(--bg-deep)] rounded" />
                     </div>
                   `;

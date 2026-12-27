@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { ChevronDown, GitCompareArrows, Star } from 'lucide-react';
+import { ChevronDown, GitCompareArrows, Pencil, Star } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
 import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
@@ -46,6 +46,7 @@ interface SidebarProps {
   onCheckPrices?: () => Promise<void>;
   pricingLoading?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
+  onEditAnalog?: (idx: number) => void;
 }
 
 export default function Sidebar({
@@ -79,6 +80,7 @@ export default function Sidebar({
   onCheckPrices,
   pricingLoading = false,
   onEnrichBuyability,
+  onEditAnalog,
 }: SidebarProps) {
   const [checkingPrices, setCheckingPrices] = useState(false);
   const handleCheckPricesClick = useCallback(async () => {
@@ -1257,6 +1259,7 @@ export default function Sidebar({
         onCheckPrices={onCheckPrices ? handleCheckPricesClick : undefined}
         checkingPrices={checkingPrices || pricingLoading}
         onEnrichBuyability={onEnrichBuyability}
+        onEditAnalog={onEditAnalog}
       />
     </aside>
   );
@@ -1266,7 +1269,7 @@ export default function Sidebar({
 const CARD_HEIGHT = 140; // estimated height per collapsed card (px)
 const BUFFER = 10;       // extra cards above/below viewport
 
-function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, onCheckPrices, checkingPrices, onEnrichBuyability }: {
+function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, onCheckPrices, checkingPrices, onEnrichBuyability, onEditAnalog }: {
   molecules: Molecule[];
   selectedMolIdx: number | null;
   setSelectedMolIdx: (idx: number | null) => void;
@@ -1280,6 +1283,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
   onCheckPrices?: () => void;
   checkingPrices?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
+  onEditAnalog?: (idx: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectedMolIdxRef = useRef<number | null>(selectedMolIdx);
@@ -1367,6 +1371,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
                 onCheckPrices={onCheckPrices}
                 checkingPrices={checkingPrices}
                 onEnrichBuyability={onEnrichBuyability}
+                onEditAnalog={onEditAnalog}
               />
             );
           })}
@@ -1377,7 +1382,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability }: {
+const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability, onEditAnalog }: {
   index: number;
   molecule: Molecule;
   isSelected: boolean;
@@ -1392,6 +1397,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
   onCheckPrices?: () => void;
   checkingPrices?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
+  onEditAnalog?: (idx: number) => void;
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
   const priceDisplay = useMemo(() => formatMoleculePrice(m), [m]);
@@ -1436,6 +1442,17 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-0.5">
             <div className="text-[13px] font-medium text-[var(--text-heading)] truncate flex-1" title={m.name}>{m.name.replace(/_/g, ' ')}</div>
+            {onEditAnalog && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onEditAnalog(index); }}
+                title="Design analog in place (local RDKit editor)"
+                aria-label={`Design analog from ${m.name}`}
+                className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-[var(--text2)]/50 hover:text-[var(--selection)] hover:bg-[var(--surface2)] transition-colors"
+              >
+                <Pencil size={11} />
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onToggleCompareIdx(index); }}

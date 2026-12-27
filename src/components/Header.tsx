@@ -17,6 +17,8 @@ interface HeaderProps {
   onSelectTab?: (tab: string) => void;
   onReset?: () => void;
   onExportCSV?: () => void;
+  onExportXLSX?: () => void;
+  onExportSlide?: () => void;
   onExportJSON?: () => void;
   onExportSDF?: () => void;
   onExportSDFPareto?: () => void;
@@ -41,7 +43,7 @@ const ICON_GHOST =
   'inline-flex items-center justify-center w-8 h-8 md:w-7 md:h-7 rounded-md text-[var(--text2)] hover:bg-[var(--surface2)] hover:text-[var(--text-heading)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] transition-colors shrink-0';
 
 export default function Header({
-  moleculeCount, activeTab, onSelectTab, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto,
+  moleculeCount, activeTab, onSelectTab, onReset, onExportCSV, onExportXLSX, onExportSlide, onExportJSON, onExportSDF, onExportSDFPareto,
   onExportFigure, onExportSummaryReport, onExportManifest, onShareURL, onCite,
   onDocs, onParetoADMET, onOpenPalette, onOpenCopilot, onOpenShortcuts,
   sidebarOpen, onToggleSidebar,
@@ -100,6 +102,8 @@ export default function Header({
   const activeGroup = activeTab ? groupOfView(activeTab) : null;
 
   const exportActions = [
+    { label: 'Excel with structures (.xlsx)', onClick: onExportXLSX },
+    { label: 'One-slide Pareto deck (.png)', onClick: onExportSlide },
     { label: 'Figure (PNG)', onClick: onExportFigure },
     { label: 'CSV (all properties)', onClick: onExportCSV },
     { label: 'SDF (Pareto-optimal)', onClick: onExportSDFPareto },
@@ -120,6 +124,8 @@ export default function Header({
     ...(onOpenPalette ? [{ icon: <Search size={14} />, label: 'Search (⌘K)', onClick: onOpenPalette }] : []),
     ...(onShareURL ? [{ icon: <Share2 size={14} />, label: 'Share link', onClick: onShareURL }] : []),
     ...(onOpenCopilot ? [{ icon: <MessageSquare size={14} />, label: 'AI Copilot', onClick: onOpenCopilot }] : []),
+    { icon: <Download size={14} />, label: 'Export Excel (.xlsx)', onClick: onExportXLSX },
+    { icon: <Download size={14} />, label: 'One-slide deck (.png)', onClick: onExportSlide },
     { icon: <Download size={14} />, label: 'Export Figure (PNG)', onClick: onExportFigure },
     { icon: <Download size={14} />, label: 'Export CSV', onClick: onExportCSV },
     { icon: <Download size={14} />, label: 'Export SDF (Pareto)', onClick: onExportSDFPareto },

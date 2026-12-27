@@ -12,6 +12,7 @@ const ParetoADMETPage = lazy(() => import('./components/ParetoADMETPage'));
 const CopilotPanel = lazy(() => import('./components/CopilotPanel'));
 const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
+const AnalogStudioModal = lazy(() => import('./components/AnalogStudioModal'));
 import { parseFormula } from './utils/formula';
 import { autoSave, loadAutoSession, clearAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
 import type { SerializedMolecule } from './utils/session';
@@ -62,6 +63,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(() => window.location.search.includes('docs'));
   const [paretoAdmetOpen, setParetoAdmetOpen] = useState(() => new URLSearchParams(window.location.search).has('paretoadmet'));
+  const [analogTargetIdx, setAnalogTargetIdx] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(380);
   const isDraggingRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -814,9 +816,51 @@ export default function App() {
     );
   };
 
+  const handleExportXlsx = useCallback(async () => {
+    if (rankedMolecules.length === 0) return;
+    setToast('Building Excel workbook with 2D structures…');
+    try {
+      const { exportMoleculesXlsx } = await import('./utils/xlsxExport');
+      const imgCount = await exportMoleculesXlsx(rankedMolecules, paretoObjectives, allCustomPropNames);
+      setToast(`Excel exported (${rankedMolecules.length} rows, ${imgCount} structures)`);
+    } catch {
+      setToast('Excel export failed');
+    }
+  }, [rankedMolecules, paretoObjectives, allCustomPropNames]);
+
+  const handleExportSlide = useCallback(async () => {
+    if (rankedMolecules.length === 0) return;
+    setToast('Rendering one-slide Pareto deck…');
+    try {
+      const { exportParetoSlidePng } = await import('./utils/slideExport');
+      const fmt = await exportParetoSlidePng({ molecules: rankedMolecules, objectives: paretoObjectives });
+      setToast(`One-slide Pareto deck exported (.${fmt})`);
+    } catch {
+      setToast('Slide export failed');
+    }
+  }, [rankedMolecules, paretoObjectives]);
+
+  const handleAddAnalog = useCallback((analog: Molecule) => {
+    setMolecules((prev) => {
+      const next = [...prev, analog];
+      setSelectedMolIdx(next.length - 1);
+      return next;
+    });
+    setToast(`Added analog ${analog.name}`);
+  }, []);
+
+  const handleReplaceWithAnalog = useCallback((parentIdx: number, analog: Molecule) => {
+    setMolecules((prev) => prev.map((m, i) => (i === parentIdx ? analog : m)));
+    setSelectedMolIdx(parentIdx);
+    setToast(`Replaced with ${analog.name}`);
+  }, []);
+
   const paletteCommands = useMemo<PaletteCommand[]>(() => [
     { id: 'share', label: 'Copy shareable link', hint: 'URL', run: handleShareURL },
     { id: 'cite', label: 'Copy BibTeX citation', hint: 'Cite', run: handleCite },
+    { id: 'analog', label: 'Design analog (selected molecule)', hint: 'Edit', run: () => { if (molecules.length > 0) setAnalogTargetIdx(selectedMolIdx ?? 0); } },
+    { id: 'xlsx', label: 'Export Excel with structures (.xlsx)', hint: 'Export', run: () => { void handleExportXlsx(); } },
+    { id: 'slide', label: 'Export one-slide Pareto deck (.png)', hint: 'Export', run: () => { void handleExportSlide(); } },
     { id: 'csv', label: 'Export table as CSV', hint: 'Export', run: handleExportCSV },
     { id: 'sdf', label: 'Export all molecules as SDF', hint: 'Export', run: () => { if (molecules.length > 0) { downloadSDF(molecules); setToast('SDF exported (all)'); } } },
     { id: 'sdf-pareto', label: 'Export Pareto front as SDF', hint: 'Export', run: () => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } } },
@@ -828,7 +872,7 @@ export default function App() {
     { id: 'docs', label: 'Open the documentation', run: () => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); } },
     { id: 'paretoadmet', label: 'Open ParetoADMET', run: () => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); } },
     { id: 'shortcuts', label: 'Show keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
-  ], [handleShareURL, handleExportCSV, handleExportFigure, molecules, rankedMolecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, showFDARef, pinned.size, clearPins]);
+  ], [handleShareURL, handleExportCSV, handleExportFigure, handleExportXlsx, handleExportSlide, molecules, rankedMolecules, selectedMolIdx, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, showFDARef, pinned.size, clearPins]);
 
   return (
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">
@@ -889,6 +933,8 @@ export default function App() {
         onReset={() => { setMolecules([]); setSelectedMolIdx(null); setCompareIndices([]); setSubstructureFilter(''); setPropertyFilters({}); setConstraints({}); setPinned(new Set()); clearSvgCache(); window.history.replaceState(null, '', window.location.pathname); }}
         onShareURL={handleShareURL}
         onExportCSV={handleExportCSV}
+        onExportXLSX={() => { void handleExportXlsx(); }}
+        onExportSlide={() => { void handleExportSlide(); }}
         onExportJSON={() => { if (molecules.length > 0) { downloadJSON(molecules); setToast('JSON exported'); } }}
         onExportSDF={() => { if (molecules.length > 0) { downloadSDF(molecules); setToast('SDF exported (all)'); } }}
         onExportSDFPareto={() => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } }}
@@ -956,6 +1002,7 @@ export default function App() {
             onCheckPrices={handleFetchPrices}
             pricingLoading={pricingLoading}
             onEnrichBuyability={handleEnrichSingleBuyability}
+            onEditAnalog={(idx) => setAnalogTargetIdx(idx)}
           />
           {/* Drag handle — desktop only */}
           <div
@@ -1057,6 +1104,18 @@ export default function App() {
             molecules={rankedMolecules}
             selectedMolIdx={selectedMolIdx}
             paretoObjectives={paretoObjectives}
+          />
+        </Suspense>
+      )}
+      {analogTargetIdx !== null && rankedMolecules[analogTargetIdx] && (
+        <Suspense fallback={null}>
+          <AnalogStudioModal
+            parentIdx={analogTargetIdx}
+            molecules={rankedMolecules}
+            objectives={paretoObjectives}
+            onClose={() => setAnalogTargetIdx(null)}
+            onAddAnalog={handleAddAnalog}
+            onReplaceParent={handleReplaceWithAnalog}
           />
         </Suspense>
       )}
