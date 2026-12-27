@@ -11,6 +11,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
 import type { FDADrug } from '../utils/fda_reference';
+import { formatMoleculePrice } from '../utils/pricingDisplay';
 import Mol3DViewer from './Mol3DViewer';
 import PropertyFilters from './PropertyFilters';
 
@@ -43,6 +44,9 @@ interface SidebarProps {
   substructureInputRef?: React.RefObject<HTMLInputElement | null>;
   shortlist?: Set<number>;
   toggleShortlist?: (idx: number) => void;
+  onCheckPrices?: () => Promise<void>;
+  pricingLoading?: boolean;
+  onEnrichBuyability?: (smiles: string) => void;
 }
 
 export default function Sidebar({
@@ -73,7 +77,20 @@ export default function Sidebar({
   substructureInputRef,
   shortlist,
   toggleShortlist,
+  onCheckPrices,
+  pricingLoading = false,
+  onEnrichBuyability,
 }: SidebarProps) {
+  const [checkingPrices, setCheckingPrices] = useState(false);
+  const handleCheckPricesClick = useCallback(async () => {
+    if (!onCheckPrices || checkingPrices) return;
+    setCheckingPrices(true);
+    try {
+      await onCheckPrices();
+    } finally {
+      setCheckingPrices(false);
+    }
+  }, [onCheckPrices, checkingPrices]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isRDKitReady, setIsRDKitReady] = useState(false);
@@ -1238,6 +1255,9 @@ export default function Sidebar({
         onToast={onToast}
         shortlist={shortlist}
         toggleShortlist={toggleShortlist}
+        onCheckPrices={onCheckPrices ? handleCheckPricesClick : undefined}
+        checkingPrices={checkingPrices || pricingLoading}
+        onEnrichBuyability={onEnrichBuyability}
       />
     </aside>
   );
@@ -1247,7 +1267,7 @@ export default function Sidebar({
 const CARD_HEIGHT = 140; // estimated height per collapsed card (px)
 const BUFFER = 10;       // extra cards above/below viewport
 
-function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist }: {
+function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, onCheckPrices, checkingPrices, onEnrichBuyability }: {
   molecules: Molecule[];
   selectedMolIdx: number | null;
   setSelectedMolIdx: (idx: number | null) => void;
@@ -1258,6 +1278,9 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
   onToast?: (msg: string) => void;
   shortlist?: Set<number>;
   toggleShortlist?: (idx: number) => void;
+  onCheckPrices?: () => void;
+  checkingPrices?: boolean;
+  onEnrichBuyability?: (smiles: string) => void;
 }) {
   const { themeVersion } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1344,6 +1367,9 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
                 onToggleCompareIdx={handleToggleCompareIdx}
                 onToggleShortlistIdx={toggleShortlist ? handleToggleShortlistIdx : undefined}
                 onToast={onToast}
+                onCheckPrices={onCheckPrices}
+                checkingPrices={checkingPrices}
+                onEnrichBuyability={onEnrichBuyability}
               />
             );
           })}
@@ -1354,7 +1380,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersion, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast }: {
+const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersion, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability }: {
   index: number;
   molecule: Molecule;
   themeVersion: number;
@@ -1367,14 +1393,24 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersi
   onToggleCompareIdx: (idx: number) => void;
   onToggleShortlistIdx?: (idx: number) => void;
   onToast?: (msg: string) => void;
+  onCheckPrices?: () => void;
+  checkingPrices?: boolean;
+  onEnrichBuyability?: (smiles: string) => void;
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
+  const priceDisplay = useMemo(() => formatMoleculePrice(m), [m]);
 
   useEffect(() => {
     if (isSelected && !fdaDrugs) {
       loadFDAReference().then(setFdaDrugs).catch(() => {});
     }
   }, [isSelected, fdaDrugs]);
+
+  useEffect(() => {
+    if (isSelected && priceDisplay.status === 'unchecked' && !isStrictOfflineMode()) {
+      onEnrichBuyability?.(m.smiles);
+    }
+  }, [isSelected, priceDisplay.status, m.smiles, onEnrichBuyability]);
 
   const molSvg = useMemo(() => {
     void themeVersion;
@@ -1456,6 +1492,54 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersi
               <span title="Quantitative Estimate of Drug-likeness (Bickerton 2012, 116 structural alert SMARTS)">QED:</span>
               <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[var(--status-pass)]' : 'text-[var(--text-heading)]'}`}>{m.props.QED.toFixed(3)}</span>
             </div>
+            <div className="flex justify-between items-center gap-1">
+              <span title={priceDisplay.detail}>Price:</span>
+              {priceDisplay.status === 'unchecked' ? (
+                onCheckPrices ? (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onCheckPrices(); }}
+                    disabled={checkingPrices}
+                    title="Fetch live USD quotes & PubChem vendor availability"
+                    className="font-mono text-[10px] text-[var(--accent2)] hover:text-[var(--text-heading)] transition-colors disabled:opacity-50"
+                  >
+                    {checkingPrices ? 'Checking…' : 'Check $'}
+                  </button>
+                ) : (
+                  <span className="font-mono text-[var(--text2)]/60">—</span>
+                )
+              ) : priceDisplay.url ? (
+                <a
+                  href={priceDisplay.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  title={priceDisplay.detail}
+                  className={`font-mono truncate max-w-[110px] hover:underline underline-offset-2 ${
+                    priceDisplay.tone === 'pass'
+                      ? 'text-[var(--status-pass)]'
+                      : priceDisplay.tone === 'warn'
+                        ? 'text-[var(--status-warn)]'
+                        : 'text-[var(--text2)]'
+                  }`}
+                >
+                  {priceDisplay.text}
+                </a>
+              ) : (
+                <span
+                  title={priceDisplay.detail}
+                  className={`font-mono truncate max-w-[110px] ${
+                    priceDisplay.tone === 'pass'
+                      ? 'text-[var(--status-pass)]'
+                      : priceDisplay.tone === 'warn'
+                        ? 'text-[var(--status-warn)]'
+                        : 'text-[var(--text2)]'
+                  }`}
+                >
+                  {priceDisplay.text}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1465,23 +1549,6 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersi
           <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-pass-bg)] text-[var(--status-pass)]">
             Pareto
           </span>
-        )}
-        {typeof m.customProps.Vendors === 'number' && (
-          m.customProps.Vendors > 0 ? (
-            <a
-              href={`https://pubchem.ncbi.nlm.nih.gov/compound/${m.customProps.PubChemCID ?? ''}#section=Chemical-Vendors`}
-              target="_blank" rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              title={`${m.customProps.Vendors} commercial vendors on PubChem — click to view suppliers & prices`}
-              className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--selection-bg)] text-[var(--selection)] hover:opacity-80 transition-opacity"
-            >
-              {m.customProps.Vendors} vendors
-            </a>
-          ) : (
-            <span title="No commercial vendors found on PubChem — likely must be synthesized" className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--surface2)] text-[var(--text2)]">
-              Not buyable
-            </span>
-          )
         )}
         {Object.entries(m.filters).map(([fname, res]) => {
           const shortNames: Record<string, string> = { lipinski: 'Ro5', veber: 'Veber', ghose: 'Ghose', leadlike: 'Lead' };
@@ -1586,6 +1653,18 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersi
             >
               PubChem
             </a>
+            {priceDisplay.url && priceDisplay.linkLabel && priceDisplay.linkLabel !== 'PubChem' && (
+              <a
+                href={priceDisplay.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={e => e.stopPropagation()}
+                title={priceDisplay.detail}
+                className="flex-1 text-center px-2 py-1 text-[10px] bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--accent2)] hover:text-[var(--text-heading)] hover:border-[var(--accent)] transition-colors"
+              >
+                {priceDisplay.linkLabel}
+              </a>
+            )}
           </div>
         </div>
       )}

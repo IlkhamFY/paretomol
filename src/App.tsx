@@ -18,8 +18,10 @@ import type { SerializedMolecule } from './utils/session';
 import { packFingerprint, parseAndAnalyze, filterBySubstructure, computeParetoAndDominance } from './utils/chem';
 import { useTheme } from './contexts/ThemeContext';
 import { fetchRAScore, getRascoreUrl } from './utils/rascore';
-import { fetchBuyabilityBatch } from './utils/cost';
+import { fetchBuyability, fetchBuyabilityBatch } from './utils/cost';
 import { fetchZincPrices } from './utils/zinc';
+import { fetchLiveUsdPrices, hasLivePriceConfig } from './utils/prices';
+import { isStrictOfflineMode } from './utils/privacy';
 import { applyDecisionModel } from './utils/decisionModel';
 import type { Constraints } from './utils/decisionModel';
 import { VIEW_IDS, resolveViewId } from './utils/views';
@@ -548,6 +550,10 @@ export default function App() {
   }, [molecules]);
 
   // Commercial availability (PubChem vendor counts) → adds 'Vendors' as a Pareto objective.
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const pricingRunIdRef = useRef(0);
+  const autoEnrichedSmilesRef = useRef(new Set<string>());
+
   const handleCheckBuyability = useCallback(async () => {
     if (molecules.length === 0) return { resolved: 0, buyable: 0, total: 0 };
     const map = await fetchBuyabilityBatch(molecules.map(m => m.smiles));
@@ -555,7 +561,9 @@ export default function App() {
     for (const b of map.values()) { resolved++; if (b.vendors > 0) buyable++; }
     setMolecules(prev => prev.map(m => {
       const b = map.get(m.smiles);
-      return b ? { ...m, customProps: { ...m.customProps, Vendors: b.vendors, PubChemCID: b.cid } } : m;
+      return b
+        ? { ...m, topVendors: b.topVendors, customProps: { ...m.customProps, Vendors: b.vendors, PubChemCID: b.cid } }
+        : m;
     }));
     if (resolved > 0) {
       setCustomPropNames(prev => prev.includes('Vendors') ? prev : [...prev, 'Vendors']);
@@ -567,23 +575,156 @@ export default function App() {
     return { resolved, buyable, total: molecules.length };
   }, [molecules]);
 
-  // ZINC-22 catalog availability → adds 'ZINC catalogs' as a plottable axis.
+  const handleFetchLivePrices = useCallback(async (overrideMolecules?: Molecule[]) => {
+    const targetMols = overrideMolecules ?? molecules;
+    if (targetMols.length === 0 || !hasLivePriceConfig()) return { priced: 0, total: targetMols.length };
+    const map = await fetchLiveUsdPrices(targetMols.map(m => m.smiles));
+    const priced = map.size;
+    if (priced > 0) {
+      setMolecules(prev => prev.map(m => {
+        const quote = map.get(m.smiles);
+        if (!quote) return m;
+        const cp = quote.usdPerG !== null ? { ...m.customProps, USD_per_g: quote.usdPerG } : m.customProps;
+        return { ...m, priceQuote: quote, customProps: cp };
+      }));
+      const hasPerG = Array.from(map.values()).some(q => q.usdPerG !== null);
+      if (hasPerG) {
+        setCustomPropNames(prev => prev.includes('USD_per_g') ? prev : [...prev, 'USD_per_g']);
+      }
+    }
+    setToast(priced === 0 ? 'Live prices: no USD quotes returned' : `Live prices: ${priced}/${targetMols.length} quoted`);
+    return { priced, total: targetMols.length };
+  }, [molecules]);
+
+  // ZINC-22 catalog availability (nominal placeholder prices are stripped in fetchZincPrices).
   const handleCheckAvailability = useCallback(async () => {
     if (molecules.length === 0) return { inZinc: 0, total: 0 };
     const map = await fetchZincPrices(molecules.map(m => m.smiles));
     let inZinc = 0;
-    for (const z of map.values()) { if (z.purchasable) inZinc++; }
+    let hasPrice = false;
+    for (const z of map.values()) {
+      if (z.purchasable) inZinc++;
+      if (z.pricePerMg != null && z.pricePerMg > 0) hasPrice = true;
+    }
     setMolecules(prev => prev.map(m => {
       const z = map.get(m.smiles);
       if (!z) return m;
       const cp = { ...m.customProps };
       if (z.catalogs > 0) cp.ZincCatalogs = z.catalogs;
+      if (z.pricePerMg != null && z.pricePerMg > 0) cp.PricePerMg = z.pricePerMg;
       return { ...m, cost: z, customProps: cp };
     }));
-    if (inZinc > 0) setCustomPropNames(prev => prev.includes('ZincCatalogs') ? prev : [...prev, 'ZincCatalogs']);
+    if (inZinc > 0) {
+      setCustomPropNames(prev => {
+        const next = prev.includes('ZincCatalogs') ? prev : [...prev, 'ZincCatalogs'];
+        return hasPrice && !next.includes('PricePerMg') ? [...next, 'PricePerMg'] : next;
+      });
+    }
     setToast(`ZINC: ${inZinc}/${molecules.length} found in vendor catalogs`);
     return { inZinc, total: molecules.length };
   }, [molecules]);
+
+  const handleFetchPrices = useCallback(async () => {
+    if (molecules.length === 0) return;
+    setToast(hasLivePriceConfig() ? 'Fetching live USD quotes & vendor counts…' : 'Fetching vendor counts & links…');
+    const tasks: Promise<unknown>[] = [handleCheckBuyability()];
+    if (hasLivePriceConfig()) tasks.push(handleFetchLivePrices());
+    await Promise.allSettled(tasks);
+  }, [molecules.length, handleCheckBuyability, handleFetchLivePrices]);
+
+  const molSmilesKey = useMemo(() => molecules.map(m => m.smiles).join('\n'), [molecules]);
+  const moleculesRef = useRef(molecules);
+  useEffect(() => {
+    moleculesRef.current = molecules;
+  }, [molecules]);
+
+  useEffect(() => {
+    const current = moleculesRef.current;
+    if (current.length === 0 || isStrictOfflineMode()) {
+      setPricingLoading(false);
+      return;
+    }
+    // Cap automatic PubChem batch enrichment at 40 molecules to stay polite on huge uploads.
+    const missingVendors = current
+      .slice(0, 40)
+      .filter(m => typeof m.customProps.Vendors !== 'number' && !autoEnrichedSmilesRef.current.has(m.smiles))
+      .map(m => m.smiles);
+    const missingQuotes = hasLivePriceConfig()
+      ? current.slice(0, 40).filter(m => !m.priceQuote).map(m => m.smiles)
+      : [];
+
+    if (missingVendors.length === 0 && missingQuotes.length === 0) return;
+
+    const runId = ++pricingRunIdRef.current;
+    for (const s of missingVendors) autoEnrichedSmilesRef.current.add(s);
+    setPricingLoading(true);
+
+    const tasks: Promise<void>[] = [];
+    if (missingVendors.length > 0) {
+      tasks.push(
+        fetchBuyabilityBatch(missingVendors, undefined, 3)
+          .then((map) => {
+            if (runId !== pricingRunIdRef.current) return;
+            for (const s of missingVendors) {
+              if (!map.has(s)) autoEnrichedSmilesRef.current.delete(s);
+            }
+            if (map.size === 0) return;
+            setMolecules((prev) => prev.map((m) => {
+              const b = map.get(m.smiles);
+              return b
+                ? { ...m, topVendors: b.topVendors, customProps: { ...m.customProps, Vendors: b.vendors, PubChemCID: b.cid } }
+                : m;
+            }));
+          })
+          .catch(() => {
+            for (const s of missingVendors) autoEnrichedSmilesRef.current.delete(s);
+          }),
+      );
+    }
+    if (missingQuotes.length > 0) {
+      tasks.push(
+        fetchLiveUsdPrices(missingQuotes)
+          .then((map) => {
+            if (runId !== pricingRunIdRef.current || map.size === 0) return;
+            setMolecules((prev) => prev.map((m) => {
+              const q = map.get(m.smiles);
+              if (!q) return m;
+              const cp = q.usdPerG !== null ? { ...m.customProps, USD_per_g: q.usdPerG } : m.customProps;
+              return { ...m, priceQuote: q, customProps: cp };
+            }));
+            const hasPerG = Array.from(map.values()).some(q => q.usdPerG !== null);
+            if (hasPerG) {
+              setCustomPropNames(prev => prev.includes('USD_per_g') ? prev : [...prev, 'USD_per_g']);
+            }
+          })
+          .catch(() => {
+            /* Keep silent on background failure; manual button surfaces errors */
+          }),
+      );
+    }
+
+    void Promise.allSettled(tasks).finally(() => {
+      if (runId === pricingRunIdRef.current) setPricingLoading(false);
+    });
+  }, [molSmilesKey]);
+
+  const singleBuyabilityPendingRef = useRef(new Set<string>());
+  const handleEnrichSingleBuyability = useCallback((smiles: string) => {
+    if (isStrictOfflineMode() || singleBuyabilityPendingRef.current.has(smiles)) return;
+    singleBuyabilityPendingRef.current.add(smiles);
+    fetchBuyability(smiles)
+      .then((b) => {
+        if (!b) return;
+        setMolecules((prev) => prev.map((m) => (
+          m.smiles === smiles
+            ? { ...m, topVendors: b.topVendors, customProps: { ...m.customProps, Vendors: b.vendors, PubChemCID: b.cid } }
+            : m
+        )));
+      })
+      .finally(() => {
+        singleBuyabilityPendingRef.current.delete(smiles);
+      });
+  }, []);
 
   const handleShareURL = useCallback(() => {
     if (molecules.length === 0) return;
@@ -822,6 +963,9 @@ export default function App() {
             substructureInputRef={substructureInputRef}
             shortlist={shortlist}
             toggleShortlist={toggleShortlist}
+            onCheckPrices={handleFetchPrices}
+            pricingLoading={pricingLoading}
+            onEnrichBuyability={handleEnrichSingleBuyability}
           />
           {/* Drag handle — desktop only */}
           <div
@@ -864,6 +1008,7 @@ export default function App() {
             onComputeMakeability={handleComputeMakeability}
             onCheckBuyability={handleCheckBuyability}
             onCheckAvailability={handleCheckAvailability}
+            onFetchLivePrices={handleFetchLivePrices}
             onExportScores={handleExportScores}
             onLoadExample={handleLoadExample}
             onLoadFlagship={handleLoadFlagship}
@@ -888,6 +1033,12 @@ export default function App() {
             pinned={pinned}
             togglePin={togglePin}
             clearPins={clearPins}
+            substructureFilter={substructureFilter}
+            setSubstructureFilter={(smarts) => {
+              setSubstructureFilter(smarts);
+              setSelectedMolIdx(null);
+              setCompareIndices([]);
+            }}
           />
         </div>
       </main>

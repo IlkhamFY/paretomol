@@ -50,6 +50,23 @@ export interface MolCost {
   purchasable: boolean;           // present in a ZINC catalog at all
 }
 
+export interface MolVendorLink {
+  name: string;
+  url: string;
+}
+
+export interface MolPriceQuote {
+  bestPriceUsd: number | null;
+  bestPackQty: number | null;
+  bestPackUnit: string | null;
+  usdPerG: number | null;
+  usdPerMg: number | null;
+  supplier: string | null;
+  source: string | null;
+  buyUrl: string | null;
+  quotesCount: number;
+}
+
 export interface Molecule {
   name: string;
   smiles: string;
@@ -64,6 +81,8 @@ export interface Molecule {
   lipinski?: FilterResult;
   scFactors?: string[]; // dominant drivers of the synthetic-complexity estimate (for the "why")
   cost?: MolCost;       // building-block availability & price (ZINC-22 catalogs)
+  priceQuote?: MolPriceQuote;
+  topVendors?: MolVendorLink[];
   /** Non-dominated front index: 1 = Pareto front, 2 = the front remaining once
    *  front 1 is removed, and so on. `null` when the molecule is unranked
    *  because it lacks a value for an active objective (see missingObjectives). */

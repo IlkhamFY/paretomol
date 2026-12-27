@@ -23,6 +23,15 @@ interface ZincMatch { matched_smiles?: string; zinc_id?: string; catalogs?: Zinc
 
 const notFound = (): MolCost => ({ zincId: null, catalogs: 0, pricePerMg: null, cheapest: null, purchasable: false });
 
+/** ZINC-22 emits nominal placeholder $240 / 10 mg across catalogs rather than live vendor quotes. */
+export function isZincPlaceholderCatalogs(
+  catalogs: readonly { price?: number | null; quantity?: number | null; unit?: string | null }[],
+): boolean {
+  const priced = catalogs.filter((c) => typeof c.price === 'number' && c.price > 0);
+  if (priced.length === 0) return false;
+  return priced.every((c) => c.price === 240 && c.quantity === 10 && c.unit === 'mg');
+}
+
 async function submit(smilesList: string[]): Promise<string> {
   const fd = new FormData();
   fd.append('smiles', new Blob([smilesList.join('\n') + '\n'], { type: 'text/plain' }), 'query.smi');
@@ -91,23 +100,29 @@ export async function fetchZincPrices(
     const items = groups.get(smi);
     if (!items || items.length === 0) { out.set(smi, notFound()); continue; }
     let zincId: string | null = null;
-    let priced = 0;
-    let bestPerMg = Infinity;
-    let cheapest: MolCost['cheapest'] = null;
+    const allCatalogs: ZincCatalog[] = [];
     for (const it of items) {
       if (!zincId && it.zinc_id) zincId = it.zinc_id;
       for (const c of it.catalogs ?? []) {
-        if (c.price == null) continue;
-        priced++;
-        if (c.unit === 'mg' && c.quantity) bestPerMg = Math.min(bestPerMg, c.price / c.quantity);
-        if (!cheapest || c.price < cheapest.price) {
-          cheapest = { price: c.price, quantity: c.quantity ?? 0, unit: c.unit ?? '', shipping: c.shipping ?? undefined, catalog: c.catalog_name ?? 'vendor' };
-        }
+        allCatalogs.push(c);
+      }
+    }
+    const placeholder = isZincPlaceholderCatalogs(allCatalogs);
+    let priced = 0;
+    let bestPerMg = Infinity;
+    let cheapest: MolCost['cheapest'] = null;
+    for (const c of allCatalogs) {
+      if (c.price == null || c.price <= 0) continue;
+      priced++;
+      if (placeholder) continue;
+      if (c.unit === 'mg' && c.quantity) bestPerMg = Math.min(bestPerMg, c.price / c.quantity);
+      if (!cheapest || c.price < cheapest.price) {
+        cheapest = { price: c.price, quantity: c.quantity ?? 0, unit: c.unit ?? '', shipping: c.shipping ?? undefined, catalog: c.catalog_name ?? 'vendor' };
       }
     }
     out.set(smi, {
       zincId,
-      catalogs: priced,
+      catalogs: placeholder ? allCatalogs.length : priced,
       pricePerMg: bestPerMg === Infinity ? null : Math.round(bestPerMg * 100) / 100,
       cheapest,
       purchasable: true, // matched in a ZINC catalog

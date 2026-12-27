@@ -34,12 +34,13 @@ const MakeabilityView = lazy(() => import('./views/MakeabilityView'));
 export default function Content({
   molecules, compareIndices, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx,
   exportContainerRef, setCompareIndices, isInitialLoading, customPropNames = [], paretoObjectives = [],
-  onADMETPredictions, onComputeMakeability, onCheckBuyability, onCheckAvailability, onExportScores,
+  onADMETPredictions, onComputeMakeability, onCheckBuyability, onCheckAvailability, onFetchLivePrices, onExportScores,
   onLoadExample, onLoadFlagship, onFocusInput, onOpenParetoADMET,
   activeTab: activeTabProp, setActiveTab: setActiveTabProp, showFDARef: showFDARefProp, setShowFDARef: setShowFDARefProp,
   onToast, shortlist, toggleShortlist, formulaColumns, setFormulaColumns,
   setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
   excludedBy = {}, excludedCount = 0, pinned, togglePin, clearPins,
+  substructureFilter = '', setSubstructureFilter,
 }: {
   molecules: Molecule[];
   compareIndices: number[];
@@ -56,6 +57,7 @@ export default function Content({
   onComputeMakeability?: () => Promise<{ sa: number; ra: number; sc: number; total: number }>;
   onCheckBuyability?: () => Promise<{ resolved: number; buyable: number; total: number }>;
   onCheckAvailability?: () => Promise<{ inZinc: number; total: number }>;
+  onFetchLivePrices?: () => Promise<{ priced: number; total: number }>;
   onExportScores?: () => void;
   onLoadExample?: (key: string) => void;
   onLoadFlagship?: () => void;
@@ -80,6 +82,8 @@ export default function Content({
   pinned?: Set<number>;
   togglePin?: (idx: number) => void;
   clearPins?: () => void;
+  substructureFilter?: string;
+  setSubstructureFilter?: (s: string) => void;
 }) {
   const initialTab = resolveViewId(getInitialTabFromUrl()) ?? 'pareto';
   const [localActiveTab, setLocalActiveTabRaw] = useState(initialTab);
@@ -375,11 +379,22 @@ export default function Content({
               onComputeScores={onComputeMakeability}
               onCheckBuyability={onCheckBuyability}
               onCheckAvailability={onCheckAvailability}
+              onFetchLivePrices={onFetchLivePrices}
               onExportScores={onExportScores}
             />
           )}
           {activeTab === 'radar' && <RadarView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} shortlist={shortlist} />}
-          {activeTab === 'scaffolds' && <ScaffoldView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
+          {activeTab === 'scaffolds' && (
+            <ScaffoldView
+              molecules={deferredMolecules}
+              selectedMolIdx={selectedMolIdx}
+              setSelectedMolIdx={setSelectedMolIdx}
+              paretoObjectives={paretoObjectives}
+              substructureFilter={substructureFilter}
+              onSetSubstructureFilter={setSubstructureFilter}
+              onComparePair={setCompareIndices ? (i, j) => { setCompareIndices([i, j]); setActiveTab('compare'); } : undefined}
+            />
+          )}
           {activeTab === 'chemspace' && <ChemSpaceView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'scoring' && <ScoringView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'mpo' && <MPOView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}

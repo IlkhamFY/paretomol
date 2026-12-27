@@ -14,17 +14,89 @@
 // PubChem) from a transient failure, and cache only confirmed results.
 // Throttled molecules are left unknown so a re-run fills the gaps.
 
+export interface PubChemVendorSource {
+  SourceName?: string;
+  SourceURL?: string;
+  SourceRecordURL?: string;
+}
+
+export interface VendorLink {
+  name: string;
+  url: string;
+}
+
 export interface Buyability {
   cid: number;        // PubChem CID (0 = confirmed not a catalog compound)
   vendors: number;    // number of chemical vendors listing it
   buyUrl: string | null;
+  topVendors: VendorLink[];
 }
 
 const cache = new Map<string, Buyability>();
 
 interface CidResponse { IdentifierList?: { CID?: number[] } }
 interface CategoryResponse {
-  SourceCategories?: { Categories?: { Category: string; Sources?: unknown[]; URL?: string }[] };
+  SourceCategories?: { Categories?: { Category: string; Sources?: PubChemVendorSource[]; URL?: string }[] };
+}
+
+const PREFERRED_VENDORS: readonly { match: RegExp; label: string }[] = [
+  { match: /molport/i, label: 'MolPort' },
+  { match: /enamine/i, label: 'Enamine' },
+  { match: /chem-?space/i, label: 'Chem-Space' },
+  { match: /mcule/i, label: 'Mcule' },
+  { match: /medchemexpress/i, label: 'MedChemExpress' },
+  { match: /selleck/i, label: 'Selleck' },
+  { match: /\btci\b/i, label: 'TCI' },
+  { match: /bld\s*pharm/i, label: 'BLD Pharm' },
+  { match: /ambeed/i, label: 'Ambeed' },
+  { match: /aa\s*blocks/i, label: 'AA BLOCKS' },
+  { match: /emolecules/i, label: 'eMolecules' },
+  { match: /sigma/i, label: 'Sigma' },
+  { match: /cayman/i, label: 'Cayman' },
+];
+
+function safeHttpsUrl(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return trimmed.startsWith('https://') ? trimmed : null;
+}
+
+function normalizeVendorName(raw: string): string {
+  const found = PREFERRED_VENDORS.find((v) => v.match.test(raw));
+  return found ? found.label : raw.replace(/\s+Database$/i, '').trim();
+}
+
+function vendorPriority(raw: string): number {
+  const idx = PREFERRED_VENDORS.findIndex((v) => v.match.test(raw));
+  return idx === -1 ? PREFERRED_VENDORS.length : idx;
+}
+
+export function extractTopVendors(sources: PubChemVendorSource[], limit = 3): VendorLink[] {
+  const candidates = sources
+    .map((s) => {
+      const rawName = (s.SourceName ?? '').trim();
+      const url = safeHttpsUrl(s.SourceRecordURL) ?? safeHttpsUrl(s.SourceURL);
+      if (!rawName || !url) return null;
+      return {
+        name: normalizeVendorName(rawName),
+        url,
+        priority: vendorPriority(rawName),
+        hasRecordUrl: Boolean(safeHttpsUrl(s.SourceRecordURL)),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => a.priority - b.priority || Number(b.hasRecordUrl) - Number(a.hasRecordUrl));
+
+  const seen = new Set<string>();
+  const picked: VendorLink[] = [];
+  for (const c of candidates) {
+    const key = c.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push({ name: c.name, url: c.url });
+    if (picked.length >= limit) break;
+  }
+  return picked;
 }
 
 const PUBCHEM = 'https://pubchem.ncbi.nlm.nih.gov/rest';
@@ -104,7 +176,7 @@ export async function fetchBuyability(smiles: string): Promise<Buyability | null
   try {
     const cid = await resolveCID(smiles);
     if (cid <= 0) {                                   // confirmed: not a catalog compound
-      const r: Buyability = { cid: 0, vendors: 0, buyUrl: null };
+      const r: Buyability = { cid: 0, vendors: 0, buyUrl: null, topVendors: [] };
       cache.set(smiles, r);
       return r;
     }
@@ -114,10 +186,16 @@ export async function fetchBuyability(smiles: string): Promise<Buyability | null
     if (data) {
       const cats = (data as CategoryResponse)?.SourceCategories?.Categories ?? [];
       const cv = cats.find(c => c.Category === 'Chemical Vendors');
-      result = { cid, vendors: cv?.Sources?.length ?? 0, buyUrl: cv?.URL ?? fallback };
+      const sources = cv?.Sources ?? [];
+      result = {
+        cid,
+        vendors: sources.length,
+        buyUrl: cv?.URL ?? fallback,
+        topVendors: extractTopVendors(sources),
+      };
     } else {
       // 404 on categories → compound exists but carries no vendor section
-      result = { cid, vendors: 0, buyUrl: `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}` };
+      result = { cid, vendors: 0, buyUrl: `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`, topVendors: [] };
     }
     cache.set(smiles, result);
     return result;

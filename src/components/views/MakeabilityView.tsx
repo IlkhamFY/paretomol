@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, getDifficultyHighlight } from '../../utils/chem';
+import { getMolportKey, getPriceUrl, hasLivePriceConfig, setMolportKey, setPriceUrl } from '../../utils/prices';
+import { formatMoleculePrice } from '../../utils/pricingDisplay';
 import { useTheme } from '../../contexts/ThemeContext';
 
 /* ─── Make-ability & cost ──────────────────────────────────────────
@@ -35,13 +37,14 @@ function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onComputeScores, onCheckBuyability, onCheckAvailability, onExportScores }: {
+function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onComputeScores, onCheckBuyability, onCheckAvailability, onFetchLivePrices, onExportScores }: {
   molecules: Molecule[];
   selectedMolIdx?: number | null;
   setSelectedMolIdx?: (idx: number | null) => void;
   onComputeScores?: () => Promise<{ sa: number; ra: number; sc: number; total: number }>;
   onCheckBuyability?: () => Promise<{ resolved: number; buyable: number; total: number }>;
   onCheckAvailability?: () => Promise<{ inZinc: number; total: number }>;
+  onFetchLivePrices?: () => Promise<{ priced: number; total: number }>;
   onExportScores?: () => void;
 }) {
   useTheme(); // re-render SVGs on theme change
@@ -49,7 +52,47 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
   const [computing, setComputing] = useState(false);
   const [checkingBuy, setCheckingBuy] = useState(false);
   const [checkingZinc, setCheckingZinc] = useState(false);
+  const [fetchingLive, setFetchingLive] = useState(false);
+  const [showLiveConfig, setShowLiveConfig] = useState(false);
+  const [priceUrlDraft, setPriceUrlDraft] = useState(() => getPriceUrl() ?? '');
+  const [molportKeyDraft, setMolportKeyDraft] = useState(() => getMolportKey() ?? '');
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [liveConfigured, setLiveConfigured] = useState(() => hasLivePriceConfig());
   const [computeError, setComputeError] = useState<string | null>(null);
+
+  const handleSaveLiveConfig = async () => {
+    setPriceUrl(priceUrlDraft);
+    setMolportKey(molportKeyDraft);
+    const configured = hasLivePriceConfig();
+    setLiveConfigured(configured);
+    setComputeError(null);
+    if (!configured) {
+      setLiveStatus('Cleared live price credentials.');
+      return;
+    }
+    if (!onFetchLivePrices || fetchingLive) return;
+    setFetchingLive(true);
+    setLiveStatus('Fetching live USD quotes…');
+    try {
+      const res = await onFetchLivePrices();
+      setLiveStatus(res.priced > 0 ? `Quoted ${res.priced}/${res.total} molecules.` : 'No live USD quotes returned.');
+    } catch (e) {
+      setLiveStatus(null);
+      setComputeError(e instanceof Error ? e.message : 'Live pricing request failed');
+    } finally {
+      setFetchingLive(false);
+    }
+  };
+
+  const handleClearLiveConfig = () => {
+    setPriceUrl('');
+    setMolportKey('');
+    setPriceUrlDraft('');
+    setMolportKeyDraft('');
+    setLiveConfigured(false);
+    setLiveStatus('Cleared live price credentials.');
+    setComputeError(null);
+  };
 
   const runCompute = async () => {
     if (!onComputeScores || computing) return;
@@ -254,6 +297,19 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               {checkingBuy ? 'Checking buyability…' : anyVendors ? 'Refresh buyability' : 'Check buyability'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowLiveConfig((prev) => !prev)}
+            title="Configure a spaces/price-api URL or BYOK MolPort API key to pull live USD pack prices directly into every card."
+            className={`px-3 py-1.5 rounded text-[11px] font-medium transition-colors border shrink-0 flex items-center gap-1.5 ${
+              showLiveConfig
+                ? 'border-[var(--accent)] text-[var(--text-heading)] bg-[var(--surface2)]'
+                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)]'
+            }`}
+          >
+            {liveConfigured && <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-pass)]" aria-hidden="true" />}
+            Live $ API
+          </button>
           {onCheckAvailability && (
             <button
               onClick={runAvailability}
@@ -289,6 +345,47 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
         {anyVendors && <> · {buyableCount}/{withData} purchasable</>}
         {' '}· median make-ability {medMake.toFixed(1)} <span className="opacity-60">(1 easy – 10 hard)</span>
       </div>
+
+      {/* Live USD pricing API config bar */}
+      {showLiveConfig && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-md border border-[var(--border-10)] bg-[var(--surface2)]">
+          <input
+            type="url"
+            value={priceUrlDraft}
+            onChange={(e) => setPriceUrlDraft(e.target.value)}
+            placeholder="Price Space URL (https://your-space.hf.space)"
+            aria-label="Price Space URL"
+            className="flex-1 min-w-[200px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+          />
+          <span className="text-[10px] text-[var(--text2)]/70">or</span>
+          <input
+            type="password"
+            value={molportKeyDraft}
+            onChange={(e) => setMolportKeyDraft(e.target.value)}
+            placeholder="MolPort API Key (BYOK, stored locally)"
+            aria-label="MolPort API Key"
+            className="flex-1 min-w-[180px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+          />
+          <button
+            type="button"
+            onClick={handleSaveLiveConfig}
+            disabled={fetchingLive}
+            className="px-2.5 py-1 rounded text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-[#5F7367]/20 disabled:opacity-40 shrink-0"
+          >
+            {fetchingLive ? 'Fetching…' : 'Save & Fetch live $'}
+          </button>
+          <button
+            type="button"
+            onClick={handleClearLiveConfig}
+            className="px-2 py-1 rounded text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-10)] shrink-0"
+          >
+            Clear
+          </button>
+          {liveStatus && (
+            <span className="w-full text-[10px] text-[var(--text2)]">{liveStatus}</span>
+          )}
+        </div>
+      )}
 
       {/* Buyability prompt when not yet fetched */}
       {!anyVendors && (
@@ -422,7 +519,34 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               </div>
 
               {/* Buyability + price */}
-              <div className="shrink-0 text-right w-[96px]">
+              <div className="shrink-0 text-right w-[112px]">
+                {(() => {
+                  const pd = formatMoleculePrice(r.mol);
+                  if (pd.status !== 'priced') return null;
+                  const toneClass = pd.tone === 'pass' ? 'text-[var(--status-pass)]' : 'text-[var(--status-warn)]';
+                  return (
+                    <div className="mb-0.5">
+                      {pd.url ? (
+                        <a
+                          href={pd.url}
+                          target="_blank" rel="noopener noreferrer"
+                          onClick={e => e.stopPropagation()}
+                          title={pd.detail}
+                          className={`font-mono text-[11px] font-medium hover:underline ${toneClass}`}
+                        >
+                          {pd.text}
+                        </a>
+                      ) : (
+                        <span title={pd.detail} className={`font-mono text-[11px] font-medium ${toneClass}`}>
+                          {pd.text}
+                        </span>
+                      )}
+                      {r.mol.priceQuote?.supplier && (
+                        <div className="text-[9px] text-[var(--text2)] truncate">{r.mol.priceQuote.supplier}</div>
+                      )}
+                    </div>
+                  );
+                })()}
                 {!r.vendorsKnown ? (
                   <span className="text-[11px] text-[var(--text2)]/40" title="Use Check buyability above">—</span>
                 ) : r.buyable ? (

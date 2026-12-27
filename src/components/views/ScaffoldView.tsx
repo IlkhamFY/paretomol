@@ -1,11 +1,35 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import type { Molecule } from '../../utils/types';
+import type { Molecule, ParetoObjective } from '../../utils/types';
 import { initRDKitCache, getMolSvg } from '../../utils/chem';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { RDKitModule } from '../../utils/rdkitTypes';
 import { mannWhitneyU, sigStars } from '../../utils/stats';
 import { PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META, formatAdmetAIValue, getAdmetAICategoryColor } from '../../utils/admetAI';
 import { pruneMolblockKeepingAtoms } from '../../utils/molblock';
+import {
+  computeFragmentShifts,
+  computeMmpAnalysis,
+  detectCommonFragments,
+  type FragmentDef,
+  type MmpAnalysisResult,
+  type MmpOutcome,
+} from '../../utils/mmp';
+
+const MMP_OUTCOME_STYLE: Record<MmpOutcome, { label: string; color: string; bg: string }> = {
+  dominating: { label: 'Dominating', color: 'var(--status-pass)', bg: 'var(--status-pass-bg)' },
+  tradeoff: { label: 'Trade-off', color: 'var(--text2)', bg: 'var(--surface2)' },
+  equal: { label: 'Equal', color: 'var(--text2)', bg: 'var(--surface2)' },
+  worsening: { label: 'Worsening', color: 'var(--status-fail)', bg: 'var(--status-fail-bg)' },
+};
+
+function formatDelta(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+  const sign = val > 0 ? '+' : '';
+  const abs = Math.abs(val);
+  if (abs >= 100) return `${sign}${val.toFixed(0)}`;
+  if (abs >= 10) return `${sign}${val.toFixed(1)}`;
+  return `${sign}${val.toFixed(2)}`;
+}
 
 /* ═══════════════════════════════════════════════════════
    Types
@@ -45,9 +69,13 @@ interface Props {
   molecules: Molecule[];
   selectedMolIdx?: number | null;
   setSelectedMolIdx?: (idx: number | null) => void;
+  paretoObjectives?: ParetoObjective[];
+  substructureFilter?: string;
+  onSetSubstructureFilter?: (smarts: string) => void;
+  onComparePair?: (i: number, j: number) => void;
 }
 
-type SubTab = 'structure' | 'safety' | 'detail';
+type SubTab = 'structure' | 'mmp' | 'safety' | 'detail';
 
 /* ═══════════════════════════════════════════════════════
    Constants
@@ -55,6 +83,7 @@ type SubTab = 'structure' | 'safety' | 'detail';
 
 const SUB_TABS: { id: SubTab; label: string }[] = [
   { id: 'structure', label: 'Structure' },
+  { id: 'mmp', label: 'MMP & R-Groups' },
   { id: 'safety', label: 'Safety' },
   { id: 'detail', label: 'Detail' },
 ];
@@ -297,24 +326,98 @@ function MolCard({ mol, isSelected, onClick }: {
    Main Component
    ═══════════════════════════════════════════════════════ */
 
-function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
+function ScaffoldView({
+  molecules,
+  selectedMolIdx,
+  setSelectedMolIdx,
+  paretoObjectives = [],
+  substructureFilter = '',
+  onSetSubstructureFilter,
+  onComparePair,
+}: Props) {
   const { themeVersion } = useTheme();
-  const [scaffolds, setScaffolds] = useState<ScaffoldInfo[]>([]);
+  const [scaffoldState, setScaffoldState] = useState<{ forMolecules: Molecule[]; infos: ScaffoldInfo[] }>({
+    forMolecules: [],
+    infos: [],
+  });
+  const scaffolds = useMemo(
+    () => (scaffoldState.forMolecules === molecules ? scaffoldState.infos : []),
+    [scaffoldState, molecules],
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedScaffold, setSelectedScaffold] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<SubTab>('structure');
+  const [fragments, setFragments] = useState<Array<{ def: FragmentDef; indices: number[] }>>([]);
+  const [selectedFragId, setSelectedFragId] = useState<string | null>(null);
+  const [mmpResult, setMmpResult] = useState<MmpAnalysisResult | null>(null);
+  const [mmpLoading, setMmpLoading] = useState(false);
+  const [mmpMode, setMmpMode] = useState<'pairs' | 'swaps'>('pairs');
+  const [mmpDominatingOnly, setMmpDominatingOnly] = useState(false);
+
+  useEffect(() => {
+    if (molecules.length < 3) {
+      setFragments([]);
+      setSelectedFragId(null);
+      return;
+    }
+    let cancelled = false;
+    detectCommonFragments(molecules)
+      .then((found) => {
+        if (!cancelled) setFragments(found);
+      })
+      .catch(() => {
+        if (!cancelled) setFragments([]);
+      });
+    return () => { cancelled = true; };
+  }, [molecules]);
+
+  useEffect(() => {
+    if (subTab !== 'mmp' || molecules.length < 2) return;
+    let cancelled = false;
+    setMmpLoading(true);
+    computeMmpAnalysis(molecules, paretoObjectives)
+      .then((res) => {
+        if (!cancelled) setMmpResult(res);
+      })
+      .catch(() => {
+        if (!cancelled) setMmpResult({ pairs: [], transformations: [], analyzedCount: 0, capped: false });
+      })
+      .finally(() => {
+        if (!cancelled) setMmpLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [subTab, molecules, paretoObjectives]);
+
+  const activeFragment = useMemo(
+    () => fragments.find((f) => f.def.id === selectedFragId) ?? null,
+    [fragments, selectedFragId],
+  );
+  const activeFragmentShifts = useMemo(
+    () => (activeFragment ? computeFragmentShifts(molecules, activeFragment.indices, paretoObjectives) : []),
+    [molecules, activeFragment, paretoObjectives],
+  );
+  const filteredMmpPairs = useMemo(() => {
+    if (!mmpResult) return [];
+    return mmpDominatingOnly ? mmpResult.pairs.filter((p) => p.outcome === 'dominating') : mmpResult.pairs;
+  }, [mmpResult, mmpDominatingOnly]);
 
   // Extract scaffolds (re-run on theme change to regenerate SVGs)
   useEffect(() => {
-    if (molecules.length === 0) { setScaffolds([]); setSelectedScaffold(null); return; }
+    if (molecules.length === 0) {
+      setScaffoldState({ forMolecules: molecules, infos: [] });
+      setSelectedScaffold(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
     extractScaffolds(molecules).then(infos => {
       if (cancelled) return;
-      setScaffolds(infos);
-      if (infos.length > 0 && !selectedScaffold) setSelectedScaffold(infos[0].smiles);
+      setScaffoldState({ forMolecules: molecules, infos });
+      if (infos.length > 0 && !infos.some((s) => s.smiles === selectedScaffold)) {
+        setSelectedScaffold(infos[0].smiles);
+      }
       setLoading(false);
     }).catch(e => {
       if (!cancelled) { setError(e instanceof Error ? e.message : 'Failed'); setLoading(false); }
@@ -350,7 +453,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
     if (eligible.length === 0) return [];
     const nTests = eligible.length * availableEndpoints.length;
     return eligible.map(scaffold => {
-      const scaffoldMols = scaffold.molIndices.map(i => molecules[i]);
+      const scaffoldMols = scaffold.molIndices.map(i => molecules[i]).filter((m): m is Molecule => !!m);
       const restSet = new Set(scaffold.molIndices);
       const restMols = molecules.filter((_, i) => !restSet.has(i));
       const endpoints = availableEndpoints.map(ep => {
@@ -556,6 +659,81 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
          ═══════════════════════════════════════════════ */}
       {subTab === 'structure' && (
         <>
+          {(fragments.length > 0 || substructureFilter.trim().length > 0) && (
+            <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] uppercase tracking-wider font-medium text-[var(--text2)]">
+                  Clickable Fragments (Median Objective Shift)
+                </span>
+                {substructureFilter.trim().length > 0 && onSetSubstructureFilter && (
+                  <button
+                    type="button"
+                    onClick={() => onSetSubstructureFilter('')}
+                    className="h-6 px-2.5 rounded-md text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)] border border-[var(--status-warn)]/30 hover:opacity-85 transition-opacity"
+                  >
+                    Clear workspace filter
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {fragments.map((f) => {
+                  const active = selectedFragId === f.def.id;
+                  const isFiltered = substructureFilter === f.def.smarts;
+                  return (
+                    <button
+                      key={f.def.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedFragId((prev) => (prev === f.def.id ? null : f.def.id))}
+                      className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium border transition-colors ${
+                        active || isFiltered
+                          ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--text-heading)]'
+                          : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--border-10)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      <span>{f.def.label}</span>
+                      <span className="font-mono text-[10px] opacity-75">{f.indices.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {activeFragment && (
+                <div className="pt-2 border-t border-[var(--border-5)] flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeFragmentShifts.map((shift) => {
+                      const color = shift.favorable === null
+                        ? 'var(--text2)'
+                        : shift.favorable ? 'var(--status-pass)' : 'var(--status-fail)';
+                      return (
+                        <div
+                          key={shift.key}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--bg)] border border-[var(--border-5)] text-[11px]"
+                          title={`With ${activeFragment.def.label}: median ${shift.medianIn?.toFixed(2) ?? '—'} (n=${shift.nIn}) vs without: ${shift.medianOut?.toFixed(2) ?? '—'} (n=${shift.nOut})`}
+                        >
+                          <span className="text-[var(--text2)]">{ADMET_AI_PROPERTY_META[shift.key]?.label ?? shift.key}</span>
+                          <span className="font-mono font-semibold tabular-nums" style={{ color }}>
+                            Δ {formatDelta(shift.delta)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {onSetSubstructureFilter && (
+                    <button
+                      type="button"
+                      onClick={() => onSetSubstructureFilter(
+                        substructureFilter === activeFragment.def.smarts ? '' : activeFragment.def.smarts,
+                      )}
+                      className="h-7 px-3 rounded-md text-[11px] font-medium bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 transition-opacity whitespace-nowrap"
+                    >
+                      {substructureFilter === activeFragment.def.smarts ? 'Clear filter' : `Filter workspace (${activeFragment.indices.length})`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
             {scaffolds.map((s, idx) => {
               const isSelected = s.smiles === selectedScaffold;
@@ -658,6 +836,191 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
             </div>
           )}
         </>
+      )}
+
+      {/* ═══════════════════════════════════════════════
+           MMP & R-GROUPS tab — Client-side Matched Molecular Pairs
+         ═══════════════════════════════════════════════ */}
+      {subTab === 'mmp' && (
+        <div className="space-y-4">
+          {mmpLoading ? (
+            <div className="flex items-center justify-center py-12 gap-2 text-[12px] text-[var(--text2)]">
+              <div className="w-4 h-4 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <span>Computing single-cut matched molecular pairs…</span>
+            </div>
+          ) : !mmpResult || mmpResult.pairs.length === 0 ? (
+            <div className="p-6 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-center text-[12px] text-[var(--text2)]">
+              No single-cut matched molecular pairs found in this set. Load a congeneric analog series sharing a common core to inspect R-group swaps and Δ shifts.
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3 flex-wrap p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg">
+                <div className="flex items-center gap-4 text-[12px] flex-wrap">
+                  <div>
+                    <span className="text-[var(--text2)] mr-1.5">Matched pairs:</span>
+                    <span className="font-mono font-semibold text-[var(--text-heading)]">{mmpResult.pairs.length}</span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text2)] mr-1.5">Pareto-dominating:</span>
+                    <span className="font-mono font-semibold text-[var(--status-pass)]">
+                      {mmpResult.pairs.filter((p) => p.outcome === 'dominating').length}
+                    </span>
+                  </div>
+                  {mmpResult.capped && (
+                    <span className="text-[11px] text-[var(--status-warn)]">First {mmpResult.analyzedCount} molecules analyzed</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-5)]">
+                    {(['pairs', 'swaps'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={mmpMode === mode}
+                        onClick={() => setMmpMode(mode)}
+                        className={`h-6 px-2.5 rounded-md text-[11px] font-medium transition-colors ${
+                          mmpMode === mode
+                            ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                            : 'text-[var(--text2)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {mode === 'pairs' ? 'Pairs' : 'Top swaps'}
+                      </button>
+                    ))}
+                  </div>
+                  {mmpMode === 'pairs' && (
+                    <button
+                      type="button"
+                      aria-pressed={mmpDominatingOnly}
+                      onClick={() => setMmpDominatingOnly((v) => !v)}
+                      className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors ${
+                        mmpDominatingOnly
+                          ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/40 text-[var(--status-pass)]'
+                          : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      Dominating only
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {mmpMode === 'pairs' ? (
+                <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-x-auto">
+                  <table className="min-w-full text-left border-collapse text-[11px]">
+                    <thead>
+                      <tr className="border-b border-[var(--border-10)] text-[10px] uppercase tracking-wider text-[var(--text2)]">
+                        <th className="px-2 py-2 font-medium whitespace-nowrap">Pair</th>
+                        <th className="px-2 py-2 font-medium whitespace-nowrap">Swap (R1 → R2)</th>
+                        {paretoObjectives.map((obj) => (
+                          <th key={obj.key} className="px-1.5 py-2 font-medium text-right whitespace-nowrap">
+                            Δ {ADMET_AI_PROPERTY_META[obj.key]?.label ?? obj.key}
+                          </th>
+                        ))}
+                        <th className="px-2 py-2 font-medium text-right whitespace-nowrap">Outcome</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredMmpPairs.length === 0 ? (
+                        <tr>
+                          <td colSpan={3 + paretoObjectives.length} className="p-6 text-center text-[var(--text2)]">
+                            No Pareto-dominating transformations match the current filter.
+                          </td>
+                        </tr>
+                      ) : filteredMmpPairs.slice(0, 80).map((pair) => {
+                        const style = MMP_OUTCOME_STYLE[pair.outcome];
+                        return (
+                          <tr
+                            key={`${pair.fromIdx}-${pair.toIdx}-${pair.coreSmiles}`}
+                            onClick={() => onComparePair?.(pair.fromIdx, pair.toIdx)}
+                            className={`border-b border-[var(--border-5)]/60 transition-colors ${
+                              onComparePair ? 'cursor-pointer hover:bg-[var(--surface2)]/60' : ''
+                            }`}
+                            title={onComparePair ? 'Click to compare side-by-side' : pair.coreSmiles}
+                          >
+                            <td className="px-2 py-2 whitespace-nowrap font-medium text-[var(--text-heading)]">
+                              {pair.fromName} <span className="text-[var(--text2)] mx-0.5">→</span> {pair.toName}
+                            </td>
+                            <td className="px-2 py-2 font-mono text-[10px] text-[var(--text2)] max-w-[130px] truncate" title={`${pair.rFrom} → ${pair.rTo}`}>
+                              {pair.rFrom} <span className="text-[var(--text)] mx-0.5">→</span> {pair.rTo}
+                            </td>
+                            {paretoObjectives.map((obj) => {
+                              const d = pair.deltas[obj.key];
+                              const hasD = d !== undefined && Number.isFinite(d);
+                              const good = hasD && Math.abs(d) > 1e-6 && (obj.direction === 'max' ? d > 0 : d < 0);
+                              const bad = hasD && Math.abs(d) > 1e-6 && !good;
+                              return (
+                                <td
+                                  key={obj.key}
+                                  className="px-1.5 py-2 text-right font-mono tabular-nums whitespace-nowrap"
+                                  style={{ color: good ? 'var(--status-pass)' : bad ? 'var(--status-fail)' : 'var(--text2)' }}
+                                >
+                                  {formatDelta(d)}
+                                </td>
+                              );
+                            })}
+                            <td className="px-2 py-2 text-right whitespace-nowrap">
+                              <span
+                                className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                style={{ color: style.color, backgroundColor: style.bg }}
+                              >
+                                {style.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-x-auto">
+                  <table className="min-w-full text-left border-collapse text-[11px]">
+                    <thead>
+                      <tr className="border-b border-[var(--border-10)] text-[10px] uppercase tracking-wider text-[var(--text2)]">
+                        <th className="p-2.5 font-medium whitespace-nowrap">Swap (R1 → R2)</th>
+                        <th className="p-2.5 font-medium text-right whitespace-nowrap">Pairs</th>
+                        <th className="p-2.5 font-medium text-right whitespace-nowrap">Dominating</th>
+                        {paretoObjectives.map((obj) => (
+                          <th key={obj.key} className="p-2.5 font-medium text-right whitespace-nowrap">
+                            Med Δ {ADMET_AI_PROPERTY_META[obj.key]?.label ?? obj.key}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mmpResult.transformations.slice(0, 50).map((t) => (
+                        <tr key={`${t.rFrom}>>${t.rTo}`} className="border-b border-[var(--border-5)]/60">
+                          <td className="p-2.5 font-mono text-[10px] text-[var(--text)] max-w-[280px] truncate" title={`${t.rFrom} → ${t.rTo}`}>
+                            {t.rFrom} <span className="text-[var(--text2)] mx-0.5">→</span> {t.rTo}
+                          </td>
+                          <td className="p-2.5 text-right font-mono tabular-nums text-[var(--text-heading)]">{t.count}</td>
+                          <td className="p-2.5 text-right font-mono tabular-nums text-[var(--status-pass)]">{t.dominatingCount}</td>
+                          {paretoObjectives.map((obj) => {
+                            const d = t.medianDeltas[obj.key];
+                            const hasD = d !== undefined && Number.isFinite(d);
+                            const good = hasD && Math.abs(d) > 1e-6 && (obj.direction === 'max' ? d > 0 : d < 0);
+                            const bad = hasD && Math.abs(d) > 1e-6 && !good;
+                            return (
+                              <td
+                                key={obj.key}
+                                className="p-2.5 text-right font-mono tabular-nums whitespace-nowrap"
+                                style={{ color: good ? 'var(--status-pass)' : bad ? 'var(--status-fail)' : 'var(--text2)' }}
+                              >
+                                {formatDelta(d)}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       {/* ═══════════════════════════════════════════════
