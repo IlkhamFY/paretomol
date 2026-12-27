@@ -3,6 +3,7 @@ import { Pause, Play, RotateCcw, Layers } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { isStrictOfflineMode } from '../utils/privacy';
 import type { Mol3DViewerHandle } from '../utils/rdkitTypes';
+import { fetchConformer, peekConformer } from '../utils/conformerCache';
 
 type StyleMode = 'ballstick' | 'stick' | 'sphere';
 
@@ -20,24 +21,6 @@ interface Mol3DViewerProps {
   frameless?: boolean;
   hideControls?: boolean;
   initialStyle?: StyleMode;
-}
-
-const sdfCache = new Map<string, { sdf: string; is3D: boolean }>();
-
-function canonicalizeSmiles(smiles: string): string {
-  if (!window.RDKitModule) return smiles;
-  try {
-    const mol = window.RDKitModule.get_mol(smiles);
-    if (!mol || !mol.is_valid()) {
-      mol?.delete();
-      return smiles;
-    }
-    const canonical = mol.get_smiles();
-    mol.delete();
-    return canonical || smiles;
-  } catch {
-    return smiles;
-  }
 }
 
 function applyMolStyle(viewer: Mol3DViewerHandle, mode: StyleMode) {
@@ -165,66 +148,21 @@ export default function Mol3DViewer({
     }
 
     async function load() {
-      const canonical = canonicalizeSmiles(smiles);
-      const cached = sdfCache.get(canonical);
-      if (cached) {
-        await Promise.resolve();
-        if (cancelled) return;
-        setErrorMsg('');
-        setIs3D(cached.is3D);
-        render(cached.sdf, dm);
-        return;
-      }
-
+      const cached = peekConformer(smiles);
       await Promise.resolve();
       if (cancelled) return;
-      setStatus('loading');
       setErrorMsg('');
+      if (!cached) setStatus('loading');
 
-      try {
-        const resp = await fetch(
-          'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF?record_type=3d',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `smiles=${encodeURIComponent(canonical)}`,
-          },
-        );
-
-        if (cancelled) return;
-
-        if (!resp.ok) {
-          const resp2d = await fetch(
-            'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF',
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: `smiles=${encodeURIComponent(canonical)}`,
-            },
-          );
-          if (!resp2d.ok) {
-            setStatus('error');
-            setErrorMsg('3D conformer unavailable');
-            return;
-          }
-          const sdf2d = await resp2d.text();
-          if (cancelled) return;
-          sdfCache.set(canonical, { sdf: sdf2d, is3D: false });
-          setIs3D(false);
-          render(sdf2d, dm);
-          return;
-        }
-
-        const sdf = await resp.text();
-        if (cancelled) return;
-        sdfCache.set(canonical, { sdf, is3D: true });
-        setIs3D(true);
-        render(sdf, dm);
-      } catch {
-        if (cancelled) return;
+      const conformer = cached ?? (await fetchConformer(smiles));
+      if (cancelled) return;
+      if (!conformer) {
         setStatus('error');
-        setErrorMsg('Network error loading 3D');
+        setErrorMsg('3D conformer unavailable');
+        return;
       }
+      setIs3D(conformer.is3D);
+      render(conformer.sdf, dm);
     }
 
     void load();
@@ -283,7 +221,7 @@ export default function Mol3DViewer({
       } ${className}`}
       style={{ height }}
     >
-      {status === 'loading' && (
+      {status === 'loading' && !frameless && (
         <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'skeleton-shimmer'}`}>
           <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-5)]">
             <div className="w-3 h-3 border-[1.5px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
@@ -291,14 +229,14 @@ export default function Mol3DViewer({
           </div>
         </div>
       )}
-      {status === 'error' && (
+      {status === 'error' && !frameless && (
         <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'bg-[var(--bg-deep)]'}`}>
           <span className="text-[10px] text-[var(--text2)]">{errorMsg || '3D unavailable'}</span>
         </div>
       )}
       <div
         ref={containerRef}
-        className={`w-full h-full transition-opacity ${frameless ? 'duration-500' : 'duration-300'} ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`}
+        className={`w-full h-full transition-opacity ${frameless ? 'duration-700 ease-out' : 'duration-300'} ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         style={{ position: 'relative' }}
       />
       {status === 'ready' && !hideControls && (
