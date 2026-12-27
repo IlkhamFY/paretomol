@@ -1,21 +1,30 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getAdmetAIEndpoint } from '../admetAI';
+import { getAdmetAIEndpoint, PRIMARY_ADMET_KEYS } from '../admetAI';
 import {
   ADMET_BACKEND_STORAGE_KEY,
+  ADMET_CACHE_BACKEND_KEY,
   buildAdmetPredictBody,
+  cacheMatchesBackend,
   getAdmetBackend,
   getKermtEndpoint,
+  heatmapEndpointsForSources,
+  HYBRID_ADMET_AI_FILL_COUNT,
   KERMT_BACKBONE_MESSAGE,
   KERMT_DEFAULT_ENDPOINT,
   KERMT_ENDPOINT_STORAGE_KEY,
   KERMT_ORAL_PROFILE_TASKS,
   KermtNoPropertyError,
   mapKermtPredictResponse,
+  mergeHybridPredictions,
   propertyKeysForDisplay,
+  restoreCachedPredictions,
   setAdmetBackend,
   setKermtEndpoint,
+  shouldShowRadar,
+  summarizeRisk,
+  writePredictionCache,
 } from '../admetBackend';
-import { predictWithKermt } from '../kermt';
+import { predictHybrid, predictWithKermt } from '../kermt';
 
 function installStorage() {
   const store = new Map<string, string>();
@@ -32,26 +41,31 @@ afterEach(() => {
 });
 
 describe('ADMET backend selector', () => {
-  it('defaults to ADMET-AI and keeps that endpoint independent of KERMT', () => {
+  it('defaults to ParetoADMET hybrid and keeps endpoints independent', () => {
     installStorage();
-    expect(getAdmetBackend()).toBe('admet-ai');
+    expect(getAdmetBackend()).toBe('hybrid');
     expect(getAdmetAIEndpoint()).toBe('https://ilkhamfy-admet-ai-api.hf.space');
     expect(getKermtEndpoint()).toBe(KERMT_DEFAULT_ENDPOINT);
+    expect(HYBRID_ADMET_AI_FILL_COUNT).toBe(38);
 
-    setAdmetBackend('kermt');
+    setAdmetBackend('paretoadmet');
     setKermtEndpoint('https://example.test/kermt/');
-    expect(getAdmetBackend()).toBe('kermt');
+    expect(getAdmetBackend()).toBe('paretoadmet');
     expect(getKermtEndpoint()).toBe('https://example.test/kermt');
-    expect(localStorage.getItem(ADMET_BACKEND_STORAGE_KEY)).toBe('kermt');
+    expect(localStorage.getItem(ADMET_BACKEND_STORAGE_KEY)).toBe('paretoadmet');
     expect(localStorage.getItem(KERMT_ENDPOINT_STORAGE_KEY)).toBe('https://example.test/kermt');
     expect(localStorage.getItem('admetai_endpoint')).toBeNull();
     expect(getAdmetAIEndpoint()).toBe('https://ilkhamfy-admet-ai-api.hf.space');
   });
 
-  it('treats any stored value other than kermt as ADMET-AI', () => {
+  it('maps a stored kermt backend to ParetoADMET 4-oral and keeps an explicit ADMET-AI choice', () => {
     const store = installStorage();
-    store.set(ADMET_BACKEND_STORAGE_KEY, 'chemprop');
+    store.set(ADMET_BACKEND_STORAGE_KEY, 'kermt');
+    expect(getAdmetBackend()).toBe('paretoadmet');
+    store.set(ADMET_BACKEND_STORAGE_KEY, 'admet-ai');
     expect(getAdmetBackend()).toBe('admet-ai');
+    store.set(ADMET_BACKEND_STORAGE_KEY, 'chemprop');
+    expect(getAdmetBackend()).toBe('hybrid');
   });
 });
 
@@ -187,34 +201,180 @@ describe('KERMT oral-profile client', () => {
   });
 });
 
+describe('hybrid merge and source attribution', () => {
+  const molecules = [{ name: 'ethanol', smiles: 'CCO' }];
+  const pareto = [{
+    name: 'ethanol',
+    smiles: 'CCO',
+    HIA_Hou: 0.91,
+    BBB_Martins: 0.12,
+    Pgp_Broccatelli: 0.04,
+    Bioavailability_Ma: 0.77,
+  }];
+  const admet = [{
+    name: 'ethanol',
+    smiles: 'CCO',
+    HIA_Hou: 0.55,
+    BBB_Martins: 0.44,
+    Pgp_Broccatelli: 0.33,
+    Bioavailability_Ma: 0.22,
+    hERG: 0.18,
+    Caco2_Wang: -4.7,
+    SA_Score: 2.1,
+  }];
+
+  it('lets ParetoADMET lead on the four oral endpoints and ADMET-AI fill the rest', () => {
+    const merged = mergeHybridPredictions(molecules, pareto, admet);
+    expect(merged.results[0].HIA_Hou).toBe(0.91);
+    expect(merged.results[0].BBB_Martins).toBe(0.12);
+    expect(merged.results[0].hERG).toBe(0.18);
+    expect(merged.results[0].Caco2_Wang).toBe(-4.7);
+    expect(merged.sources[0].HIA_Hou).toBe('paretoadmet');
+    expect(merged.sources[0].hERG).toBe('admet-ai');
+    expect(merged.sources[0].Caco2_Wang).toBe('admet-ai');
+    expect(merged.warnings).toEqual([]);
+  });
+
+  it('keeps ADMET-AI oral values when ParetoADMET fails', () => {
+    const merged = mergeHybridPredictions(molecules, null, admet, { pareto: 'timeout' });
+    expect(merged.paretoOk).toBe(false);
+    expect(merged.admetOk).toBe(true);
+    expect(merged.results[0].HIA_Hou).toBe(0.55);
+    expect(merged.sources[0].HIA_Hou).toBe('admet-ai');
+    expect(merged.warnings[0]).toMatch(/ParetoADMET was unavailable/);
+  });
+
+  it('keeps ParetoADMET oral values when ADMET-AI fails', () => {
+    const merged = mergeHybridPredictions(molecules, pareto, null, { admet: 'offline' });
+    expect(merged.results[0].HIA_Hou).toBe(0.91);
+    expect(merged.results[0]).not.toHaveProperty('hERG');
+    expect(merged.sources[0].HIA_Hou).toBe('paretoadmet');
+    expect(merged.warnings.some(w => /ADMET-AI was unavailable/.test(w))).toBe(true);
+  });
+
+  it('queries both Spaces and still returns a partial table if one fails', async () => {
+    installStorage();
+    setKermtEndpoint('https://example.test/pareto');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('pareto')) {
+        return {
+          ok: true,
+          json: async () => ({ results: pareto, task_heads: true }),
+          text: async (): Promise<string> => '',
+        };
+      }
+      return {
+        ok: false,
+        status: 503,
+        text: async () => 'sleeping',
+        json: async () => ({}),
+      };
+    }));
+
+    const merged = await predictHybrid(molecules);
+    expect(merged.paretoOk).toBe(true);
+    expect(merged.admetOk).toBe(false);
+    expect(merged.results[0].Bioavailability_Ma).toBe(0.77);
+    expect(merged.sources[0].Bioavailability_Ma).toBe('paretoadmet');
+  });
+});
+
 describe('property column selection', () => {
-  const admetKeys = ['hERG', 'Caco2_Wang'] as const;
+  const admetKeys = ['hERG', 'Caco2_Wang', 'HIA_Hou'] as const;
   const meta = {
     hERG: { category: 'toxicity' },
     Caco2_Wang: { category: 'absorption' },
+    HIA_Hou: { category: 'absorption' },
   };
 
-  it('keeps the ADMET-AI column set on the default backend', () => {
+  it('keeps the ADMET-AI column set on the ADMET-AI backend', () => {
     expect(propertyKeysForDisplay('admet-ai', [{ kinetic_logSaq: 1 }], 'all', admetKeys, meta))
-      .toEqual(['hERG', 'Caco2_Wang']);
+      .toEqual(['hERG', 'Caco2_Wang', 'HIA_Hou']);
     expect(propertyKeysForDisplay('admet-ai', [], 'toxicity', admetKeys, meta))
       .toEqual(['hERG']);
   });
 
-  it('shows only returned KERMT keys', () => {
+  it('leads hybrid columns with ParetoADMET oral keys', () => {
     expect(propertyKeysForDisplay(
-      'kermt',
+      'hybrid',
+      [{ HIA_Hou: 0.9, hERG: 0.2, Caco2_Wang: -4.7 }],
+      'all',
+      admetKeys,
+      meta,
+    )).toEqual(['HIA_Hou', 'hERG', 'Caco2_Wang']);
+  });
+
+  it('shows only returned ParetoADMET keys', () => {
+    expect(propertyKeysForDisplay(
+      'paretoadmet',
       [{ kinetic_logSaq: -1 }, { kinetic_logSaq: -2, hERG: 0.4 }],
       'all',
       admetKeys,
       meta,
     )).toEqual(['kinetic_logSaq', 'hERG']);
     expect(propertyKeysForDisplay(
-      'kermt',
+      'paretoadmet',
       [{ kinetic_logSaq: -1, hERG: 0.4 }],
       'toxicity',
       admetKeys,
       meta,
     )).toEqual(['hERG']);
+  });
+});
+
+describe('drawer honesty helpers', () => {
+  it('hides the radar when fewer than three axes are present', () => {
+    expect(shouldShowRadar({ HIA_Hou: 0.9, BBB_Martins: 0.2 })).toBe(false);
+    expect(shouldShowRadar({ HIA_Hou: 0.9, BBB_Martins: 0.2, hERG: 0.1 })).toBe(true);
+  });
+
+  it('does not call a molecule low risk when toxicity endpoints were not evaluated', () => {
+    const oralOnly = summarizeRisk({ HIA_Hou: 0.92, BBB_Martins: 0.1, Pgp_Broccatelli: 0.05, Bioavailability_Ma: 0.8 });
+    expect(oralOnly.evaluatedToxicity).toBe(false);
+    expect(oralOnly.level).toBe('unevaluated');
+
+    const withTox = summarizeRisk({ hERG: 0.1, AMES: 0.1, DILI: 0.1, ClinTox: 0.1, HIA_Hou: 0.9 });
+    expect(withTox.evaluatedToxicity).toBe(true);
+    expect(withTox.level).toBe('low');
+  });
+
+  it('offers ADMET-AI heatmap endpoints only for ADMET-AI sourced columns', () => {
+    expect(heatmapEndpointsForSources(
+      { hERG: 0.2, HIA_Hou: 0.9 },
+      { hERG: 'admet-ai', HIA_Hou: 'paretoadmet' },
+      ['hERG', 'HIA_Hou', 'AMES'],
+    )).toEqual(['hERG']);
+  });
+});
+
+describe('cache backend isolation', () => {
+  it('does not restore customProps written by a different backend', () => {
+    installStorage();
+    const molecules = [{
+      smiles: 'CCO',
+      customProps: { HIA_Hou: 0.55, hERG: 0.2 },
+    }];
+    writePredictionCache('admet-ai', { CCO: { HIA_Hou: 'admet-ai', hERG: 'admet-ai' } });
+    expect(cacheMatchesBackend('hybrid')).toBe(false);
+    expect(restoreCachedPredictions(molecules, 'hybrid')).toBeNull();
+
+    const restored = restoreCachedPredictions(molecules, 'admet-ai');
+    expect(restored?.predictions.get('CCO')).toEqual({ HIA_Hou: 0.55, hERG: 0.2 });
+    expect(restored?.sources.get('CCO')?.hERG).toBe('admet-ai');
+    expect(localStorage.getItem(ADMET_CACHE_BACKEND_KEY)).toBe('admet-ai');
+  });
+
+  it('restores hybrid sources so oral columns stay attributed to ParetoADMET', () => {
+    installStorage();
+    writePredictionCache('hybrid', {
+      CCO: { HIA_Hou: 'paretoadmet', hERG: 'admet-ai' },
+    });
+    const restored = restoreCachedPredictions(
+      [{ smiles: 'CCO', customProps: { HIA_Hou: 0.91, hERG: 0.2, pChEMBL: 7.1 } }],
+      'hybrid',
+    );
+    expect(restored?.predictions.get('CCO')).toEqual({ HIA_Hou: 0.91, hERG: 0.2 });
+    expect(restored?.sources.get('CCO')).toEqual({ HIA_Hou: 'paretoadmet', hERG: 'admet-ai' });
+    expect(PRIMARY_ADMET_KEYS.includes('HIA_Hou')).toBe(true);
   });
 });

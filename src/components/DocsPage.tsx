@@ -157,12 +157,13 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       },
       {
         id: 'tab-admet',
-        q: 'ADMET — how do the predictions work?',
+        q: 'ParetoADMET — how do the predictions work?',
         a: (
           <>
-            <p>ADMET predictions are powered by <strong>ADMET-AI</strong> (Swanson et al., <em>Bioinformatics</em> 2024) — Chemprop D-MPNN graph neural network models trained on TDC benchmark datasets, ranked #1 on the Therapeutics Data Commons leaderboard.</p>
-            <p className="mt-2">The models run on a <strong>self-hosted FastAPI service deployed on HuggingFace Spaces</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">ilkhamfy-admet-ai-api.hf.space</code>). Your SMILES are sent to this endpoint; no data is stored. On first use the Space may need ~30 seconds to cold-start.</p>
-            <p className="mt-2"><strong>41 endpoints are predicted</strong> across 5 ADMET categories:</p>
+            <p>The default model is <strong>ParetoADMET</strong> hybrid mode. A full fine-tune of <code className="bg-[var(--surface2)] px-1 rounded text-[11px]">nvidia/NV-KERMT-70M-v2-1</code> serves four oral endpoints (HIA, BBB, Pgp, bioavailability) from <code className="bg-[var(--surface2)] px-1 rounded text-[11px]">ilkhamfy-peppareto-api.hf.space</code>. ADMET-AI fills the other 38 endpoints until the 22-endpoint ParetoADMET Space launches. That live Space currently serves only the four oral tasks.</p>
+            <p className="mt-2"><strong>ADMET-AI</strong> (Swanson et al., <em>Bioinformatics</em> 2024) remains available as a Chemprop D-MPNN option — graph neural network models trained on TDC benchmark datasets.</p>
+            <p className="mt-2">The ADMET-AI models run on a <strong>self-hosted FastAPI service deployed on HuggingFace Spaces</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">ilkhamfy-admet-ai-api.hf.space</code>). Your SMILES are sent to these endpoints; no data is stored. On first use a Space may need ~30 seconds to cold-start.</p>
+            <p className="mt-2"><strong>41 TDC endpoints</strong> are covered across 5 ADMET categories:</p>
             <ul className="list-disc pl-5 mt-2 space-y-0.5 text-[12px]">
               <li><strong>Absorption</strong> — Caco-2, HIA, Pgp inhibitor, bioavailability, aqueous solubility, lipophilicity, PAMPA, hydration ΔG</li>
               <li><strong>Distribution</strong> — BBB penetration, plasma protein binding (PPBR), volume of distribution (VDss)</li>
@@ -172,7 +173,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
             </ul>
             <p className="mt-2">Classification endpoints output <strong>predicted probability (0–1)</strong>; regression endpoints output the raw value in the given unit. Color-coding: green = safe direction, amber = borderline, red = concern.</p>
             <p className="mt-2">After prediction, all 41 values are available as Pareto objectives, filter ranges, and Scoring weights throughout the app.</p>
-            <p className="mt-2">The model menu can also target <strong>KERMT</strong> (<code className="bg-[var(--surface2)] px-1 rounded text-[11px]">nvidia/NV-KERMT-70M-v2-1</code>). That release is a pretrained graph-transformer backbone and does not predict these 41 endpoints. <code className="bg-[var(--surface2)] px-1 rounded text-[11px]">training/kermt-admet</code> fine-tunes task heads for the oral profile (HIA, BBB, Pgp, bioavailability). KERMT calls the hosted Space by default, and the URL field is an optional override for your own Space. The probabilities it returns are added to the Pareto set under those names. The ADMET-AI endpoint, including a personal Space, is left unchanged.</p>
+            <p className="mt-2">The model menu offers <strong>ParetoADMET (default)</strong> hybrid mode, <strong>ParetoADMET (4 oral)</strong>, and <strong>ADMET-AI</strong>. Endpoint overrides in localStorage still apply to each Space independently. Classification scores are probabilities in [0, 1].</p>
           </>
         ),
       },
