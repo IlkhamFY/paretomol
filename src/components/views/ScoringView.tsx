@@ -30,7 +30,7 @@ const PROP_SHORT: Record<string, string> = {
 };
 
 const PROP_UNIT: Record<string, string> = {
-  MW: 'Da', LogP: '', HBD: '', HBA: '', TPSA: 'A\u00B2', RotBonds: '',
+  MW: 'Da', LogP: '', HBD: '', HBA: '', TPSA: 'Å²', RotBonds: '',
 };
 
 /* ─── SVG helpers ──────────────────────────────────────────────── */
@@ -107,9 +107,14 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
         if (term < bestTerm) { bestTerm = term; }
       });
 
-      // ADMET Chebyshev terms: fixed [0,1] scale; invert=true means higher raw val = better = inverted to lower
+      // ADMET Chebyshev terms: fixed [0,1] scale; never impute missing values as 0 (0% risk!).
+      const missingAdmet: string[] = [];
       activeAdmet.forEach(d => {
-        const raw = (m.customProps?.[d.key] ?? 0) as number;
+        const raw = m.customProps?.[d.key];
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+          missingAdmet.push(d.label);
+          return;
+        }
         const val = d.invert ? 1 - raw : raw;
         const term = admetWeights[d.key] * val; // utopia=0, nadir=1, range=1
         terms[d.key] = term;
@@ -117,7 +122,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
         if (term < bestTerm) { bestTerm = term; }
       });
 
-      return { idx: i, mol: m, score: maxTerm, terms, worstKey, bestKey: '' };
+      return { idx: i, mol: m, score: maxTerm, terms, worstKey, bestKey: '', missingAdmet };
     }).sort((a, b) => a.score - b.score);
   }, [molecules, weights, admetWeights]);
 
@@ -260,6 +265,14 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                   <span className="text-[12px] font-medium text-[var(--text-heading)] truncate">{r.mol.name}</span>
                   {r.mol.paretoRank === 1 && (
                     <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+                  )}
+                  {r.missingAdmet.length > 0 && (
+                    <span
+                      className="shrink-0 text-[9px] text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/30 px-1.5 py-0.5 rounded"
+                      title={`Missing ADMET endpoints excluded from score: ${r.missingAdmet.join(', ')}`}
+                    >
+                      Missing: {r.missingAdmet.join(', ')}
+                    </span>
                   )}
                 </div>
                 {/* Score bar */}

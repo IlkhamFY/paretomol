@@ -11,10 +11,16 @@ export function compressPayload(payload: string): string {
   return LZString.compressToEncodedURIComponent(payload);
 }
 
-/** Decompress from URL query param; returns null on failure. */
+const MAX_COMPRESSED_CHARS = 100_000;
+const MAX_DECOMPRESSED_CHARS = 500_000;
+
+/** Decompress from URL query param; returns null on failure or oversized input. */
 export function decompressPayload(compressed: string): string | null {
+  if (!compressed || compressed.length > MAX_COMPRESSED_CHARS) return null;
   try {
-    return LZString.decompressFromEncodedURIComponent(compressed) || null;
+    const out = LZString.decompressFromEncodedURIComponent(compressed);
+    if (!out || out.length > MAX_DECOMPRESSED_CHARS) return null;
+    return out;
   } catch {
     return null;
   }

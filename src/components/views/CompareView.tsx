@@ -450,7 +450,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
                 <span className={`w-24 text-right ${r1?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
                   {r1?.pass ? 'Pass' : `Fail (${r1?.violations})`}
                 </span>
-                <span className="text-[var(--text2)] truncate px-4">{(fdef as any).label}</span>
+                <span className="text-[var(--text2)] truncate px-4">{fdef.label}</span>
                 <span className={`w-24 text-left ${r2?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
                   {r2?.pass ? 'Pass' : `Fail (${r2?.violations})`}
                 </span>

@@ -6,17 +6,21 @@ import { computeSelfiesTEDMatrix } from '../../utils/selfies';
 const MATRIX_LIMIT = 50;
 
 function lerpColor(t: number): string {
-  // Blue (low) → purple (mid) → amber (high)
-  if (t <= 0) return '#3b82f6';
-  if (t >= 1) return '#eab308';
-  const r = Math.round(59 + (234 - 59) * t);
-  const g = Math.round(130 + (179 - 130) * t);
-  const b = Math.round(246 + (8 - 246) * t);
+  // On-theme neutral paper/slate → deep sage-teal sequential palette (WCAG-safe)
+  const clamped = Math.max(0, Math.min(1, t));
+  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const low = isDark ? [38, 37, 35] : [242, 241, 238];
+  const high = isDark ? [45, 138, 126] : [47, 94, 78];
+  const r = Math.round(low[0] + (high[0] - low[0]) * clamped);
+  const g = Math.round(low[1] + (high[1] - low[1]) * clamped);
+  const b = Math.round(low[2] + (high[2] - low[2]) * clamped);
   return `rgb(${r},${g},${b})`;
 }
 
 function contrastText(t: number): string {
-  return t > 0.55 ? 'var(--bg)' : 'var(--text)';
+  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  if (isDark) return t > 0.45 ? '#FFFFFF' : '#E8E6E3';
+  return t > 0.5 ? '#FFFFFF' : '#1A1918';
 }
 
 /** Top similar pairs list for large datasets */
@@ -111,6 +115,7 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
                   const t = matrix[i][j];
                   const isDiag = i === j;
                   const isHover = hover?.i === i && hover?.j === j;
+                  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
                   return (
                     <td
                       key={j}
@@ -119,9 +124,10 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
                         width: cellSize, height: cellSize,
                         minWidth: cellSize, maxWidth: cellSize,
                         fontSize: fontSize,
-                        backgroundColor: isDiag ? 'rgb(168, 85, 247)' : lerpColor(t),
-                        color: isDiag ? '#fff' : contrastText(t),
-                        opacity: isHover ? 1 : 0.88,
+                        backgroundColor: isDiag ? (isDark ? 'rgb(34, 96, 88)' : 'rgb(31, 69, 58)') : lerpColor(t),
+                        color: isDiag ? '#FFFFFF' : contrastText(t),
+                        fontWeight: isDiag ? 600 : 400,
+                        opacity: isHover ? 1 : 0.92,
                         outline: isHover ? '2px solid var(--text)' : 'none',
                         outlineOffset: -1,
                         padding: 0,
@@ -169,18 +175,24 @@ const METRIC_DESCRIPTIONS: Record<SimilarityMetric, string> = {
 function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecule[]; onComparePair?: (i: number, j: number) => void }) {
   const n = molecules.length;
   const [metric, setMetric] = useState<SimilarityMetric>('tanimoto-r2');
-  const [tedMatrix, setTedMatrix] = useState<number[][] | null>(null);
-  const [tedLoading, setTedLoading] = useState(false);
-  const [tedError, setTedError] = useState<string | null>(null);
+  const [tedRetry, setTedRetry] = useState(0);
+  const [tedState, setTedState] = useState<{ key: string; matrix: number[][] | null; error: string | null } | null>(null);
+  const tedKey = useMemo(() => `${tedRetry}:${molecules.map((m) => m.smiles).join('|')}`, [molecules, tedRetry]);
+
   useEffect(() => {
     if (metric !== 'selfies-ted') return;
-    setTedMatrix(null); setTedLoading(true); setTedError(null);
-    computeSelfiesTEDMatrix(molecules).then(result => {
-      setTedLoading(false);
-      if ('error' in result) setTedError(result.error);
-      else setTedMatrix(result.matrix);
+    let cancelled = false;
+    computeSelfiesTEDMatrix(molecules).then((result) => {
+      if (cancelled) return;
+      if ('error' in result) setTedState({ key: tedKey, matrix: null, error: result.error });
+      else setTedState({ key: tedKey, matrix: result.matrix, error: null });
     });
-  }, [molecules, metric]);
+    return () => { cancelled = true; };
+  }, [molecules, metric, tedKey]);
+
+  const tedLoading = metric === 'selfies-ted' && tedState?.key !== tedKey;
+  const tedMatrix = metric === 'selfies-ted' && tedState?.key === tedKey ? tedState.matrix : null;
+  const tedError = metric === 'selfies-ted' && tedState?.key === tedKey ? tedState.error : null;
 
   const syncResult = useMemo(() => {
     if (metric === 'selfies-ted') return null;
@@ -194,12 +206,7 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
     : (syncResult?.diversity ?? 0);
 
   function retryTED() {
-    setTedMatrix(null); setTedLoading(true); setTedError(null);
-    computeSelfiesTEDMatrix(molecules).then(result => {
-      setTedLoading(false);
-      if ('error' in result) setTedError(result.error);
-      else setTedMatrix(result.matrix);
-    });
+    setTedRetry((n) => n + 1);
   }
 
   return (

@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { Molecule } from '../../utils/types';
 import { initRDKitCache, getMolSvg } from '../../utils/chem';
 import { useTheme } from '../../contexts/ThemeContext';
+import type { RDKitModule } from '../../utils/rdkitTypes';
 import { mannWhitneyU, sigStars } from '../../utils/stats';
 import { PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META, formatAdmetAIValue, getAdmetAICategoryColor } from '../../utils/admetAI';
+import { pruneMolblockKeepingAtoms } from '../../utils/molblock';
 
 /* ═══════════════════════════════════════════════════════
    Types
@@ -107,7 +109,7 @@ function scalableSvg(svg: string): string {
     .replace(/<svg /, `<svg viewBox='0 0 ${w} ${h}' `);
 }
 
-function getThemedScaffoldSvg(smiles: string, RDKit: any): string {
+function getThemedScaffoldSvg(smiles: string, RDKit: RDKitModule): string {
   try {
     const mol = RDKit.get_mol(smiles);
     if (mol && mol.is_valid()) {
@@ -192,23 +194,11 @@ async function extractScaffolds(molecules: Molecule[]): Promise<ScaffoldInfo[]> 
           }
 
           if (alive.size > 0 && alive.size < nAtoms) {
-            const oldToNew = new Map<number, number>();
-            let newIdx = 0;
-            for (let a = 0; a < nAtoms; a++) { if (alive.has(a)) { oldToNew.set(a, newIdx); newIdx++; } }
-            const newAtomLines = Array.from({ length: nAtoms }, (_, a) => a).filter(a => alive.has(a)).map(a => lines[4 + a]);
-            const newBondLines: string[] = [];
-            for (let b = 0; b < nBonds; b++) {
-              const bline = lines[bondStart + b];
-              const a1 = parseInt(bline.substring(0, 3).trim()) - 1;
-              const a2 = parseInt(bline.substring(3, 6).trim()) - 1;
-              if (alive.has(a1) && alive.has(a2)) {
-                newBondLines.push(String(oldToNew.get(a1)! + 1).padStart(3) + String(oldToNew.get(a2)! + 1).padStart(3) + bline.substring(6));
-              }
+            const newMolblock = pruneMolblockKeepingAtoms(molblock, alive);
+            if (newMolblock) {
+              const scaffMol = RDKit.get_mol(newMolblock);
+              if (scaffMol && scaffMol.is_valid()) { scaffoldSmiles = scaffMol.get_smiles(); scaffMol.delete(); }
             }
-            const newCounts = String(newIdx).padStart(3) + String(newBondLines.length).padStart(3) + countsLine.substring(6);
-            const newMolblock = [lines[0], lines[1], lines[2], newCounts, ...newAtomLines, ...newBondLines, 'M  END', ''].join('\n');
-            const scaffMol = RDKit.get_mol(newMolblock);
-            if (scaffMol && scaffMol.is_valid()) { scaffoldSmiles = scaffMol.get_smiles(); scaffMol.delete(); }
           } else if (alive.size === nAtoms) {
             scaffoldSmiles = mol.get_smiles();
           }
@@ -244,9 +234,10 @@ function getVal(mol: Molecule, ep: string): number | null {
   return typeof v === 'number' ? v : null;
 }
 
-function DeltaBar({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(Math.abs(value) / max, 1) * 100 : 0;
+function DeltaBar({ value, max, isBadDirection }: { value: number; max: number; isBadDirection?: boolean }) {
+  const pct = max > 0 ? Math.min(Math.abs(value) / max, 1) * 50 : 0;
   const isPositive = value > 0;
+  const bad = isBadDirection ?? isPositive;
   return (
     <div className="flex-1 h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden relative">
       <div
@@ -254,7 +245,7 @@ function DeltaBar({ value, max }: { value: number; max: number }) {
         style={{
           width: `${pct}%`,
           left: isPositive ? '50%' : `${50 - pct}%`,
-          backgroundColor: isPositive ? '#ef4444' : '#22c55e',
+          backgroundColor: Math.abs(value) < 1e-4 ? 'var(--text2)' : bad ? '#ef4444' : '#22c55e',
           opacity: 0.7,
         }}
       />
@@ -373,8 +364,16 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
         if (sv.length < 2 || rv.length < 2) return { endpoint: ep, scaffoldMean: sm, restMean: rm, delta, p: 1, stars: '', fracAbove: 0, isLiability: false, category: cat };
         const { p } = mannWhitneyU(sv, rv);
         const cp = Math.min(p * nTests, 1);
-        const frac = sv.filter(v => v > 0.5).length / sv.length;
-        return { endpoint: ep, scaffoldMean: sm, restMean: rm, delta, p: cp, stars: sigStars(cp), fracAbove: frac, isLiability: frac >= 0.8 && cp < 0.05 && sm > rm, category: cat };
+        const isBinary = meta?.type === 'classification';
+        const frac = isBinary ? sv.filter(v => v > 0.5).length / sv.length : 0;
+        let isLiability = false;
+        if (isBinary && meta?.safeDir === 'low') {
+          isLiability = frac >= 0.8 && cp < 0.05 && sm > rm;
+        } else if (isBinary && meta?.safeDir === 'high') {
+          const fracLow = sv.filter(v => v < 0.5).length / sv.length;
+          isLiability = fracLow >= 0.8 && cp < 0.05 && sm < rm;
+        }
+        return { endpoint: ep, scaffoldMean: sm, restMean: rm, delta, p: cp, stars: sigStars(cp), fracAbove: frac, isLiability, category: cat };
       });
       const liabs = endpoints.filter(e => e.isLiability);
       return { scaffold, endpoints, liabilityCount: liabs.length, topLiabilities: liabs.sort((a, b) => a.p - b.p) };
@@ -618,7 +617,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                   )}
                   <div className="min-w-0">
                     <div className="text-[13px] font-medium text-[var(--text-heading)]">
-                      {activeScaffold.smiles ? 'Scaffold' : 'Acyclic'} ({activeScaffold.count} molecules)
+                      {activeScaffold.smiles ? 'Scaffold' : 'Acyclic'} ({activeScaffold.count} {activeScaffold.count === 1 ? 'molecule' : 'molecules'})
                     </div>
                     {activeScaffold.smiles && (
                       <div className="text-[10px] font-mono text-[var(--text2)] truncate mt-0.5" title={activeScaffold.smiles}>
@@ -704,7 +703,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                         key={g.smiles}
                         onClick={() => { handleSelectScaffold(g.smiles); setSubTab('detail'); }}
                         className={`cursor-pointer transition-colors border-b border-[var(--border-5)]/50 ${
-                          isSelected ? 'bg-[#5F7367]/10' : 'hover:bg-white/[0.02]'
+                          isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
                         }`}
                       >
                         <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 border-b border-[var(--border-5)]">
@@ -885,12 +884,19 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                             <td className="text-right px-3 py-1.5 font-mono">{ep.scaffoldMean.toFixed(3)}</td>
                             <td className="text-right px-3 py-1.5 font-mono text-[var(--text2)]">{ep.restMean.toFixed(3)}</td>
                             <td className="px-3 py-1.5">
-                              <div className="flex items-center gap-1">
-                                <span className={`text-right font-mono text-[10px] w-12 shrink-0 ${ep.delta > 0 ? 'text-[#ef4444]' : ep.delta < -0.01 ? 'text-[#22c55e]' : 'text-[var(--text2)]'}`}>
-                                  {ep.delta > 0 ? '+' : ''}{ep.delta.toFixed(3)}
-                                </span>
-                                <DeltaBar value={ep.delta} max={maxDelta} />
-                              </div>
+                              {(() => {
+                                const isBad = meta?.safeDir === 'high' ? ep.delta < -0.01 : meta?.safeDir === 'low' ? ep.delta > 0.01 : false;
+                                const isGood = meta?.safeDir === 'high' ? ep.delta > 0.01 : meta?.safeDir === 'low' ? ep.delta < -0.01 : false;
+                                const deltaColor = isBad ? 'text-[#ef4444]' : isGood ? 'text-[#22c55e]' : 'text-[var(--text2)]';
+                                return (
+                                  <div className="flex items-center gap-1">
+                                    <span className={`text-right font-mono text-[10px] w-12 shrink-0 ${deltaColor}`}>
+                                      {ep.delta > 0 ? '+' : ''}{ep.delta.toFixed(3)}
+                                    </span>
+                                    <DeltaBar value={ep.delta} max={maxDelta} isBadDirection={isBad} />
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="text-right px-3 py-1.5 font-mono">{(ep.fracAbove * 100).toFixed(0)}%</td>
                             <td className="text-right px-3 py-1.5 font-mono text-[var(--text2)]">{ep.p < 0.001 ? '<0.001' : ep.p.toFixed(3)}</td>

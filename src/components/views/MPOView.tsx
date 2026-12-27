@@ -13,7 +13,7 @@ const ADMET_MPO_DEFS = [
   { key: 'QED',     label: 'QED',         invert: false },  // d = QED (higher = better)
 ] as const;
 
-// ΓöÇΓöÇΓöÇ Types ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// ─── Types ──────────────────────────────────────────────────────────────────
 
 interface PropDesirability {
   idealMin: number;
@@ -26,12 +26,12 @@ type PropKey = 'MW' | 'LogP' | 'HBD' | 'HBA' | 'TPSA' | 'RotBonds';
 type MPOProfile = Record<PropKey, PropDesirability>;
 type CurveType = 'linear' | 'sigmoid';
 
-// ΓöÇΓöÇΓöÇ Profiles ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// ─── Profiles ───────────────────────────────────────────────────────────────
 
 const PROFILES: Record<string, { label: string; desc: string; profile: MPOProfile }> = {
   oral: {
     label: 'Oral Drug',
-    desc: 'Lipinski Ro5-based (MW Γëñ 500, LogP Γëñ 5, HBD Γëñ 5, HBA Γëñ 10)',
+    desc: 'Lipinski Ro5-based (MW ≤ 500, LogP ≤ 5, HBD ≤ 5, HBA ≤ 10)',
     profile: {
       MW:       { idealMin: 150, idealMax: 400, acceptMin: 100, acceptMax: 500 },
       LogP:     { idealMin: 0,   idealMax: 3.5, acceptMin: -1,  acceptMax: 5   },
@@ -43,7 +43,7 @@ const PROFILES: Record<string, { label: string; desc: string; profile: MPOProfil
   },
   cns: {
     label: 'CNS Drug',
-    desc: 'BBB-penetrant (MW Γëñ 400, LogP 1-4, TPSA Γëñ 90)',
+    desc: 'BBB-penetrant (MW ≤ 400, LogP 1-4, TPSA ≤ 90)',
     profile: {
       MW:       { idealMin: 150, idealMax: 330, acceptMin: 100, acceptMax: 400 },
       LogP:     { idealMin: 1,   idealMax: 3.5, acceptMin: 0,   acceptMax: 5   },
@@ -55,7 +55,7 @@ const PROFILES: Record<string, { label: string; desc: string; profile: MPOProfil
   },
   leadlike: {
     label: 'Lead-like',
-    desc: 'Optimization headroom (MW Γëñ 350, LogP Γëñ 3.5)',
+    desc: 'Optimization headroom (MW ≤ 350, LogP ≤ 3.5)',
     profile: {
       MW:       { idealMin: 120, idealMax: 280, acceptMin: 80,  acceptMax: 350 },
       LogP:     { idealMin: -1,  idealMax: 2.5, acceptMin: -2,  acceptMax: 3.5 },
@@ -84,13 +84,13 @@ const PROP_META: Record<PropKey, { label: string; short: string; unit: string; s
   LogP:     { label: 'LogP',             short: 'LogP', unit: '',    step: 0.5, min: -5,  max: 10   },
   HBD:      { label: 'H-Bond Donors',    short: 'HBD',  unit: '',    step: 1,   min: 0,   max: 15   },
   HBA:      { label: 'H-Bond Acceptors', short: 'HBA',  unit: '',    step: 1,   min: 0,   max: 20   },
-  TPSA:     { label: 'TPSA',             short: 'TPSA', unit: 'A┬▓',  step: 5,   min: 0,   max: 250  },
+  TPSA:     { label: 'TPSA',             short: 'TPSA', unit: 'Å²',  step: 5,   min: 0,   max: 250  },
   RotBonds: { label: 'Rotatable Bonds',  short: 'RB',   unit: '',    step: 1,   min: 0,   max: 20   },
 };
 
 const PROP_KEYS: PropKey[] = ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'];
 
-// ΓöÇΓöÇΓöÇ Math ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// ─── Math ───────────────────────────────────────────────────────────────────
 
 function linearDesirability(value: number, d: PropDesirability): number {
   if (value < d.acceptMin || value > d.acceptMax) return 0;
@@ -119,10 +119,10 @@ function geometricMean(values: number[]): number {
 }
 
 function dColor(d: number): string {
-  if (d >= 0.8) return '#22c55e';
-  if (d >= 0.5) return '#eab308';
-  if (d >= 0.2) return '#f97316';
-  return '#ef4444';
+  if (d >= 0.8) return 'var(--status-pass)';
+  if (d >= 0.5) return 'var(--status-warn)';
+  if (d >= 0.2) return '#d97706';
+  return 'var(--status-fail)';
 }
 
 function fmtVal(val: number, key: PropKey): string {
@@ -131,7 +131,7 @@ function fmtVal(val: number, key: PropKey): string {
   return val.toFixed(2);
 }
 
-// ΓöÇΓöÇΓöÇ Inline SVG: desirability curve with molecule marker ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// ─── Inline SVG: desirability curve with molecule marker ────────────────────
 
 function DesirCurve({ d, value, profile, curveType = 'linear' }: { d: number; value: number; profile: PropDesirability; curveType?: CurveType }) {
   const { acceptMin, idealMin, idealMax, acceptMax } = profile;
@@ -186,21 +186,17 @@ function DesirCurve({ d, value, profile, curveType = 'linear' }: { d: number; va
   const col = dColor(d);
 
   return (
-    <svg width={w} height={h} className="block">
-      {/* Fill under curve */}
-      <path d={fillD} fill="rgba(34,197,94,0.08)" />
-      {/* Curve line */}
-      <path d={pathD} fill="none" stroke="var(--border-5)" strokeWidth="1" />
-      {/* Ideal zone highlight */}
-      <line x1={toX(idealMin)} y1={toY(1)} x2={toX(idealMax)} y2={toY(1)} stroke="rgba(34,197,94,0.3)" strokeWidth="2" />
-      {/* Molecule marker: vertical line + dot */}
-      <line x1={mx} y1={toY(0)} x2={mx} y2={my} stroke={col} strokeWidth="1" strokeDasharray="2,2" opacity="0.5" />
+    <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" className="block max-w-[120px]">
+      <path d={fillD} fill="rgba(78,99,86,0.12)" />
+      <path d={pathD} fill="none" stroke="var(--border-20)" strokeWidth="1" />
+      <line x1={toX(idealMin)} y1={toY(1)} x2={toX(idealMax)} y2={toY(1)} stroke="var(--status-pass)" strokeOpacity="0.45" strokeWidth="2" />
+      <line x1={mx} y1={toY(0)} x2={mx} y2={my} stroke={col} strokeWidth="1" strokeDasharray="2,2" opacity="0.6" />
       <circle cx={mx} cy={my} r="3.5" fill={col} stroke="var(--bg)" strokeWidth="1" />
     </svg>
   );
 }
 
-// ΓöÇΓöÇΓöÇ Component ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// ─── Component ──────────────────────────────────────────────────────────────
 
 function MPOView({
   molecules,
@@ -466,7 +462,7 @@ function MPOView({
                           border: `1px solid ${dColor(r.worstD)}40`,
                         }}
                       >
-                        Γåô {PROP_META[r.worstKey].short}
+                        ↓ {PROP_META[r.worstKey].short}
                       </span>
                     )}
                   </div>
@@ -487,19 +483,19 @@ function MPOView({
                     })}
                   </div>
 
-                  {/* Desktop: mini SVG curves */}
-                  <div className="hidden sm:flex gap-0.5">
+                  {/* Desktop: responsive 6-column sparkline grid — never collides with MPO score */}
+                  <div className="hidden sm:grid grid-cols-6 gap-1.5 mt-1 min-w-0">
                     {PROP_KEYS.map(k => {
                       const d = r.perProp[k];
                       const isWorst = k === r.worstKey && r.worstD < 0.8;
                       return (
                         <div
                           key={k}
-                          className={`flex flex-col items-center ${isWorst ? 'opacity-100' : 'opacity-70'}`}
-                          title={`${PROP_META[k].label}: ${fmtVal(r.mol.props[k], k)} ΓåÆ d=${d.toFixed(2)}`}
+                          className={`flex flex-col items-center min-w-0 ${isWorst ? 'opacity-100' : 'opacity-80'}`}
+                          title={`${PROP_META[k].label}: ${fmtVal(r.mol.props[k], k)} → d=${d.toFixed(2)}`}
                         >
                           <DesirCurve d={d} value={r.mol.props[k]} profile={activeProfile[k]} curveType={curveType} />
-                          <span className={`text-[9px] ${isWorst ? 'text-' + (d < 0.2 ? '[#ef4444]' : '[#eab308]') : 'text-[var(--text2)]'}`} style={isWorst ? { color: dColor(d) } : undefined}>
+                          <span className="text-[9px] text-[var(--text2)]" style={isWorst ? { color: dColor(d), fontWeight: 500 } : undefined}>
                             {PROP_META[k].short}
                           </span>
                         </div>
@@ -509,11 +505,11 @@ function MPOView({
                 </div>
 
                 {/* MPO score */}
-                <div className="flex flex-col items-end shrink-0 ml-2">
-                  <span className="text-[20px] font-bold font-mono tabular-nums leading-tight" style={{ color: mpoCol }}>
+                <div className="flex flex-col items-end shrink-0 pl-2">
+                  <span className="text-[18px] font-bold font-mono tabular-nums leading-tight" style={{ color: mpoCol }}>
                     {r.mpo.toFixed(2)}
                   </span>
-                  <div className="w-20 h-1.5 bg-[var(--border-5)] rounded-full overflow-hidden mt-1">
+                  <div className="w-16 h-1.5 bg-[var(--border-5)] rounded-full overflow-hidden mt-1">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{ width: `${Math.max(r.mpo * 100, r.mpo > 0 ? 4 : 0)}%`, backgroundColor: mpoCol }}
@@ -526,7 +522,7 @@ function MPOView({
               {/* Expanded detail */}
               {isSelected && (
                 <div className="px-3 pb-3 border-t border-[var(--border-5)]">
-                  <div className="grid grid-cols-3 gap-2 mt-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
                     {PROP_KEYS.map(k => {
                       const val = r.mol.props[k] ?? 0;
                       const d = r.perProp[k];
@@ -552,7 +548,7 @@ function MPOView({
                             {fmtVal(val, k)}
                             {PROP_META[k].unit && <span className="text-[10px] text-[var(--text2)] ml-0.5">{PROP_META[k].unit}</span>}
                           </div>
-                          <DesirCurve d={d} value={val} profile={ap} />
+                          <DesirCurve d={d} value={val} profile={ap} curveType={curveType} />
                           <div className="flex items-center justify-between">
                             <span className="text-[9px] text-[var(--text2)]/60">
                               ideal [{ap.idealMin}-{ap.idealMax}]

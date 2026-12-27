@@ -1,18 +1,8 @@
 import { useMemo, useCallback } from 'react';
+import { Star, ChevronDown, Download, X } from 'lucide-react';
 import type { Molecule } from '../utils/types';
 import { DRUG_FILTERS } from '../utils/types';
 import { getMolSvg } from '../utils/chem';
-
-/* ═══════════════════════════════════════════════════════
-   Shortlist — Persistent compound accumulator
-
-   A compact chip that shows how many molecules the user
-   has starred. Expands to show the shortlist with
-   auto-generated rationale and CSV export.
-
-   Adding/removing happens via ★ toggles on sidebar cards.
-   This component is read + export only.
-   ═══════════════════════════════════════════════════════ */
 
 interface ShortlistProps {
   molecules: Molecule[];
@@ -20,14 +10,10 @@ interface ShortlistProps {
   toggleShortlist: (idx: number) => void;
   setSelectedMolIdx?: (idx: number | null) => void;
   onToast?: (msg: string) => void;
-  /** Slot for trailing elements (e.g. FDA toggle) */
   trailing?: React.ReactNode;
-  /** Whether the panel is expanded */
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
 }
-
-/* ─── Helpers ────────────────────────────────────────── */
 
 function getMolRationale(m: Molecule): string {
   const parts: string[] = [];
@@ -44,7 +30,7 @@ function getMolRationale(m: Molecule): string {
   const risks: string[] = [];
   if ((m.customProps?.['hERG'] ?? 0) > 0.5) risks.push('hERG');
   if ((m.customProps?.['DILI'] ?? 0) > 0.5) risks.push('DILI');
-  if (risks.length) parts.push(`⚠ ${risks.join(', ')}`);
+  if (risks.length) parts.push(`Risk: ${risks.join(', ')}`);
   return parts.join(' · ');
 }
 
@@ -57,19 +43,49 @@ function themedSvg(svg: string): string {
     .replace(/<svg /, `<svg viewBox='0 0 ${w} ${h}' `);
 }
 
-/* ═══════════════════════════════════════════════════════
-   Component
-   ═══════════════════════════════════════════════════════ */
+export function ShortlistTrigger({
+  count,
+  isOpen,
+  onToggle,
+}: {
+  count: number;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  if (count === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+        isOpen
+          ? 'bg-[var(--accent)]/12 border-[var(--accent)]/40 text-[var(--text-heading)]'
+          : 'bg-[var(--surface)] border-[var(--border-10)] text-[var(--text)] hover:border-[var(--border-20)]'
+      }`}
+      title="Toggle shortlist panel"
+    >
+      <Star size={11} className="fill-current text-[var(--status-warn)]" />
+      <span className="font-mono">{count}</span>
+      <ChevronDown size={11} className={`text-[var(--text2)] transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
+    </button>
+  );
+}
 
-export default function Shortlist({
-  molecules, shortlist, toggleShortlist, setSelectedMolIdx,
-  onToast, trailing, isOpen, setIsOpen,
-}: ShortlistProps) {
-
-  const shortlistMols = useMemo(() =>
-    Array.from(shortlist)
-      .filter(i => molecules[i])
-      .map(i => ({ molecule: molecules[i], idx: i })),
+export function ShortlistPanel({
+  molecules,
+  shortlist,
+  toggleShortlist,
+  setSelectedMolIdx,
+  onToast,
+}: {
+  molecules: Molecule[];
+  shortlist: Set<number>;
+  toggleShortlist: (idx: number) => void;
+  setSelectedMolIdx?: (idx: number | null) => void;
+  onToast?: (msg: string) => void;
+}) {
+  const shortlistMols = useMemo(
+    () => Array.from(shortlist).filter((i) => molecules[i]).map((i) => ({ molecule: molecules[i], idx: i })),
     [shortlist, molecules],
   );
 
@@ -92,87 +108,86 @@ export default function Shortlist({
     onToast?.(`Exported ${shortlistMols.length} compound${shortlistMols.length !== 1 ? 's' : ''}`);
   }, [shortlistMols, onToast]);
 
-  const count = shortlist.size;
+  if (shortlist.size === 0) return null;
 
   return (
-    <div className="mb-3">
-      {/* ── Toolbar row ───────────────────────────────── */}
-      <div className="flex items-center gap-2">
-        {count > 0 ? (
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition-colors ${
-              isOpen
-                ? 'bg-[var(--accent)]/12 border-[var(--accent)]/30 text-[var(--text-heading)] font-medium'
-                : 'bg-transparent border-[var(--border-10)] text-[var(--text2)] hover:border-[var(--accent)]/40 hover:text-[var(--text)]'
-            }`}
-          >
-            <span>★ {count}</span>
-            <span className="text-[var(--text2)]/50 hidden sm:inline">
-              {shortlistMols.slice(0, 3).map(s => s.molecule.name.replace(/_/g, ' ')).join(', ')}
-              {count > 3 && ` +${count - 3}`}
-            </span>
-            <span className={`text-[9px] ml-0.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
-          </button>
-        ) : (
-          <span className="text-[11px] text-[var(--text2)]/40 px-1">
-            Star ★ molecules in the sidebar to build a shortlist
-          </span>
-        )}
-        {count > 0 && (
-          <button
-            onClick={exportShortlist}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] text-[var(--text2)] border border-[var(--border-10)] hover:border-[var(--accent)]/40 hover:text-[var(--text)] transition-colors"
-          >
-            Export
-          </button>
-        )}
-        {trailing && <><span className="flex-1" />{trailing}</>}
+    <div className="mb-3 p-2 rounded-xl bg-[var(--surface)] border border-[var(--border-10)] surface-popover animate-fade-in">
+      <div className="flex items-center justify-between px-1.5 pb-1.5 mb-1 border-b border-[var(--border-5)]">
+        <span className="text-[11px] font-medium text-[var(--text-heading)]">
+          Shortlist ({shortlist.size})
+        </span>
+        <button
+          type="button"
+          onClick={exportShortlist}
+          className="inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-[var(--text2)] border border-[var(--border-10)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] transition-colors"
+        >
+          <Download size={11} />
+          CSV
+        </button>
       </div>
-
-      {/* ── Expanded shortlist ────────────────────────── */}
-      {isOpen && count > 0 && (
-        <div className="mt-2 animate-fade-in">
-          <div className="max-h-[300px] overflow-y-auto custom-scrollbar -mx-1 px-1">
-            {shortlistMols.map(({ molecule: m, idx }) => {
-              const rationale = getMolRationale(m);
-              const hasRisk = rationale.includes('⚠');
-              return (
+      <div className="max-h-[240px] overflow-y-auto custom-scrollbar">
+        {shortlistMols.map(({ molecule: m, idx }) => {
+          const rationale = getMolRationale(m);
+          const hasRisk = rationale.includes('Risk:');
+          return (
+            <div
+              key={idx}
+              className="flex items-center gap-2.5 py-1.5 px-1.5 rounded-lg hover:bg-[var(--surface2)]/70 transition-colors"
+            >
+              <button
+                type="button"
+                className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                onClick={() => setSelectedMolIdx?.(idx)}
+              >
                 <div
-                  key={idx}
-                  className="flex items-center gap-3 py-2 px-1 border-b border-[var(--border)] last:border-0"
-                >
-                  <button
-                    className="flex items-center gap-3 flex-1 min-w-0 text-left hover:bg-[var(--surface2)] rounded-sm transition-colors"
-                    onClick={() => setSelectedMolIdx?.(idx)}
-                    title="Select"
-                  >
-                    <div
-                      className="w-[48px] h-[36px] shrink-0 rounded [&>svg]:max-w-full [&>svg]:max-h-full flex items-center justify-center"
-                      dangerouslySetInnerHTML={{ __html: themedSvg(getMolSvg(m.smiles)) }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[12px] font-medium text-[var(--text-heading)] truncate">
-                        {m.name.replace(/_/g, ' ')}
-                      </div>
-                      <div className={`text-[10px] truncate mt-0.5 ${
-                        hasRisk ? 'text-[var(--red)]/70' : 'text-[var(--text2)]'
-                      }`}>
-                        {rationale}
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => toggleShortlist(idx)}
-                    title="Remove from shortlist"
-                    className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[11px] text-[var(--text2)] hover:text-[var(--red)] hover:bg-[var(--red)]/10 transition-colors"
-                  >
-                    ✕
-                  </button>
+                  className="w-[44px] h-[32px] shrink-0 rounded [&>svg]:max-w-full [&>svg]:max-h-full flex items-center justify-center"
+                  dangerouslySetInnerHTML={{ __html: themedSvg(getMolSvg(m.smiles)) }}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[12px] font-medium text-[var(--text-heading)] truncate">
+                    {m.name.replace(/_/g, ' ')}
+                  </div>
+                  <div className={`text-[10px] truncate ${hasRisk ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`}>
+                    {rationale}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleShortlist(idx)}
+                title="Remove from shortlist"
+                className="shrink-0 w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--text2)] hover:text-[var(--status-fail)] hover:bg-[var(--status-fail-bg)] transition-colors"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function Shortlist({
+  molecules, shortlist, toggleShortlist, setSelectedMolIdx,
+  onToast, trailing, isOpen, setIsOpen,
+}: ShortlistProps) {
+  const count = shortlist.size;
+  return (
+    <div className="mb-3">
+      <div className="flex flex-wrap items-center gap-2 min-h-[28px]">
+        <ShortlistTrigger count={count} isOpen={isOpen} onToggle={() => setIsOpen(!isOpen)} />
+        {trailing && <><span className="flex-1 min-w-[8px]" />{trailing}</>}
+      </div>
+      {isOpen && count > 0 && (
+        <div className="mt-2">
+          <ShortlistPanel
+            molecules={molecules}
+            shortlist={shortlist}
+            toggleShortlist={toggleShortlist}
+            setSelectedMolIdx={setSelectedMolIdx}
+            onToast={onToast}
+          />
         </div>
       )}
     </div>

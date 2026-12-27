@@ -2,7 +2,7 @@
  * BYOK AI: Gemini, OpenAI, Anthropic. Keys in localStorage only, never sent to our server.
  */
 
-import type { Molecule } from './types';
+import type { Molecule, ParetoObjective } from './types';
 
 export type AIProvider = 'gemini' | 'openai' | 'anthropic';
 
@@ -34,7 +34,10 @@ export function setStoredApiKey(provider: AIProvider, key: string): void {
 }
 
 /** Build context string about current molecules for the AI. */
-export function buildMoleculeContext(molecules: Molecule[]): string {
+export function buildMoleculeContext(
+  molecules: Molecule[],
+  objectives?: ParetoObjective[]
+): string {
   if (molecules.length === 0) {
     return 'The user has no molecules loaded.';
   }
@@ -43,7 +46,11 @@ export function buildMoleculeContext(molecules: Molecule[]): string {
   let ctx = `The user has ${molecules.length} molecule(s). ${pareto.length} are Pareto-optimal. `;
   if (ro5Fail.length > 0) ctx += `${ro5Fail.length} fail Lipinski Ro5. `;
   else ctx += 'All pass Lipinski Ro5. ';
-  ctx += 'Pareto ranking uses MW, LogP, HBD, HBA, TPSA, RotBonds (lower is better except where noted).\n';
+  if (objectives && objectives.length > 0) {
+    ctx += `Active Pareto objectives: ${objectives.map((o) => `${o.key} (${o.direction})`).join(', ')}.\n`;
+  } else {
+    ctx += 'Pareto ranking uses MW, LogP, HBD, HBA, TPSA, RotBonds (lower is better except where noted).\n';
+  }
   ctx += 'Molecules (name, MW, LogP, HBD, HBA, TPSA, RotBonds, Pareto rank):\n';
   molecules.slice(0, 50).forEach((m, i) => {
     const r = m.paretoRank ?? '-';
@@ -81,12 +88,13 @@ Key concepts:
 Answer concisely and scientifically. When discussing safety, note that predictions are computational and require experimental validation.`;
 
 async function callGemini(apiKey: string, userMessage: string, context: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
   const fullPrompt = `${context}\n\nUser question: ${userMessage}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ parts: [{ text: fullPrompt }] }],
       generationConfig: { maxOutputTokens: 1024, temperature: 0.3 },
     }),
@@ -139,7 +147,7 @@ async function callAnthropic(apiKey: string, userMessage: string, context: strin
       'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
-      model: 'claude-3-5-haiku-20241022',
+      model: 'claude-haiku-4-5-20251001',
       max_tokens: 1024,
       system: SYSTEM_PROMPT + '\n\nCurrent set:\n' + context,
       messages: [{ role: 'user', content: userMessage }],
@@ -161,11 +169,12 @@ export async function askAI(
   provider: AIProvider,
   apiKey: string,
   userMessage: string,
-  molecules: Molecule[]
+  molecules: Molecule[],
+  objectives?: ParetoObjective[]
 ): Promise<string> {
   const key = apiKey.trim();
   if (!key) throw new Error('No API key set');
-  const context = buildMoleculeContext(molecules);
+  const context = buildMoleculeContext(molecules, objectives);
   if (provider === 'gemini') return callGemini(key, userMessage, context);
   if (provider === 'openai') return callOpenAI(key, userMessage, context);
   if (provider === 'anthropic') return callAnthropic(key, userMessage, context);

@@ -79,10 +79,21 @@ export function isPotencyColumn(name: string): boolean {
   return toks.includes('potency');
 }
 
+const EXACT_DIRECTIONS: Record<string, Direction> = {
+  sascore: 'min',
+  sa: 'min',
+  scscore: 'min',
+  sc: 'min',
+  rascore: 'max',
+  ra: 'max',
+  qed: 'max',
+};
+
 export function inferObjectiveDirection(name: string): Direction | null {
   const toks = tokenise(name);
   const joined = toks.join('');
   if (METADATA.has(joined) || toks.some(t => METADATA.has(t))) return null;
+  if (joined in EXACT_DIRECTIONS) return EXACT_DIRECTIONS[joined];
 
   // Order matters: p-scaled forms are checked before the raw forms they contain.
   if (toks.some(t => P_SCALED.has(t))) return 'max';

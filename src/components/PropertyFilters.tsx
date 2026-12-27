@@ -1,5 +1,6 @@
 import { useMemo, useCallback, useRef } from 'react';
 import type { Molecule, ParetoObjective } from '../utils/types';
+import { getMolValue } from '../utils/propertyFilters';
 
 interface PropertyFiltersProps {
   molecules: Molecule[];
@@ -17,11 +18,6 @@ interface PropertyRange {
   currentMin: number;
   currentMax: number;
   histogram: number[]; // 20 buckets
-}
-
-function getMolValue(mol: Molecule, key: string): number | undefined {
-  const raw = mol.props[key as keyof typeof mol.props] ?? mol.customProps[key];
-  return typeof raw === 'number' ? raw : undefined;
 }
 
 function buildHistogram(values: number[], dataMin: number, dataMax: number, bins = 20): number[] {
@@ -306,23 +302,4 @@ export default function PropertyFilters({
       {content}
     </details>
   );
-}
-
-// ─── Filter application helper (exported for use in App.tsx) ─────────────────
-export function applyPropertyFilters(
-  molecules: Molecule[],
-  propertyFilters: Record<string, { min: number; max: number }>
-): Molecule[] {
-  const keys = Object.keys(propertyFilters);
-  if (keys.length === 0) return molecules;
-
-  return molecules.filter((mol) => {
-    for (const key of keys) {
-      const v = getMolValue(mol, key);
-      if (v === undefined) continue; // don't exclude if property missing
-      const { min, max } = propertyFilters[key];
-      if (v < min || v > max) return false;
-    }
-    return true;
-  });
 }

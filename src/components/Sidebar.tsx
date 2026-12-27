@@ -1,8 +1,12 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { ChevronDown, GitCompareArrows, Star } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
 import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
 import type { ParseFailure } from '../utils/chem';
+import { aggregateChEMBLActivities } from '../utils/chembl';
+import type { ChEMBLActivityRecord } from '../utils/chembl';
+import { isStrictOfflineMode, setStrictOfflineMode } from '../utils/privacy';
 import { useTheme } from '../contexts/ThemeContext';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
@@ -15,6 +19,11 @@ interface SidebarProps {
   setMolecules: (m: Molecule[]) => void;
   selectedMolIdx: number | null;
   setSelectedMolIdx: (idx: number | null) => void;
+  hoveredMolIdx?: number | null;
+  setHoveredMolIdx?: (idx: number | null) => void;
+  focusInputNonce?: number;
+  droppedFile?: File | null;
+  onDroppedFileConsumed?: () => void;
   compareIndices: number[];
   setCompareIndices: React.Dispatch<React.SetStateAction<number[]>>;
   initialPayloadFromUrl?: string | null;
@@ -41,6 +50,11 @@ export default function Sidebar({
   setMolecules,
   selectedMolIdx,
   setSelectedMolIdx,
+  hoveredMolIdx,
+  setHoveredMolIdx,
+  focusInputNonce = 0,
+  droppedFile = null,
+  onDroppedFileConsumed,
   compareIndices,
   setCompareIndices,
   initialPayloadFromUrl,
@@ -88,6 +102,41 @@ export default function Sidebar({
   const [liveErrors, setLiveErrors] = useState<ParseFailure[]>([]);
   const [failures, setFailures] = useState<ParseFailure[]>([]);
   const [failuresOpen, setFailuresOpen] = useState(false);
+  const [stripSalts, setStripSalts] = useState(false);
+  const [strictOffline, setStrictOffline] = useState(() => isStrictOfflineMode());
+  const allowExternal = !strictOffline;
+  const [resolvingNames, setResolvingNames] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const plural = (n: number, singular: string, p = `${singular}s`) => `${n} ${n === 1 ? singular : p}`;
+  const hasUnnamedMols = useMemo(() => molecules.some(m => /^mol[\s_]\d+$/i.test(m.name)), [molecules]);
+
+  const toggleStrictOffline = (checked: boolean) => {
+    setStrictOffline(checked);
+    setStrictOfflineMode(checked);
+  };
+
+  useEffect(() => {
+    if (focusInputNonce === 0) return;
+    setInputCollapsed(false);
+    setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 30);
+  }, [focusInputNonce]);
+
+  const handleResolveNames = async () => {
+    if (resolvingNames || molecules.length === 0) return;
+    setResolvingNames(true);
+    setStatus({ msg: 'Resolving molecule names via PubChem...', type: 'info' });
+    try {
+      await enrichMoleculeNames(molecules, (enriched) => setMolecules(enriched));
+      setStatus({ msg: 'Name resolution complete', type: 'success' });
+    } catch {
+      setStatus({ msg: 'Name resolution failed — PubChem unreachable', type: 'error' });
+    } finally {
+      setResolvingNames(false);
+    }
+  };
 
   // Auto-collapse input and clear status when molecules are first loaded
   useEffect(() => {
@@ -122,7 +171,7 @@ export default function Sidebar({
     initRDKitCache()
       .then(() => {
         setIsRDKitReady(true);
-        setStatus({ msg: 'rdkit loaded — paste SMILES and click analyze', type: 'success' });
+        setStatus({ msg: 'RDKit ready. Paste SMILES and click Analyze.', type: 'success' });
         onInitialLoadComplete?.();
       })
       .catch((e) => {
@@ -135,28 +184,31 @@ export default function Sidebar({
   useEffect(() => {
     if (!isRDKitReady || !initialPayloadFromUrl?.trim() || !onUrlPayloadConsumed) return;
     setStatus({ msg: 'Loading from link...', type: 'info' });
-    parseAndAnalyze(initialPayloadFromUrl)
-      .then(({ molecules: newMols, errors, failedLookups }) => {
+    parseAndAnalyze(initialPayloadFromUrl, { stripSalts, allowExternalLookups: allowExternal })
+      .then(({ molecules: newMols, errors, failedLookups, desaltedCount = 0 }) => {
         setMolecules(newMols);
         setCompareIndices([]);
         setSelectedMolIdx(null);
         onUrlPayloadConsumed();
-        enrichMoleculeNames(newMols, (enriched) => setMolecules(enriched));
+        if (allowExternal) {
+          enrichMoleculeNames(newMols, (enriched) => setMolecules(enriched));
+        }
         if (newMols.length > 0) {
-          setStatus({ msg: `Loaded ${newMols.length} molecules from link`, type: 'success' });
+          const desaltNote = desaltedCount > 0 ? ` · ${desaltedCount} desalted` : '';
+          setStatus({ msg: `Loaded ${plural(newMols.length, 'molecule')} from link${desaltNote}`, type: 'success' });
           onToast?.('Loaded from link');
         } else {
           setStatus({ msg: 'No valid molecules in link', type: 'error' });
         }
         if (errors > 0 || failedLookups > 0) {
-          setStatus((s) => ({ ...s, msg: `${s.msg} (${errors} errors, ${failedLookups} lookup failures)` }));
+          setStatus((s) => ({ ...s, msg: `${s.msg} (${plural(errors, 'error')}, ${plural(failedLookups, 'lookup failure')})` }));
         }
       })
       .catch((e: unknown) => {
         onUrlPayloadConsumed();
         setStatus({ msg: 'Failed to load from link: ' + (e instanceof Error ? e.message : String(e)), type: 'error' });
       });
-  }, [isRDKitReady, initialPayloadFromUrl, onUrlPayloadConsumed, setMolecules, setCompareIndices, setSelectedMolIdx, onToast]);
+  }, [isRDKitReady, initialPayloadFromUrl, onUrlPayloadConsumed, setMolecules, setCompareIndices, setSelectedMolIdx, onToast, stripSalts, allowExternal]);
 
   const MOL_LIMIT = 2000;
 
@@ -178,35 +230,35 @@ export default function Sidebar({
       const result = useChunked
         ? await parseAndAnalyzeChunked(input, {
             chunkSize: 25,
+            stripSalts,
+            allowExternalLookups: allowExternal,
             onProgress: (done, total, phase) => {
               setProgress({ done, total, phase });
               const msg = phase === 'resolve' ? `Resolving names ${done}/${total}...` : `Analyzing ${done}/${total}...`;
               setStatus({ msg, type: 'info' });
             },
           })
-        : await parseAndAnalyze(input);
-      const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps } = result;
+        : await parseAndAnalyze(input, { stripSalts, allowExternalLookups: allowExternal });
+      const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps, desaltedCount = 0 } = result;
       setFailures(result.failures);
       setFailuresOpen(result.failures.length > 0);
       setCustomPropNames(newCustomProps);
-      // Reset objectives: keep defaults + add new custom props as maximize
-      // Loaded columns are made available, not silently optimised. Only those
-      // whose direction can be established from the name become active
-      // objectives; registering every column as 'max' meant an imported IC50
-      // column was maximised, so the front selected the least potent compounds.
       setParetoObjectives([...DEFAULT_PARETO_OBJECTIVES, ...inferObjectives(newCustomProps)]);
       setMolecules(newMols);
       setCompareIndices([]);
       setSelectedMolIdx(null);
       setProgress(null);
 
-      // Background: resolve real names for SMILES-only inputs (mol_N fallbacks)
-      enrichMoleculeNames(newMols, (enriched) => setMolecules(enriched));
+      // Background PubChem name enrichment only when user opts in.
+      if (allowExternal) {
+        enrichMoleculeNames(newMols, (enriched) => setMolecules(enriched));
+      }
 
-      let finalMsg = `${newMols.length} molecules analyzed`;
-      if (newCustomProps.length > 0) finalMsg += ` · ${newCustomProps.length} custom props`;
+      let finalMsg = `${plural(newMols.length, 'molecule')} analyzed`;
+      if (desaltedCount > 0) finalMsg += ` · ${desaltedCount} desalted`;
+      if (newCustomProps.length > 0) finalMsg += ` · ${plural(newCustomProps.length, 'custom prop')}`;
       if (errors > 0 || failedLookups > 0) {
-        finalMsg += ` (${errors} errors, ${failedLookups} lookup failures)`;
+        finalMsg += ` (${plural(errors, 'error')}, ${plural(failedLookups, 'lookup failure')})`;
         setStatus({ msg: finalMsg, type: 'error' });
       } else {
         setStatus({ msg: finalMsg, type: 'success' });
@@ -219,8 +271,26 @@ export default function Sidebar({
     }
   };
 
-  const handleExampleLoad = (key: keyof typeof EXAMPLES) => {
-    setInput(EXAMPLES[key]);
+  const handleExampleLoad = async (key: keyof typeof EXAMPLES) => {
+    const text = EXAMPLES[key];
+    setInput(text);
+    if (!isRDKitReady) return;
+    setIsLoading(true);
+    setStatus({ msg: 'Analyzing example set…', type: 'info' });
+    try {
+      const result = await parseAndAnalyze(text, { stripSalts, allowExternalLookups: false });
+      setCustomPropNames([]);
+      setParetoObjectives(DEFAULT_PARETO_OBJECTIVES);
+      setMolecules(result.molecules);
+      setCompareIndices([]);
+      setSelectedMolIdx(null);
+      setStatus({ msg: `${plural(result.molecules.length, 'molecule')} loaded`, type: 'success' });
+      onToast?.(`Loaded ${result.molecules.length} molecules`);
+    } catch {
+      setStatus({ msg: 'Failed to load example', type: 'error' });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleAssayMerge = async (file: File) => {
@@ -420,13 +490,13 @@ export default function Sidebar({
         return;
       }
       setInput(lines.join('\n'));
-      const { molecules: newMols, errors, failedLookups } = await parseAndAnalyze(lines.join('\n'));
+      const { molecules: newMols, errors, failedLookups } = await parseAndAnalyze(lines.join('\n'), { stripSalts, allowExternalLookups: false });
       setCustomPropNames([]);
       setParetoObjectives(DEFAULT_PARETO_OBJECTIVES);
       setMolecules(newMols);
       setCompareIndices([]);
       setSelectedMolIdx(null);
-      setStatus({ msg: `Loaded ${newMols.length} from ChEMBL${errors + failedLookups > 0 ? ` (${errors} errors, ${failedLookups} not found)` : ''}`, type: errors + failedLookups > 0 ? 'error' : 'success' });
+      setStatus({ msg: `Loaded ${newMols.length} from ChEMBL${errors + failedLookups > 0 ? ` (${plural(errors, 'error')}, ${failedLookups} not found)` : ''}`, type: errors + failedLookups > 0 ? 'error' : 'success' });
       setChemblOpen(false);
       setChemblInput('');
     } catch (e: unknown) {
@@ -445,23 +515,39 @@ export default function Sidebar({
 
     try {
       const targetId = targetInput.trim().toUpperCase();
-      // assay_type filter keeps the pulled bioactivities to a single assay format
-      // (binding/functional) so heterogeneous BAO_LABEL readouts are not pooled.
       const assayParam = assayFormat === 'all' ? '' : `&assay_type=${assayFormat}`;
-      const url = `https://www.ebi.ac.uk/chembl/api/data/activity.json?target_chembl_id=${targetId}&pchembl_value__gte=5${assayParam}&limit=500`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`ChEMBL API error: ${res.status}`);
-      const data = await res.json();
+      const baseUrl = `https://www.ebi.ac.uk/chembl/api/data/activity.json?target_chembl_id=${targetId}&pchembl_value__gte=5&standard_relation=%3D&potential_duplicate=0${assayParam}&limit=1000`;
 
-      if (!data.activities || data.activities.length === 0) {
+      // Paginate up to 5 pages (cap 5,000 activities) so large targets aren't truncated at 500.
+      const allActivities: (ChEMBLActivityRecord & { bao_label?: string; assay_type?: string })[] = [];
+      let nextUrl: string | null = baseUrl;
+      let page = 0;
+      const MAX_PAGES = 5;
+      while (nextUrl && page < MAX_PAGES) {
+        page++;
+        setStatus({ msg: `Fetching ${targetId} page ${page}/${MAX_PAGES} (${allActivities.length} records)...`, type: 'info' });
+        const res: Response = await fetch(nextUrl);
+        if (!res.ok) throw new Error(`ChEMBL API error: ${res.status}`);
+        const data = (await res.json()) as {
+          activities?: (ChEMBLActivityRecord & { bao_label?: string; assay_type?: string })[];
+          page_meta?: { next?: string | null };
+        };
+        const batch = Array.isArray(data.activities) ? data.activities : [];
+        allActivities.push(...batch);
+        const relNext = data.page_meta?.next;
+        nextUrl = typeof relNext === 'string' && relNext ? `https://www.ebi.ac.uk${relNext}` : null;
+        if (batch.length === 0) break;
+      }
+
+      if (allActivities.length === 0) {
         setStatus({ msg: 'No active compounds found for this target / assay format', type: 'error' });
         setIsLoading(false);
         return;
       }
 
-      // Summarize BAO_LABEL composition for transparency (reviewer concern: mixing assay formats).
+      // Summarize BAO_LABEL composition for transparency.
       const baoCounts = new Map<string, number>();
-      for (const act of data.activities) {
+      for (const act of allActivities) {
         const label = act.bao_label || act.assay_type || 'unspecified';
         baoCounts.set(label, (baoCounts.get(label) ?? 0) + 1);
       }
@@ -470,38 +556,20 @@ export default function Sidebar({
         .map(([k, v]) => `${k}: ${v}`)
         .join(' · ');
 
-      // Deduplicate by SMILES, keep best pChEMBL
-      const molMap = new Map<string, { smiles: string; name: string; pchembl: number; ic50: number }>();
-      for (const act of data.activities) {
-        if (!act.canonical_smiles) continue;
-        const existing = molMap.get(act.canonical_smiles);
-        const pchembl = parseFloat(act.pchembl_value) || 0;
-        const ic50 = parseFloat(act.standard_value) || 0;
-        if (!existing || pchembl > existing.pchembl) {
-          molMap.set(act.canonical_smiles, {
-            smiles: act.canonical_smiles,
-            name: act.molecule_chembl_id || act.canonical_smiles.slice(0, 20),
-            pchembl,
-            ic50,
-          });
-        }
-      }
-
-      const entries = Array.from(molMap.values());
+      // Deduplicate by canonical SMILES and aggregate repeated measurements via median.
+      const entries = aggregateChEMBLActivities(allActivities);
       setStatus({ msg: `Found ${entries.length} unique compounds, analyzing...`, type: 'info' });
 
-      // Build SMILES lines with names
       const lines = entries.map(e => `${e.smiles} ${e.name}`).join('\n');
-      const result = await parseAndAnalyze(lines);
+      const result = await parseAndAnalyze(lines, { stripSalts, allowExternalLookups: false });
 
-      // Inject pChEMBL and IC50 as custom properties
+      const entryByName = new Map(entries.map(e => [e.name, e]));
       for (const mol of result.molecules) {
-        const entry = entries.find(e => e.name === mol.name);
-        if (entry) {
-          mol.customProps = mol.customProps || {};
-          mol.customProps['pChEMBL'] = entry.pchembl;
-          if (entry.ic50 > 0) mol.customProps['IC50_nM'] = entry.ic50;
-        }
+        const entry = entryByName.get(mol.name);
+        if (!entry) continue;
+        mol.customProps = mol.customProps || {};
+        mol.customProps['pChEMBL'] = entry.pchembl;
+        if (entry.ic50 > 0) mol.customProps['IC50_nM'] = entry.ic50;
       }
 
       const customProps = ['pChEMBL'];
@@ -517,7 +585,7 @@ export default function Sidebar({
       setSelectedMolIdx(null);
       setInput(lines);
       const fmtLabel = assayFormat === 'B' ? 'binding' : assayFormat === 'F' ? 'functional' : 'all formats';
-      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${data.activities.length} ${fmtLabel} activities) — assays: ${baoSummary}`, type: 'success' });
+      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${allActivities.length} ${fmtLabel} activities, median aggregated) — assays: ${baoSummary}`, type: 'success' });
       onToast?.(`${result.molecules.length} compounds from ${targetId} (${fmtLabel})`);
     } catch (e: unknown) {
       setStatus({ msg: `ChEMBL error: ${e instanceof Error ? e.message : String(e)}`, type: 'error' });
@@ -526,25 +594,37 @@ export default function Sidebar({
     }
   };
 
+  useEffect(() => {
+    if (!droppedFile || !isRDKitReady) return;
+    void handleFileUpload(droppedFile);
+    onDroppedFileConsumed?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [droppedFile, isRDKitReady]);
+
   return (
-    <aside className="border-r border-[var(--border-5)] p-4 sm:p-5 flex flex-col h-full max-h-[100vh] md:max-h-[calc(100vh-73px)] overflow-hidden">
-      {/* Controls (input, sections, filters) — recede above the cards; this region
-          scrolls internally only when it is taller than the pane, so the card list
-          below is the single, calm scroll area in the common case. */}
+    <aside className="border-r border-[var(--border-5)] p-4 flex flex-col h-full max-h-[100vh] md:max-h-[calc(100vh-48px)] overflow-hidden">
       <div className="min-h-0 overflow-y-auto custom-scrollbar">
-      {/* Collapsed input bar when molecules loaded */}
       {molecules.length > 0 && inputCollapsed ? (
         <button
+          type="button"
           onClick={() => setInputCollapsed(false)}
           onDrop={onDrop}
           onDragOver={onDragOver}
           onDragEnter={onDragEnter}
           onDragLeave={onDragLeave}
-          className={`w-full flex items-center justify-between text-[11px] uppercase tracking-[1.2px] font-medium cursor-pointer select-none hover:text-[var(--text)] transition-colors ${
-            isDragging ? 'p-2.5 border border-dashed border-[#5F7367] bg-[#5F7367]/10 rounded-md text-[var(--text)]' : 'text-[var(--text2)]/70'
+          className={`w-full flex items-center justify-between px-2.5 h-8 rounded-lg border text-[11px] font-medium cursor-pointer select-none transition-colors ${
+            isDragging
+              ? 'border-dashed border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-heading)]'
+              : 'border-[var(--border-5)] bg-[var(--surface)] text-[var(--text2)] hover:border-[var(--border-20)] hover:text-[var(--text-heading)]'
           }`}
         >
-          <span>{isDragging ? 'Drop file to import' : `${molecules.length} molecules loaded`}</span>
+          <span className="uppercase tracking-[0.06em]">
+            {isDragging ? 'Drop file to import' : `${molecules.length} molecules loaded`}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-fg)]">
+            <span>Edit</span>
+            <ChevronDown size={13} />
+          </span>
         </button>
       ) : (
         <>
@@ -562,14 +642,15 @@ export default function Sidebar({
             </div>
           )}
           <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onDrop={onDrop}
             onDragOver={onDragOver}
             onDragEnter={onDragEnter}
             onDragLeave={onDragLeave}
-            className={`w-full h-[140px] bg-[var(--surface)] border rounded-md text-[var(--text)] font-mono text-[13px] p-3 resize-y outline-none transition-colors focus:border-[var(--accent)] ${
-              isDragging ? 'border-[#5F7367] border-dashed bg-[#5F7367]/10' : 'border-[var(--border-5)]'
+            className={`w-full h-[140px] bg-[var(--surface)] border rounded-lg text-[var(--text)] font-mono text-[12px] p-3 resize-y outline-none transition-colors focus:border-[var(--accent)] ${
+              isDragging ? 'border-[var(--accent)] border-dashed bg-[var(--accent)]/10' : 'border-[var(--border-10)]'
             }`}
             placeholder={"SMILES name (one per line)\nCC(=O)Oc1ccccc1C(=O)O aspirin\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\n\nor drop a CSV, SDF, or TSV file"}
           />
@@ -592,14 +673,15 @@ export default function Sidebar({
               )}
             </div>
           )}
-          <div className="flex gap-2 mt-3">
+          <div className="flex gap-1.5 mt-2.5">
             <button
+              type="button"
               onClick={handleAnalyze}
               disabled={isLoading || !input.trim() || !isRDKitReady}
-              className="flex-1 bg-[#5F7367] text-white py-2.5 rounded-md text-[13px] font-semibold flex items-center justify-center gap-2 hover:bg-[var(--accent2)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex-1 h-9 bg-[var(--accent)] text-white rounded-lg text-[12px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-[var(--accent2)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isLoading ? <span className="spinner-ring" /> : null}
-              {isLoading ? 'loading...' : (isRDKitReady ? 'Analyze Molecules' : 'Loading RDKit...')}
+              {isLoading ? 'Analyzing…' : (isRDKitReady ? 'Analyze' : 'Loading RDKit…')}
             </button>
             <input
               ref={fileInputRef}
@@ -613,10 +695,9 @@ export default function Sidebar({
               onClick={() => fileInputRef.current?.click()}
               disabled={!isRDKitReady || isLoading}
               title="Upload .sdf, .csv, .tsv, or .txt file"
-              className="px-3 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded-md text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex flex-col items-center gap-0"
+              className="h-9 px-3 bg-[var(--surface2)] border border-[var(--border-10)] rounded-lg text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              <span className="text-[13px] font-medium leading-tight">File</span>
-              <span className="text-[9px] text-[var(--text2)] leading-tight whitespace-nowrap">SDF, CSV, TSV</span>
+              File
             </button>
             <button
               type="button"
@@ -625,7 +706,6 @@ export default function Sidebar({
                   const text = await navigator.clipboard.readText();
                   if (!text.trim()) { onToast?.('Clipboard is empty'); return; }
                   setInput(text);
-                  // Auto-analyze if content looks like structured data (TSV/CSV with newlines)
                   const lines = text.trim().split('\n');
                   if (lines.length >= 2 && (text.includes('\t') || text.includes(','))) {
                     setTimeout(() => handleAnalyze(), 0);
@@ -635,13 +715,42 @@ export default function Sidebar({
                 }
               }}
               disabled={!isRDKitReady || isLoading}
-              title="Paste tab-separated or CSV data from clipboard"
-              className="px-3 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded-md text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex flex-col items-center gap-0"
+              title="Paste TSV or CSV data from clipboard"
+              className="h-9 px-3 bg-[var(--surface2)] border border-[var(--border-10)] rounded-lg text-[12px] font-medium text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              <span className="text-[13px] font-medium leading-tight">Paste</span>
-              <span className="text-[9px] text-[var(--text2)] leading-tight whitespace-nowrap">TSV, CSV</span>
+              Paste
             </button>
           </div>
+          {/* Opt-in salt stripping & Strict Offline Mode */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text2)]">
+            <label className="flex items-center gap-1.5 cursor-pointer" title="Strip common inorganic counter-ions (Na+, Cl-, HCl, etc.) on parse">
+              <input
+                type="checkbox"
+                checked={stripSalts}
+                onChange={(e) => setStripSalts(e.target.checked)}
+              />
+              <span>Strip salts</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer" title="When enabled, blocks all external PubChem 3D and name requests so SMILES never leave your browser.">
+              <input
+                type="checkbox"
+                checked={strictOffline}
+                onChange={(e) => toggleStrictOffline(e.target.checked)}
+              />
+              <span>Strict offline</span>
+            </label>
+          </div>
+          {hasUnnamedMols && (
+            <button
+              type="button"
+              onClick={handleResolveNames}
+              disabled={resolvingNames}
+              className="mt-2 w-full px-2.5 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[11px] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40"
+              title="Sends unnamed molecule SMILES to PubChem to retrieve common names"
+            >
+              {resolvingNames ? 'Resolving names...' : 'Resolve names via PubChem'}
+            </button>
+          )}
           {/* Assay merge — only when molecules already loaded */}
           {molecules.length > 0 && (
             <div className="mt-2">
@@ -813,18 +922,30 @@ export default function Sidebar({
 
       {/* Assay Data Merge — hidden in expanded input view instead */}
 
-      {/* Tools — one quiet row of triggers; single-open, so the molecule cards lead */}
+      {/* Tools — one quiet row of triggers with active indicators */}
       {molecules.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
-          {([['props', 'Properties'], ['substr', 'Substructure'], ['range', 'Ranges']] as const).map(([id, label]) => (
+          {([
+            ['props', 'Properties', paretoObjectives.length],
+            ['substr', 'Substructure', substructureFilter.trim() ? 1 : 0],
+            ['range', 'Ranges', Object.keys(propertyFilters).length],
+          ] as const).map(([id, label, count]) => (
             <button
               key={id}
+              type="button"
               onClick={() => setOpenTool(o => (o === id ? null : id))}
-              className={openTool === id
-                ? 'text-[var(--accent)] font-medium transition-colors'
-                : 'text-[var(--text2)] hover:text-[var(--text)] transition-colors'}
+              className={`inline-flex items-center gap-1 transition-colors ${
+                openTool === id
+                  ? 'text-[var(--accent-fg)] font-medium'
+                  : 'text-[var(--text2)] hover:text-[var(--text)]'
+              }`}
             >
-              {label}
+              <span>{label}</span>
+              {count > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono bg-[var(--accent)]/15 text-[var(--accent-fg)]">
+                  {count}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -882,7 +1003,7 @@ export default function Sidebar({
                     }}
                     className="accent-[#5F7367] w-3 h-3"
                   />
-                  <span className="text-[var(--text)] flex-1" title="Quantitative Estimate of Drug-likeness (Bickerton 2012); approx. — structural alerts counted as 0">QED ↑ *</span>
+                  <span className="text-[var(--text)] flex-1" title="Quantitative Estimate of Drug-likeness (Bickerton 2012, 116 structural alert SMARTS)">QED ↑</span>
                   {isActive && (
                     <button
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === 'QED' ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
@@ -1014,8 +1135,8 @@ export default function Sidebar({
                             onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === key ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                               obj.direction === 'min'
-                                ? 'bg-[#5F7367]/15 border-[#5F7367]/40 text-[#9db8a5]'
-                                : 'bg-[#f59e0b]/15 border-[#f59e0b]/40 text-[#f59e0b]'
+                                ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
+                                : 'bg-[var(--status-warn-bg)] border-[var(--status-warn)]/40 text-[var(--status-warn)]'
                             }`}
                           >
                             {obj.direction}
@@ -1027,17 +1148,6 @@ export default function Sidebar({
                 </>
               );
             })()}
-            <button
-              onClick={() => {
-                const updated = [...molecules];
-                computeParetoAndDominance(updated, paretoObjectives);
-                setMolecules(updated);
-                onToast?.('Pareto recomputed');
-              }}
-              className="w-full mt-1 py-1.5 bg-[#5F7367]/20 border border-[#5F7367]/30 text-[#9db8a5] text-[11px] font-medium rounded hover:bg-[#5F7367]/30 transition-colors"
-            >
-              Recompute Pareto
-            </button>
           </div>
       )}
 
@@ -1121,6 +1231,8 @@ export default function Sidebar({
         molecules={molecules}
         selectedMolIdx={selectedMolIdx}
         setSelectedMolIdx={setSelectedMolIdx}
+        hoveredMolIdx={hoveredMolIdx}
+        setHoveredMolIdx={setHoveredMolIdx}
         compareIndices={compareIndices}
         setCompareIndices={setCompareIndices}
         onToast={onToast}
@@ -1135,10 +1247,12 @@ export default function Sidebar({
 const CARD_HEIGHT = 140; // estimated height per collapsed card (px)
 const BUFFER = 10;       // extra cards above/below viewport
 
-function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist }: {
+function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist }: {
   molecules: Molecule[];
   selectedMolIdx: number | null;
   setSelectedMolIdx: (idx: number | null) => void;
+  hoveredMolIdx?: number | null;
+  setHoveredMolIdx?: (idx: number | null) => void;
   compareIndices: number[];
   setCompareIndices: React.Dispatch<React.SetStateAction<number[]>>;
   onToast?: (msg: string) => void;
@@ -1183,28 +1297,31 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, compareInd
   return (
     <div
       ref={containerRef}
-      className="mt-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-20"
+      className="mt-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-4"
       onScroll={handleScroll}
     >
       <div style={{ paddingTop: topPad, paddingBottom: bottomPad }}>
         <div className="flex flex-col gap-2">
           {molecules.slice(visibleRange.start, visibleRange.end).map((m, offsetIdx) => {
             const i = visibleRange.start + offsetIdx;
+            const toggleCompare = () => {
+              setCompareIndices((prev: number[]) => {
+                if (prev.includes(i)) return prev.filter((x: number) => x !== i);
+                if (prev.length >= 2) return [prev[1], i];
+                return [...prev, i];
+              });
+            };
             return (
               <MoleculeCard
                 key={`${i}-${themeVersion}`}
                 molecule={m}
                 isSelected={selectedMolIdx === i}
+                isHovered={hoveredMolIdx === i}
                 isCompared={compareIndices.includes(i)}
                 isShortlisted={shortlist?.has(i) ?? false}
                 onSelect={() => setSelectedMolIdx(selectedMolIdx === i ? null : i)}
-                onContextMenu={() => {
-                  setCompareIndices((prev: number[]) => {
-                    if (prev.includes(i)) return prev.filter((x: number) => x !== i);
-                    if (prev.length >= 2) return [prev[1], i];
-                    return [...prev, i];
-                  });
-                }}
+                onHover={(enter) => setHoveredMolIdx?.(enter ? i : null)}
+                onToggleCompare={toggleCompare}
                 onToggleShortlist={toggleShortlist ? () => toggleShortlist(i) : undefined}
                 onToast={onToast}
               />
@@ -1217,66 +1334,87 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, compareInd
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSelect, onContextMenu, onToggleShortlist, onToast }: {
+function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelect, onHover, onToggleCompare, onToggleShortlist, onToast }: {
   molecule: Molecule;
   isSelected: boolean;
+  isHovered?: boolean;
   isCompared: boolean;
   isShortlisted: boolean;
   onSelect: () => void;
-  onContextMenu: () => void;
+  onHover?: (enter: boolean) => void;
+  onToggleCompare: () => void;
   onToggleShortlist?: () => void;
   onToast?: (msg: string) => void;
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
 
-  // Lazily load FDA reference when card is expanded (selected)
   useEffect(() => {
     if (isSelected && !fdaDrugs) {
       loadFDAReference().then(setFdaDrugs).catch(() => {});
     }
   }, [isSelected, fdaDrugs]);
+
   return (
     <div
       onClick={onSelect}
-      onContextMenu={(e) => { e.preventDefault(); onContextMenu(); }}
-      className={`p-3 bg-[var(--surface)] border rounded-md transition-colors cursor-pointer ${
+      onMouseEnter={() => onHover?.(true)}
+      onMouseLeave={() => onHover?.(false)}
+      onContextMenu={(e) => { e.preventDefault(); onToggleCompare(); }}
+      className={`p-3 border rounded-xl transition-all duration-150 cursor-pointer ${
         isCompared
-          ? 'border-[#06b6d4] bg-[#06b6d4]/10'
+          ? 'bg-[var(--selection-bg)] border-[var(--selection)]/45 border-l-2 border-l-[var(--selection)]'
           : isSelected
-            ? 'border-[#2dd4bf] ring-1 ring-[#2dd4bf] shadow-[0_0_10px_rgba(45,212,191,0.2)]'
-            : m.paretoRank === 1
-              ? 'border-[#22c55e]/50 hover:border-[#22c55e]'
-              : 'border-[var(--border-5)] hover:border-[var(--border-20)]'
+            ? 'bg-[var(--surface2)]/75 border-[var(--border-20)] border-l-2 border-l-[var(--accent2)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_-6px_rgba(0,0,0,0.3)]'
+            : isHovered
+              ? 'bg-[var(--surface2)]/50 border-[var(--border-10)]'
+              : m.paretoRank === 1
+                ? 'bg-[var(--surface)] border-[var(--border-5)] border-l-2 border-l-[var(--status-pass)]/70 hover:border-[var(--border-10)]'
+                : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-[var(--surface2)]/40'
       }`}
     >
       <div className="flex gap-3">
         <div
-          className="w-[100px] h-[75px] rounded shrink-0 flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full"
+          className="w-[96px] h-[72px] rounded-lg shrink-0 flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full"
           dangerouslySetInnerHTML={{ __html: getMolSvg(m.smiles) }}
         />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <div className="text-[13px] font-medium text-[var(--text-heading)] truncate flex-1" title={m.name}>{m.name.replace(/_/g, ' ')}</div>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onToggleCompare(); }}
+              title={isCompared ? 'Remove from comparison' : 'Select to compare (up to 2)'}
+              className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
+                isCompared
+                  ? 'text-[var(--selection)] bg-[var(--selection-bg)]'
+                  : 'text-[var(--text2)]/50 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+              }`}
+            >
+              <GitCompareArrows size={12} />
+            </button>
             {onToggleShortlist && (
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onToggleShortlist(); }}
                 title={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
-                className={`shrink-0 w-5 h-5 flex items-center justify-center text-[12px] rounded transition-colors ${
+                className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
                   isShortlisted
-                    ? 'text-[var(--accent)]'
-                    : 'text-[var(--text2)]/30 hover:text-[var(--accent)]'
+                    ? 'text-[var(--status-warn)]'
+                    : 'text-[var(--text2)]/50 hover:text-[var(--status-warn)] hover:bg-[var(--surface2)]'
                 }`}
               >
-                {isShortlisted ? '★' : '☆'}
+                <Star size={12} className={isShortlisted ? 'fill-current' : ''} />
               </button>
             )}
           </div>
           <div className="text-[11px] text-[var(--text2)] mt-1 space-y-0.5">
             <div className="flex justify-between">
-              <span title="Untrained synthetic-complexity estimate (1 easy – 10 hard) computed in-browser from structure (stereocentres, ring systems, size, 3-D character). Its coefficients were chosen by hand rather than fitted to synthesis data, so it is a fast triage proxy, not a validated score. Run ADMET/Predict for the Ertl SA score. Lower = easier to make.">Synth. est:</span>
+              <span title="Untrained synthetic-complexity estimate (1 easy – 10 hard) computed in-browser from structure. Lower = easier to make.">Synth. est:</span>
               <span
                 title={m.scFactors && m.scFactors.length ? `Driven by: ${m.scFactors.join(', ')}` : 'no notable complexity drivers'}
-                className={`font-mono cursor-help ${m.props.SC <= 3 ? 'text-[#22c55e]' : m.props.SC <= 6 ? 'text-[#f59e0b]' : 'text-[#ef4444]'}`}
+                className={`font-mono cursor-help ${
+                  m.props.SC <= 3 ? 'text-[var(--status-pass)]' : m.props.SC <= 6 ? 'text-[var(--status-warn)]' : 'text-[var(--status-fail)]'
+                }`}
               >{m.props.SC.toFixed(1)}</span>
             </div>
             <div className="flex justify-between">
@@ -1288,17 +1426,17 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
               <span className="font-mono text-[var(--text-heading)]">{m.props.LogP.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span title="Quantitative Estimate of Drug-likeness (Bickerton 2012; approx. — no PAINS alert count)">QED*:</span>
-              <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[#22c55e]' : 'text-[var(--text-heading)]'}`}>{m.props.QED.toFixed(3)}</span>
+              <span title="Quantitative Estimate of Drug-likeness (Bickerton 2012, 116 structural alert SMARTS)">QED:</span>
+              <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[var(--status-pass)]' : 'text-[var(--text-heading)]'}`}>{m.props.QED.toFixed(3)}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-2 flex gap-1.5 flex-wrap">
+      <div className="mt-2.5 flex gap-1.5 flex-wrap">
         {m.paretoRank === 1 && (
-          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#22c55e]/15 text-[#22c55e]">
-            pareto
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-pass-bg)] text-[var(--status-pass)]">
+            Pareto
           </span>
         )}
         {typeof m.customProps.Vendors === 'number' && (
@@ -1308,20 +1446,19 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
               target="_blank" rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
               title={`${m.customProps.Vendors} commercial vendors on PubChem — click to view suppliers & prices`}
-              className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#3b82f6]/15 text-[#3b82f6] hover:bg-[#3b82f6]/25 transition-colors"
+              className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--selection-bg)] text-[var(--selection)] hover:opacity-80 transition-opacity"
             >
               {m.customProps.Vendors} vendors
             </a>
           ) : (
-            <span title="No commercial vendors found on PubChem — likely must be synthesized" className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--surface2)] text-[var(--text2)]">
-              not buyable
+            <span title="No commercial vendors found on PubChem — likely must be synthesized" className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--surface2)] text-[var(--text2)]">
+              Not buyable
             </span>
           )
         )}
         {Object.entries(m.filters).map(([fname, res]) => {
-          const shortNames: Record<string, string> = { lipinski: 'Ro5', veber: 'veb', ghose: 'gho', leadlike: 'lead' };
-          const short = shortNames[fname] ?? fname.slice(0, 3);
-          // Build rich per-rule tooltip from DRUG_FILTERS definition
+          const shortNames: Record<string, string> = { lipinski: 'Ro5', veber: 'Veber', ghose: 'Ghose', leadlike: 'Lead' };
+          const short = shortNames[fname] ?? fname;
           const filterDef = DRUG_FILTERS[fname as keyof typeof DRUG_FILTERS];
           const tooltipLines: string[] = [];
           if (filterDef) {
@@ -1329,40 +1466,37 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
             for (const rule of filterDef.rules) {
               const val = m.props[rule.key as keyof Molecule['props']] as number;
               if (val === undefined) continue;
-              let pass: boolean;
-              if (rule.op === '<=') pass = val <= rule.val;
-              else if (rule.op === '>=') pass = val >= rule.val;
-              else pass = true;
+              const pass = rule.op === '<=' ? val <= rule.val : rule.op === '>=' ? val >= rule.val : true;
               const fmt = (v: number) => Number.isInteger(v) ? String(v) : v.toFixed(2);
-              const icon = pass ? 'ok' : 'x';
               const diff = !pass
                 ? rule.op === '<=' ? ` (+${(val - rule.val).toFixed(1)} over)` : ` (-${(rule.val - val).toFixed(1)} under)`
                 : '';
-              tooltipLines.push(`  ${icon} ${rule.key} ${rule.op} ${rule.val}: ${fmt(val)}${diff}`);
+              tooltipLines.push(`  ${pass ? 'ok' : 'x'} ${rule.key} ${rule.op} ${rule.val}: ${fmt(val)}${diff}`);
             }
             if (filterDef.maxViolations > 0) {
               tooltipLines.push(`(${filterDef.maxViolations} violation${filterDef.maxViolations > 1 ? 's' : ''} allowed)`);
             }
           } else {
-            tooltipLines.push(res.pass ? 'pass' : `${res.violations} violation(s)`);
+            tooltipLines.push(res.pass ? 'Pass' : `${res.violations} violation(s)`);
           }
-          const tooltip = tooltipLines.join('\n');
           return (
             <span
               key={fname}
-              title={tooltip}
-              className={`px-2 py-0.5 rounded text-[10px] font-medium cursor-help select-none ${
-                res.pass ? 'bg-[var(--border-10)] text-[var(--text-heading)]' : 'bg-[#ef4444]/15 text-[#ef4444]'
+              title={tooltipLines.join('\n')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium cursor-help select-none ${
+                res.pass
+                  ? 'bg-[var(--surface2)] text-[var(--text)]'
+                  : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
               }`}
             >
-              {short} {res.pass ? 'pass' : 'fail'}
+              <span className={`w-1.5 h-1.5 rounded-full ${res.pass ? 'bg-[var(--status-pass)]' : 'bg-[var(--status-fail)]'}`} />
+              {short}
             </span>
           );
         })}
-        {/* Structural alert badges from ADMET-AI predictions */}
         {([['PAINS_alert', 'PAINS'], ['BRENK_alert', 'Brenk'], ['NIH_alert', 'NIH']] as const).map(([key, label]) =>
           m.customProps?.[key] === 1 ? (
-            <span key={key} title={`${label} structural alert`} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#f59e0b]/20 text-[#f59e0b]">
+            <span key={key} title={`${label} structural alert`} className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)]">
               {label}
             </span>
           ) : null
@@ -1371,39 +1505,34 @@ function MoleculeCard({ molecule: m, isSelected, isCompared, isShortlisted, onSe
 
       {/* Expanded details when selected */}
       {isSelected && (
-        <div className="mt-3 pt-3 border-t border-[var(--border-5)] space-y-2">
-          {/* Stop click/mousedown propagation so 3D rotation doesn't close the card */}
+        <div className="mt-3 pt-3 border-t border-[var(--border-5)] space-y-2.5 animate-fade-in">
           <div onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
-            <Mol3DViewer smiles={m.smiles} height={140} className="w-full" />
+            <Mol3DViewer smiles={m.smiles} height={136} className="w-full" />
           </div>
           <div className="grid grid-cols-3 gap-x-3 gap-y-1 text-[11px]">
             {(['HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', 'Rings'] as const).map(k => (
               <div key={k} className="flex justify-between">
-                <span className="text-[var(--text2)]">{k}</span>
+                <span className="text-[var(--text2)]">{k === 'RotBonds' ? 'RotB' : k}</span>
                 <span className="font-mono text-[var(--text)]">{typeof m.props[k] === 'number' ? (m.props[k] as number).toFixed(k === 'FrCSP3' ? 2 : 0) : m.props[k]}</span>
               </div>
             ))}
-            <div className="flex justify-between col-span-1">
-              <span className="text-[var(--text2)]" title="Quantitative Estimate of Drug-likeness (Bickerton 2012) — structural alerts counted as 0 (approx.)">QED*</span>
-              <span className={`font-mono ${m.props.QED >= 0.6 ? 'text-[#22c55e]' : m.props.QED >= 0.4 ? 'text-[var(--text)]' : 'text-[var(--text2)]'}`}>{m.props.QED.toFixed(3)}</span>
-            </div>
           </div>
           {/* FDA Percentile ranks */}
           {fdaDrugs && fdaDrugs.length > 0 && (
             <div className="space-y-1">
               <div className="text-[10px] text-[var(--text2)] font-medium">vs FDA oral drugs</div>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-3 gap-x-2 gap-y-1">
                 {(['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(k => {
                   const fdaKey = PROP_TO_FDA[k];
                   if (!fdaKey || fdaKey === 'n' || fdaKey === 's') return null;
                   const pct = getFDAPercentile(fdaDrugs, fdaKey as 'mw'|'logp'|'hbd'|'hba'|'tpsa'|'rb', m.props[k] as number);
                   return (
-                    <div key={k} className="flex items-center gap-1 text-[10px]">
-                      <div className="flex-1 h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden">
+                    <div key={k} className="flex items-center gap-1 text-[9.5px] min-w-0">
+                      <div className="flex-1 min-w-[14px] h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden">
                         <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%`, opacity: 0.6 }} />
                       </div>
-                      <span className="text-[var(--text2)] w-8 shrink-0 text-right font-mono">{pct}%</span>
-                      <span className="text-[var(--text2)]/50 w-7 shrink-0">{k === 'RotBonds' ? 'Rot' : k}</span>
+                      <span className="text-[var(--text2)] w-6 shrink-0 text-right font-mono">{pct}%</span>
+                      <span className="text-[var(--text2)]/60 w-6 shrink-0">{k === 'RotBonds' ? 'RB' : k}</span>
                     </div>
                   );
                 })}

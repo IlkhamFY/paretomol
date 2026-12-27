@@ -1,5 +1,6 @@
 // src/components/AdmetTierModal.tsx
 import { useState, useRef, useEffect } from 'react';
+import { X } from 'lucide-react';
 import { deployPersonalSpace, pollSpaceStatus, setPersonalSpaceUrl } from '../utils/admetTiers';
 
 interface Props {
@@ -45,6 +46,17 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
     onClose();
   }
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && canClose) {
+        abortRef.current?.abort();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canClose, onClose]);
+
   async function handleDeploy() {
     if (!token.trim() || !username.trim()) return;
     setState('deploying');
@@ -74,17 +86,25 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--overlay)] backdrop-blur-[2px] animate-fade-in"
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-xl shadow-2xl w-[400px] max-w-[92vw] p-6 space-y-4">
+      <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[400px] max-w-[92vw] p-6 space-y-4">
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[14px] font-semibold text-[var(--text)]">Get Unlimited Predictions</div>
+            <div className="text-[14px] font-semibold text-[var(--text-heading)]">Get Unlimited Predictions</div>
             <div className="text-[11px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face — free, unlimited, yours.</div>
           </div>
-          <button onClick={handleClose} aria-label="Close" disabled={!canClose} className="text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed text-[18px] leading-none ml-3">×</button>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close"
+            disabled={!canClose}
+            className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <X size={15} />
+          </button>
         </div>
 
         {state === 'idle' || state === 'error' ? (

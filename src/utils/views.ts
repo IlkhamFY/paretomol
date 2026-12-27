@@ -1,8 +1,7 @@
 // Single registry for the fifteen analysis views.
-// Command palette, keyboard shortcuts and the URL all read this same list.
-// Tab strip order matches Content.tsx so number-key jumps stay consistent.
+// Top bar, command palette, keyboard shortcuts and the URL all read this same list.
 
-export type ViewGroupId = 'front' | 'properties' | 'admet' | 'structure' | 'stats';
+export type ViewGroupId = 'explore' | 'admet' | 'properties' | 'structure' | 'stats';
 
 export interface ViewDef {
   id: string;
@@ -12,28 +11,28 @@ export interface ViewDef {
   hint: string;
 }
 
-export const VIEW_GROUPS: { id: ViewGroupId; label: string }[] = [
-  { id: 'front', label: 'Front' },
-  { id: 'properties', label: 'Properties' },
-  { id: 'admet', label: 'ADMET' },
-  { id: 'structure', label: 'Structure' },
-  { id: 'stats', label: 'Stats' },
+export const VIEW_GROUPS: { id: ViewGroupId; label: string; defaultView: string }[] = [
+  { id: 'explore', label: 'Explore', defaultView: 'pareto' },
+  { id: 'admet', label: 'ADMET', defaultView: 'admet-ai' },
+  { id: 'properties', label: 'Properties', defaultView: 'mpo' },
+  { id: 'structure', label: 'Structure', defaultView: 'scaffolds' },
+  { id: 'stats', label: 'Stats', defaultView: 'statistics' },
 ];
 
-/** Order matches the existing tab strip (do not reorder without updating e2e). */
+/** Canonical view order (used by number keys and URL resolution). */
 export const VIEWS: ViewDef[] = [
-  { id: 'pareto', label: 'Pareto', group: 'front', hint: 'Trade-off scatter plots and the non-dominated front' },
+  { id: 'pareto', label: 'Pareto', group: 'explore', hint: 'Trade-off scatter plots and the non-dominated front' },
   { id: 'admet-ai', label: 'ADMET', group: 'admet', hint: '41 predicted endpoints across five categories' },
   { id: 'egg', label: 'BOILED-Egg', group: 'admet', hint: 'Passive gut absorption and brain penetration' },
-  { id: 'table', label: 'Table', group: 'properties', hint: 'Every descriptor, sortable, with formula columns' },
-  { id: 'makeability', label: 'Make-ability', group: 'properties', hint: 'Synthetic difficulty, vendors and make-or-buy' },
+  { id: 'table', label: 'Table', group: 'explore', hint: 'Every descriptor, sortable, with formula columns' },
+  { id: 'makeability', label: 'Make-ability', group: 'admet', hint: 'Synthetic difficulty, vendors and make-or-buy' },
   { id: 'radar', label: 'Radar', group: 'properties', hint: 'Normalised property profile per molecule' },
   { id: 'scaffolds', label: 'Scaffolds', group: 'structure', hint: 'Bemis-Murcko cores and their front share' },
   { id: 'chemspace', label: 'Chem Space', group: 'structure', hint: 'UMAP, PCA or t-SNE over Morgan fingerprints' },
-  { id: 'scoring', label: 'Scoring', group: 'front', hint: 'Weighted-sum ranking against a property profile' },
-  { id: 'mpo', label: 'MPO', group: 'front', hint: 'Geometric-mean desirability score' },
+  { id: 'scoring', label: 'Scoring', group: 'properties', hint: 'Weighted Chebyshev ranking against a property profile' },
+  { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Geometric-mean desirability score' },
   { id: 'cliffs', label: 'Cliffs', group: 'structure', hint: 'Similar pairs with large property gaps' },
-  { id: 'compare', label: 'Compare', group: 'structure', hint: 'Two molecules side by side' },
+  { id: 'compare', label: 'Compare', group: 'explore', hint: 'Two molecules side by side' },
   { id: 'parallel', label: 'Parallel', group: 'properties', hint: 'Parallel coordinates with per-axis brushing' },
   { id: 'similarity', label: 'Similarity', group: 'structure', hint: 'Pairwise Tanimoto heat map' },
   { id: 'statistics', label: 'Statistics', group: 'stats', hint: 'Distributions, box plots and correlations' },
@@ -41,7 +40,6 @@ export const VIEWS: ViewDef[] = [
 
 export const VIEW_IDS = VIEWS.map((v) => v.id);
 
-/** Older shared links used view ids that have since been merged or renamed. */
 export const LEGACY_VIEW_IDS: Record<string, string> = {
   histograms: 'statistics',
   boxplots: 'statistics',
@@ -60,7 +58,7 @@ export function viewsInGroup(group: ViewGroupId): ViewDef[] {
 }
 
 export function groupOfView(id: string): ViewGroupId {
-  return VIEWS.find((v) => v.id === id)?.group ?? 'front';
+  return VIEWS.find((v) => v.id === id)?.group ?? 'explore';
 }
 
 export function labelOfView(id: string): string {

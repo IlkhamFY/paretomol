@@ -1,17 +1,21 @@
 /**
  * FDA Reference Drug types and utilities.
- * The dataset is ~157 curated FDA-approved oral drugs generated with RDKit.
+ * Rebuilt from ChEMBL approved oral small-molecule drugs (withdrawn excluded)
+ * and desalted/deduplicated by InChIKey with RDKit.
  */
 
+export const FDA_REFERENCE_COUNT = 1276;
+
 export interface FDADrug {
-  n: string;   // name
-  s: string;   // canonical SMILES
-  mw: number;  // molecular weight
+  n: string;       // name
+  s: string;       // canonical SMILES
+  mw: number;      // molecular weight
   logp: number;
-  hbd: number; // H-bond donors
-  hba: number; // H-bond acceptors
-  tpsa: number;
-  rb: number;  // rotatable bonds
+  hbd: number;     // H-bond donors
+  hba: number;     // H-bond acceptors
+  tpsa: number;    // TPSA (includeSandP=False)
+  tpsa_sp?: number; // TPSA (includeSandP=True, BOILED-Egg)
+  rb: number;      // rotatable bonds
 }
 
 /** Load the reference dataset (lazy, cached). */

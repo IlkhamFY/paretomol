@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import type { Molecule, FormulaColumn } from '../../utils/types';
+import type { Molecule, FormulaColumn, ParetoObjective } from '../../utils/types';
 import { PROPERTIES, DRUG_FILTERS } from '../../utils/types';
 import { validateFormula, parseFormula } from '../../utils/formula';
 
@@ -19,7 +19,7 @@ function SortIndicator({ active, dir }: { active: boolean; dir: 1 | -1 }) {
   return <span className="ml-1 text-[#5F7367] text-[10px]">{dir === 1 ? '▲' : '▼'}</span>;
 }
 
-function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNames = [], formulaColumns, setFormulaColumns }: { molecules: Molecule[], selectedMolIdx: number | null, setSelectedMolIdx?: (idx: number | null) => void, customPropNames?: string[], formulaColumns?: FormulaColumn[], setFormulaColumns?: (cols: FormulaColumn[]) => void }) {
+function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, onHoverMolecule, customPropNames = [], formulaColumns, setFormulaColumns, paretoObjectives = [] }: { molecules: Molecule[]; selectedMolIdx: number | null; setSelectedMolIdx?: (idx: number | null) => void; hoveredMolIdx?: number | null; onHoverMolecule?: (idx: number | null) => void; customPropNames?: string[]; formulaColumns?: FormulaColumn[]; setFormulaColumns?: (cols: FormulaColumn[]) => void; paretoObjectives?: ParetoObjective[] }) {
   const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set(Object.keys(DRUG_FILTERS)));
   const [sort, setSort] = useState<SortState>(null);
   const [page, setPage] = useState(0);
@@ -263,11 +263,16 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
               ) : visibleRows.map(m => {
                 const originalIdx = molecules.indexOf(m);
                 const isSelected = selectedMolIdx === originalIdx;
-                
+                const isHovered = hoveredMolIdx === originalIdx;
+
                 return (
                   <tr
-                    key={m.smiles}
-                    className={`border-b border-[var(--border-5)] hover:bg-[var(--bg)] cursor-pointer ${isSelected ? 'bg-[#14b8a6]/10' : ''}`}
+                    key={`${m.smiles}-${originalIdx}`}
+                    onMouseEnter={() => onHoverMolecule?.(originalIdx)}
+                    onMouseLeave={() => onHoverMolecule?.(null)}
+                    className={`border-b border-[var(--border-5)] cursor-pointer transition-colors ${
+                      isSelected ? 'bg-[var(--selection-bg)]' : isHovered ? 'bg-[var(--surface2)]/70' : 'hover:bg-[var(--surface2)]/40'
+                    }`}
                     onClick={() => setSelectedMolIdx?.(isSelected ? null : originalIdx)}
                   >
                     <td className="p-3 font-medium text-[var(--text-heading)] truncate max-w-[200px] sticky left-0 bg-[var(--surface)] z-10" title={m.name}>{m.name}</td>
@@ -356,20 +361,23 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, customPropNam
         </div>
       )}
 
-      <DominanceMatrix molecules={molecules} />
+      <DominanceMatrix molecules={molecules} objectives={paretoObjectives} />
     </div>
   );
 }
 
 export default React.memo(TableView);
 
-function DominanceMatrix({ molecules }: { molecules: Molecule[] }) {
+function DominanceMatrix({ molecules, objectives = [] }: { molecules: Molecule[]; objectives?: ParetoObjective[] }) {
   const n = molecules.length;
   // For large datasets, skip the matrix -- summary table below handles it
   const showMatrix = n <= 30;
   const cellSize = n <= 8 ? 44 : n <= 15 ? 36 : 30;
   const fontSize = n <= 8 ? 11 : n <= 15 ? 10 : 9;
   const labelWidth = n <= 8 ? 100 : n <= 15 ? 80 : 65;
+  const objDesc = objectives.length > 0
+    ? objectives.map((o) => `${o.key} (${o.direction})`).join(', ')
+    : 'MW, LogP, TPSA';
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
@@ -377,7 +385,7 @@ function DominanceMatrix({ molecules }: { molecules: Molecule[] }) {
         <>
           <div className="mb-4">
             <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Dominance Matrix</h3>
-            <p className="text-[12px] text-[var(--text2)]">Row dominates column? (on MW, LogP, HBD, HBA, TPSA, RotBonds)</p>
+            <p className="text-[12px] text-[var(--text2)]">Row dominates column? ({objDesc})</p>
           </div>
 
           <div className="overflow-auto" style={{ maxHeight: 500 }}>

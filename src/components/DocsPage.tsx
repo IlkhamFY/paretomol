@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { Sun, Moon, X } from 'lucide-react';
 import { BIBTEX, DOI_URL, FORMATTED_CITATION, PREPRINT_DOI, PREPRINT_URL } from '../utils/citation';
+import { FDA_REFERENCE_COUNT } from '../utils/fda_reference';
 
 interface Section {
   id: string;
@@ -39,7 +40,7 @@ const sections: Section[] = [
       {
         id: 'privacy',
         q: 'Is my data private?',
-        a: <p>Yes. ParetoMol runs entirely in your browser using WebAssembly (RDKit.js). Your SMILES, structures, and properties never leave your machine. No backend, no database, no tracking beyond standard analytics. The only external calls are optional PubChem name lookups and ADMET-AI predictions (which you control).</p>,
+        a: <p>Yes. Descriptor calculation, drug-likeness filters, Pareto ranking, and visualizations run entirely in your browser using WebAssembly (RDKit.js). PubChem name resolution and 3D conformer fetches are strictly opt-in (off by default). Optional external calls occur only when you trigger ADMET-AI, make-ability, or BYOK AI Copilot requests. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter), which never receive your molecules or SMILES.</p>,
       },
       {
         id: 'open-source',
@@ -77,7 +78,7 @@ const sections: Section[] = [
       {
         id: 'smiles-names',
         q: 'What if I only have SMILES, no names?',
-        a: <p>If no name is provided, ParetoMol automatically queries PubChem in the background to resolve common names (e.g. <em>BrCBr → dibromomethane</em>). While names are being fetched, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_2</code>, etc., and update in real time as lookups complete.</p>,
+        a: <p>If no name is provided, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_2</code>, etc. so your structures stay strictly in your browser. Enable <strong>Allow PubChem lookups</strong> or click <strong>Resolve names via PubChem</strong> to fetch common names on demand.</p>,
       },
       {
         id: 'custom-props',
@@ -117,7 +118,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
               <li><strong>RotBonds</strong> — rotatable bonds</li>
               <li><strong>FrCSP3</strong> — fraction of sp³ carbons</li>
               <li><strong>Rings</strong> — ring count</li>
-              <li><strong>QED*</strong> — Quantitative Estimate of Drug-likeness (Bickerton et al., Nature Chemistry 2012) — composite score 0–1, higher is more drug-like. The asterisk indicates an approximation: structural alert penalties (PAINS/Brenk count) are set to 0 for performance; values for alert-flagged compounds may be slightly inflated.</li>
+              <li><strong>QED</strong> — Quantitative Estimate of Drug-likeness (Bickerton et al., Nature Chemistry 2012) — composite score 0–1, higher is more drug-like. Computed client-side with all 116 canonical Bickerton structural alert SMARTS patterns (matching RDKit's reference <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">QED.qed()</code>).</li>
             </ul>
             <p className="mt-2">Drug-likeness filters are automatically evaluated: Lipinski Ro5, Veber, Ghose, and Lead-like rules. QED is also available as a Pareto objective (maximize it to select the most drug-like compounds).</p>
           </>
@@ -141,7 +142,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'fda-ref',
         q: 'What is the FDA reference comparison?',
-        a: <p>When you expand a molecule card, ParetoMol shows percentile ranks for MW, LogP, HBD, HBA, TPSA, and RotBonds against a reference set of 1,949 FDA-approved oral drugs. A 70th percentile means your molecule has a higher MW than 70% of approved drugs — useful for quickly assessing how drug-like a candidate is.</p>,
+        a: <p>When you expand a molecule card, ParetoMol shows percentile ranks for MW, LogP, HBD, HBA, TPSA, and RotBonds against a curated reference set of {FDA_REFERENCE_COUNT.toLocaleString()} ChEMBL-verified approved oral small-molecule drugs (withdrawn drugs excluded, desalted and deduplicated by InChIKey). A 70th percentile means your molecule has a higher MW than 70% of approved oral drugs — useful for quickly assessing how drug-like a candidate is.</p>,
       },
     ],
   },
@@ -198,7 +199,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'tab-chemspace',
         q: 'Chem Space — what is the dimensionality reduction?',
-        a: <p>The Chem Space tab embeds molecules into 2D using <strong>Morgan fingerprints (radius 2, 2048 bits)</strong> as input to UMAP, PCA, or t-SNE. All three projections run entirely in the browser (umap-js, custom PCA, tsne-js). Points are colored by Pareto rank, property value, or drug-likeness. Scroll to zoom, drag to pan. Structurally similar molecules cluster together — two molecules close on the plot share more structural features than two that are far apart.</p>,
+        a: <p>The Chem Space tab embeds molecules into 2D using <strong>Morgan fingerprints (radius 2, 2048 bits)</strong> as input to UMAP, PCA, or t-SNE. All three projections run deterministically in the browser (umap-js, variance-scaled dual PCA, and a custom exact t-SNE implementation). Points are colored by Pareto rank, property value, or drug-likeness. Scroll to zoom, drag to pan.</p>,
       },
       {
         id: 'tab-mpo',
@@ -207,10 +208,10 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
           <>
             <p>The MPO tab computes a composite desirability score using a <strong>geometric mean of per-property desirability functions</strong> (each 0–1). Four built-in profiles are provided:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Balanced</strong> — equal emphasis across all properties</li>
-              <li><strong>CNS</strong> — favors brain-penetrant molecules (low MW, low TPSA, moderate LogP)</li>
-              <li><strong>Oral</strong> — optimized for oral bioavailability (Lipinski-aligned)</li>
-              <li><strong>Custom</strong> — manually adjust weights for each property</li>
+              <li><strong>Oral Drug</strong> — Lipinski Ro5-aligned (MW ≤ 500, LogP ≤ 5, HBD ≤ 5, HBA ≤ 10)</li>
+              <li><strong>CNS Drug</strong> — favors brain-penetrant molecules (MW ≤ 400, LogP 1–4, TPSA ≤ 90)</li>
+              <li><strong>Lead-like</strong> — optimization headroom (MW ≤ 350, LogP ≤ 3.5)</li>
+              <li><strong>Custom</strong> — manually edit ideal and acceptable desirability ranges for each property</li>
             </ul>
             <p className="mt-2">The final score is the geometric mean across all weighted desirabilities — a single zero-desirability property can significantly drag down the overall score. Higher is better; 1.0 is ideal.</p>
           </>
@@ -224,7 +225,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'tab-compare',
         q: 'Compare — how do I compare two molecules?',
-        a: <p>Select up to two molecules using the checkbox on their cards, then switch to the Compare tab. The view shows both molecules side by side with their 2D structures, full property profiles, ADMET predictions, and drug-likeness scores. Use this to justify lead selection decisions or document why one candidate is preferred over another.</p>,
+        a: <p>Click the <strong>Compare</strong> icon on any two molecule cards in the sidebar, then open <strong>Explore → Compare</strong>. The view shows both molecules side by side with 2D structures, normalized property deltas, ADMET predictions, and drug-likeness filters.</p>,
       },
       {
         id: 'tab-similarity',
@@ -234,7 +235,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'tab-scoring',
         q: 'Scoring — can I define my own scoring function?',
-        a: <p>The Scoring tab computes a <strong>weighted sum score</strong> across MW, LogP, HBD, HBA, TPSA, RotBonds, FrCSP3, and QED using one of four pre-set profiles (Balanced, CNS, Oral, Custom). In Custom mode you set each property's weight directly. The score is normalized 0–1. Use this when your program has hard targets for specific properties and you want a single ranked list rather than a Pareto front.</p>,
+        a: <p>The Scoring tab computes a <strong>weighted Chebyshev distance</strong> to the best (utopia) value across MW, LogP, HBD, HBA, TPSA, and RotBonds (plus optional ADMET safety endpoints on a fixed [0, 1] scale) using one of four profiles (Balanced, CNS, Oral, Custom). Lower scores are better — a score of 0 means the molecule achieves the best value on every weighted property.</p>,
       },
       {
         id: 'tab-radar',
@@ -340,7 +341,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
       {
         id: 'shortlist',
         q: 'What is the shortlist?',
-        a: <p>Click the star (☆) icon on any molecule card to add it to your shortlist. The shortlist tab collects your hand-picked candidates. You can export the shortlist separately as CSV or SDF — useful for sending a focused set to a synthesis team.</p>,
+        a: <p>Click the star (☆) icon on any molecule card to add it to your shortlist. Expand the shortlist chip in the toolbar above the workspace tabs to review rationale or export your focused shortlist as CSV.</p>,
       },
     ],
   },
@@ -371,7 +372,8 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
                   ['d', 'Toggle dark / light mode'],
                   ['f', 'Toggle FDA reference overlay'],
                   ['r', 'Reset (clear all molecules)'],
-                  ['/', 'Open AI Copilot'],
+                  ['⌘K / Ctrl+K', 'Open command palette'],
+                  ['c', 'Open AI Copilot'],
                   ['Escape', 'Close panel / clear filter / deselect'],
                   ['?', 'Show / hide keyboard shortcuts'],
                 ].map(([key, desc]) => (
@@ -502,14 +504,14 @@ export default function DocsPage({ onClose }: DocsPageProps) {
   return (
     <div className="fixed inset-0 z-[100] bg-[var(--bg)] flex flex-col">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-5)] shrink-0">
-        <div className="flex items-center gap-4">
-          <button onClick={onClose} className="text-[var(--text2)] hover:text-[var(--text)] transition-colors">
-            <X size={20} />
+      <div className="h-12 flex items-center justify-between px-4 md:px-6 border-b border-[var(--border-5)] shrink-0">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onClose} className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors" aria-label="Close docs">
+            <X size={16} />
           </button>
-          <span className="text-[var(--text-heading)] font-semibold text-[15px]">
+          <button type="button" onClick={onClose} className="text-[var(--text-heading)] font-semibold text-[15px] hover:opacity-80 transition-opacity">
             <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
-          </span>
+          </button>
         </div>
         <div className="flex items-center gap-3">
           <button
