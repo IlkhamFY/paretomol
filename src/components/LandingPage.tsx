@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BIBTEX } from '../utils/citation';
 import Mol3DViewer from './Mol3DViewer';
+import { fetchConformer, peekConformer } from '../utils/conformerCache';
 
 interface LandingPageProps {
   onLoadExample?: (key: string) => void;
@@ -19,7 +20,12 @@ const HERO_SMILES = [
 ] as const;
 
 const CYCLE_MS = 6500;
-const FADE_MS = 260;
+const FADE_MS = 450;
+
+function nextReadyIndex(current: number): number {
+  const order = HERO_SMILES.map((_, step) => (current + 1 + step) % HERO_SMILES.length);
+  return order.find((i) => peekConformer(HERO_SMILES[i]) !== undefined) ?? current;
+}
 
 const VALUE_PILLARS = [
   {
@@ -46,12 +52,18 @@ export default function LandingPage({
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
+    HERO_SMILES.forEach((s) => { void fetchConformer(s); });
+  }, []);
+
+  useEffect(() => {
     if (paused) return;
     let fadeTimer: ReturnType<typeof setTimeout> | null = null;
     const interval = setInterval(() => {
+      const target = nextReadyIndex(heroIdx);
+      if (target === heroIdx) return;
       setFading(true);
       fadeTimer = setTimeout(() => {
-        setHeroIdx((i) => (i + 1) % HERO_SMILES.length);
+        setHeroIdx(target);
         setFading(false);
       }, FADE_MS);
     }, CYCLE_MS);
@@ -59,7 +71,7 @@ export default function LandingPage({
       clearInterval(interval);
       if (fadeTimer) clearTimeout(fadeTimer);
     };
-  }, [paused]);
+  }, [paused, heroIdx]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-full px-6 py-4 sm:py-5 animate-fade-in">
@@ -75,7 +87,7 @@ export default function LandingPage({
             style={{ background: 'radial-gradient(circle, var(--accent2) 0%, transparent 70%)' }}
           />
           <div
-            className={`relative z-10 transition-opacity duration-300 ease-out ${fading ? 'opacity-0' : 'opacity-100'}`}
+            className={`relative z-10 transition-[opacity,transform,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${fading ? 'opacity-0 scale-[0.96] blur-[2px]' : 'opacity-100 scale-100 blur-0'}`}
           >
             <Mol3DViewer smiles={HERO_SMILES[heroIdx]} height={164} frameless hideControls />
           </div>
@@ -95,7 +107,7 @@ export default function LandingPage({
             onClick={() => (onLoadFlagship ? onLoadFlagship() : onLoadExample?.('kinase'))}
             className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-lg bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 text-[13px] font-medium transition-opacity"
           >
-            <span>Try with 18 EGFR leads</span>
+            <span>Try with EGFR leads</span>
             <ArrowRight size={14} />
           </button>
         </div>
