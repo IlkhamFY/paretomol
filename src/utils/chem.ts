@@ -4,20 +4,20 @@ import { computeQED } from './qed';
 import { QED_ALERT_SMARTS } from '../data/qedAlerts';
 import { parseAssayValue, isCensored, aggregate, isConflicting } from './assayValue';
 import type { AssayValue } from './assayValue';
+import {
+  parseDelimited,
+  detectCSV as coreDetectCSV,
+  parseCSVData as coreParseCSVData,
+} from '@paretomol/core';
+import { getAllowExternalLookups } from './privacy';
+import type { RDKitMol, RDKitModule } from './rdkitTypes';
 
-// Let the window object hold RDKitModule globally just like index.html
-declare global {
-  interface Window {
-    initRDKitModule: () => Promise<any>;
-    RDKitModule: any;
-  }
-}
-
-export async function initRDKitCache(): Promise<any> {
-  if (window.RDKitModule) return window.RDKitModule;
-  if (!window.initRDKitModule) throw new Error("RDKit minimal JS not loaded via CDN");
-  window.RDKitModule = await window.initRDKitModule();
-  return window.RDKitModule;
+export async function initRDKitCache(): Promise<RDKitModule> {
+  const g = globalThis as { RDKitModule?: RDKitModule; initRDKitModule?: () => Promise<RDKitModule> };
+  if (g.RDKitModule) return g.RDKitModule;
+  if (!g.initRDKitModule) throw new Error("RDKit minimal JS not loaded via CDN");
+  g.RDKitModule = await g.initRDKitModule();
+  return g.RDKitModule;
 }
 
 // ─── Lazy SVG cache ──────────────────────────────────────────────────────────
@@ -175,17 +175,122 @@ export interface AlertHit {
   bonds: number[];          // matched bond indices
 }
 
-interface RDKitMinimal {
-  get_mol: (s: string) => RDKitMol | null;
-  get_qmol: (s: string) => RDKitMol | null;
+type RDKitMinimal = RDKitModule;
+
+/** Count total atoms (including implicit H) from RDKit's MolFormula string,
+ *  ignoring trailing formal charge signs/digits and isotope prefixes. */
+export function countAtomsFromFormula(formula: string): number {
+  if (!formula) return 0;
+  const cleaned = formula
+    .replace(/\[\d+([A-Z][a-z]?)\]/g, '$1')
+    .replace(/[+-]\d*$/g, '');
+  let total = 0;
+  const re = /([A-Z][a-z]?)(\d*)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(cleaned)) !== null) {
+    total += match[2] ? parseInt(match[2], 10) : 1;
+  }
+  return total;
 }
-interface RDKitMol {
-  is_valid: () => boolean;
-  delete: () => void;
-  get_substruct_match: (q: RDKitMol) => string;
-  get_substruct_matches: (q: RDKitMol) => string;
-  get_stereo_tags: () => string;
-  get_svg_with_highlights: (details: string) => string;
+
+// Ertl (2000) Table 2 sulfur & phosphorus TPSA contributions matching RDKit's
+// CalcTPSA(..., includeSandP=True) so BOILED-Egg matches Daina & Zoete (2016).
+const SP_TPSA_RULES: ReadonlyArray<readonly [string, number]> = [
+  ['[s;D2;+0]', 28.24],
+  ['[S;D2;H0;+0](-*)-*', 25.30],
+  ['[S;D1;H0;+0]=*', 32.09],
+  ['[S;D1;H1;+0]-*', 38.80],
+  ['[S;D3;H0;+0](=*)(-*)-*', 19.21],
+  ['[S;D4;H0;+0](=*)(-*)(-*)=*', 8.38],
+  ['[P;D3;H0;+0](-*)(-*)-*', 13.59],
+  ['[P;D4;H0;+0](=*)(-*)(-*)-*', 9.81],
+  ['[P;D3;H1;+0](=*)(-*)-*', 23.47],
+];
+
+const spQmolCache = new WeakMap<RDKitMinimal, Map<string, RDKitMol | null>>();
+
+/** Compute the S/P TPSA increment (Å²) to add to RDKit.js default TPSA. */
+export function computeSandPTpsaDelta(mol: RDKitMol, RDKit: RDKitMinimal): number {
+  let cache = spQmolCache.get(RDKit);
+  if (!cache) {
+    cache = new Map();
+    spQmolCache.set(RDKit, cache);
+  }
+  let delta = 0;
+  for (const [smarts, contrib] of SP_TPSA_RULES) {
+    let q = cache.get(smarts);
+    if (q === undefined) {
+      try {
+        q = RDKit.get_qmol(smarts);
+        if (q && !q.is_valid()) { q.delete(); q = null; }
+      } catch { q = null; }
+      cache.set(smarts, q);
+    }
+    if (!q) continue;
+    try {
+      const raw = mol.get_substruct_matches(q);
+      if (!raw || raw === '[]' || raw === '{}' || raw === '') continue;
+      const matches: unknown = JSON.parse(raw);
+      if (Array.isArray(matches)) delta += matches.length * contrib;
+    } catch { /* pattern unavailable */ }
+  }
+  return Math.round(delta * 100) / 100;
+}
+
+// Curated common inorganic/small-acid/base counter-ions so salt stripping never
+// drops a larger organic counter-ion (e.g. pamoate in metformin pamoate).
+const COMMON_COUNTERIONS = new Set([
+  '[Cl-]', '[Br-]', '[I-]', '[F-]',
+  '[Na+]', '[K+]', '[Li+]', '[Ca+2]', '[Mg+2]', '[Zn+2]',
+  'O', 'Cl', 'Br', 'I', 'F', '[NH4+]',
+  'O=S(=O)(O)O', 'CS(=O)(=O)O', 'CC(=O)O', 'O=C(O)C(F)(F)F',
+  'O=S(=O)([O-])O', 'CS(=O)(=O)[O-]', 'CC(=O)[O-]', 'O=C([O-])C(F)(F)F',
+  '[O-]S(=O)(=O)[O-]', 'O=C(O)O', 'O=C([O-])[O-]', 'O=P(O)(O)O',
+  'O=C(O)/C=C/C(=O)O', 'O=C(O)/C=C\\C(=O)O',
+]);
+
+/** Remove known common counter-ions from a dot-disconnected SMILES string. */
+export function stripCommonSalts(
+  smiles: string,
+  RDKit: RDKitMinimal
+): { smiles: string; stripped: boolean } {
+  if (!smiles.includes('.')) return { smiles, stripped: false };
+  const parts = smiles.split('.').filter(Boolean);
+  if (parts.length < 2) return { smiles, stripped: false };
+
+  const kept: string[] = [];
+  let removedAny = false;
+  for (const part of parts) {
+    let canon = part;
+    try {
+      const frag = RDKit.get_mol(part);
+      if (frag && frag.is_valid()) {
+        canon = frag.get_smiles?.() ?? part;
+        frag.delete();
+      } else {
+        frag?.delete();
+      }
+    } catch { /* keep raw fragment string */ }
+    if (COMMON_COUNTERIONS.has(canon) || COMMON_COUNTERIONS.has(part)) {
+      removedAny = true;
+    } else {
+      kept.push(part);
+    }
+  }
+  if (!removedAny || kept.length === 0) return { smiles, stripped: false };
+  return { smiles: kept.join('.'), stripped: true };
+}
+
+function getMolCountsFromMolblock(mol: RDKitMol): { nAtoms: number; nBonds: number } {
+  const mb = mol.get_molblock?.();
+  if (!mb) return { nAtoms: Infinity, nBonds: Infinity };
+  const countsLine = mb.split(/\r?\n/)[3] ?? '';
+  const nAtoms = parseInt(countsLine.slice(0, 3).trim(), 10);
+  const nBonds = parseInt(countsLine.slice(3, 6).trim(), 10);
+  return {
+    nAtoms: Number.isFinite(nAtoms) ? nAtoms : Infinity,
+    nBonds: Number.isFinite(nBonds) ? nBonds : Infinity,
+  };
 }
 
 type AlertCatalog = Record<string, { name: string; smarts: string }[]>;
@@ -239,9 +344,23 @@ export async function detectStructuralAlerts(smiles: string): Promise<AlertHit[]
   const catalog = await loadAlertCatalog();
   const mol = RDKit.get_mol(smiles);
   if (!mol || !mol.is_valid()) { mol?.delete(); return []; }
+
+  const { nAtoms: nHeavyAtoms, nBonds: nHeavyBonds } = getMolCountsFromMolblock(mol);
+  let molWithH: RDKitMol | null = null;
+  if (typeof mol.add_hs === 'function') {
+    try {
+      const hBlock = mol.add_hs();
+      const candidate = RDKit.get_mol(hBlock);
+      if (candidate && candidate.is_valid()) molWithH = candidate;
+      else candidate?.delete();
+    } catch { molWithH = null; }
+  }
+
   const hits: AlertHit[] = [];
   try {
     for (const ruleSet of Object.keys(catalog)) {
+      // RDKit PAINS patterns include explicit H constraints; Brenk/NIH match heavy-atom graphs.
+      const targetMol = ruleSet === 'PAINS' && molWithH ? molWithH : mol;
       for (const { name, smarts } of catalog[ruleSet]) {
         let q = qmolCache.get(smarts);
         if (q === undefined) {
@@ -253,18 +372,20 @@ export async function detectStructuralAlerts(smiles: string): Promise<AlertHit[]
         }
         if (!q) continue;
         let matchStr = '';
-        try { matchStr = mol.get_substruct_match(q); } catch { matchStr = ''; }
-        if (matchStr && matchStr !== '{}') {
-          try {
-            const parsed = JSON.parse(matchStr) as { atoms?: number[]; bonds?: number[] };
-            if (parsed.atoms && parsed.atoms.length) {
-              hits.push({ ruleSet, name, atoms: parsed.atoms, bonds: parsed.bonds ?? [] });
-            }
-          } catch { /* ignore malformed match */ }
-        }
+        try { matchStr = targetMol.get_substruct_match(q); } catch { matchStr = ''; }
+        if (!matchStr || matchStr === '{}') continue;
+        try {
+          const parsed = JSON.parse(matchStr) as { atoms?: number[]; bonds?: number[] };
+          const heavyAtoms = (parsed.atoms ?? []).filter((a) => a < nHeavyAtoms);
+          const heavyBonds = (parsed.bonds ?? []).filter((b) => b < nHeavyBonds);
+          if (heavyAtoms.length > 0) {
+            hits.push({ ruleSet, name, atoms: heavyAtoms, bonds: heavyBonds });
+          }
+        } catch { /* ignore malformed match */ }
       }
     }
   } finally {
+    molWithH?.delete();
     mol.delete();
   }
   return hits;
@@ -311,7 +432,7 @@ export type SimilarityMetric = 'tanimoto-r2' | 'tanimoto-r3' | 'tanimoto-r6' | '
  * Falls back to pre-packed r=2 FPs if RDKit unavailable.
  */
 function computeTanimotoMatrixRadius(molecules: Molecule[], radius: number): number[][] {
-  const RDKit = (globalThis as any).RDKitModule;
+  const RDKit = (globalThis as { RDKitModule?: RDKitModule }).RDKitModule;
   const n = molecules.length;
   const matrix: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
 
@@ -380,7 +501,7 @@ export function looksLikeName(line: string): boolean {
 }
 
 /** Parse SDF text to "SMILES name" lines (one per molecule). Requires RDKit to be inited. */
-export function parseSDFToSmilesLines(sdfText: string, RDKit: any): string[] {
+export function parseSDFToSmilesLines(sdfText: string, RDKit: RDKitModule): string[] {
   const blocks = sdfText.split('$$$$').filter((b) => b.trim());
   const results: string[] = [];
 
@@ -537,12 +658,13 @@ export async function fetchChEMBLBatch(
   return lines;
 }
 
-function checkFilter(filterName: string, props: any): FilterResult {
+function checkFilter(filterName: string, props: MolProps): FilterResult {
   const filter = DRUG_FILTERS[filterName as keyof typeof DRUG_FILTERS];
   if (!filter) return { pass: false, violations: 0 };
   let violations = 0;
   for (const rule of filter.rules) {
-    const val = props[rule.key as keyof typeof props];
+    const val = props[rule.key as keyof MolProps];
+    if (typeof val !== 'number') continue;
     if (rule.op === '<=' && val > rule.val) violations++;
     else if (rule.op === '>=' && val < rule.val) violations++;
     else if (rule.op === '<' && val >= rule.val) violations++;
@@ -551,117 +673,15 @@ function checkFilter(filterName: string, props: any): FilterResult {
   return { pass: violations <= filter.maxViolations, violations };
 }
 
-/** Detect if input is CSV/TSV with a header row. Returns parsed rows + header info, or null if not CSV. */
+/** Detect if input is CSV/TSV with a header row (RFC 4180 aware via @paretomol/core). */
 function detectCSV(input: string): { separator: string; headers: string[]; rows: string[][]; smilesCol: number } | null {
-  const lines = input.split('\n').filter(l => l.trim());
-  if (lines.length < 2) return null;
-  const firstLine = lines[0];
-  // Detect separator: tabs first, then commas
-  let separator = '';
-  if (firstLine.includes('\t') && firstLine.split('\t').length >= 2) separator = '\t';
-  else if (firstLine.includes(',') && firstLine.split(',').length >= 2) separator = ',';
-  if (!separator) return null;
-
-  const headers = firstLine.split(separator).map(h => h.trim());
-
-  // Find SMILES column by header name (case-insensitive) — can be ANY position
-  const SMILES_HEADERS = ['smiles', 'smi', 'structure', 'canonical_smiles', 'molecule', 'mol', 'compound_smiles'];
-  let smilesCol = -1;
-  for (let i = 0; i < headers.length; i++) {
-    if (SMILES_HEADERS.includes(headers[i].toLowerCase())) {
-      smilesCol = i;
-      break;
-    }
-  }
-
-  // If no header match, check if any column in second row looks like SMILES
-  if (smilesCol === -1) {
-    const secondRowCells = lines[1].split(separator).map(c => c.trim());
-    for (let i = 0; i < secondRowCells.length; i++) {
-      const cell = secondRowCells[i];
-      if (/[()=[\]#@\\/]/.test(cell) || /^[A-Za-z][A-Za-z0-9()=[\]#@\\/+\-.*]+$/.test(cell)) {
-        smilesCol = i;
-        break;
-      }
-    }
-  }
-
-  if (smilesCol === -1) return null;
-
-  // Determine if first line is a header row (SMILES column header is a known keyword, not actual SMILES)
-  const smilesHeader = headers[smilesCol].toLowerCase();
-  const isHeaderRow = SMILES_HEADERS.includes(smilesHeader) || !/[()=[\]#@\\/]/.test(headers[smilesCol]);
-
-  // Parse all data rows
-  const dataStart = isHeaderRow ? 1 : 0;
-  const actualHeaders = isHeaderRow ? headers : headers.map((_, i) => `Col${i}`);
-  const rows: string[][] = [];
-  for (let i = dataStart; i < lines.length; i++) {
-    const cells = lines[i].split(separator).map(c => c.trim());
-    if (cells.length > 0 && cells[smilesCol]) rows.push(cells);
-  }
-  return { separator, headers: actualHeaders, rows, smilesCol };
+  return coreDetectCSV(input);
 }
 
-/** Parse a CSV cell as a number, or null if it carries no measurement.
- *  `Number('')` is 0 and `Number('   ')` is 0, so a naive coercion turns every
- *  blank cell into a real-looking 0.0 — which then enters the Pareto analysis
- *  as the best possible value for any minimised objective. Common textual
- *  missing-data placeholders are treated as absent for the same reason. */
-function parseNumericCell(raw: string | undefined | null): number | null {
-  if (raw === undefined || raw === null) return null;
-  const s = String(raw).trim();
-  if (s === '' || /^(na|n\/a|nan|nd|null|none|-|\.)$/i.test(s)) return null;
-  const v = Number(s);
-  return Number.isFinite(v) ? v : null;
-}
-
-/** Extract SMILES lines and custom properties from CSV data. */
+/** Extract SMILES lines and custom properties from CSV data (with unit conversion via @paretomol/core). */
 function parseCSVData(csv: { headers: string[]; rows: string[][]; smilesCol: number }): { smilesLines: string[]; customPropNames: string[]; customPropValues: Record<string, number>[] } {
-  const { headers, rows, smilesCol } = csv;
-  const NAME_HEADERS = ['name', 'id', 'molecule', 'compound', 'compound id', 'compound_id', 'mol_name', 'title'];
-  let nameIdx = -1;
-  const customCols: { idx: number; name: string }[] = [];
-
-  for (let i = 0; i < headers.length; i++) {
-    if (i === smilesCol) continue; // skip the SMILES column
-    const h = headers[i].toLowerCase();
-    if (nameIdx === -1 && NAME_HEADERS.includes(h)) {
-      nameIdx = i;
-    } else {
-      // Check if this column has numeric data (check first few data rows)
-      let numericCount = 0;
-      const checkRows = Math.min(3, rows.length);
-      for (let r = 0; r < checkRows; r++) {
-        if (parseNumericCell(rows[r]?.[i]) !== null) numericCount++;
-      }
-      if (numericCount > 0) {
-        customCols.push({ idx: i, name: headers[i] });
-      } else if (nameIdx === -1) {
-        // First non-numeric, non-SMILES column becomes name
-        nameIdx = i;
-      }
-    }
-  }
-
-  const smilesLines: string[] = [];
-  const customPropValues: Record<string, number>[] = [];
-
-  for (const row of rows) {
-    const smiles = row[smilesCol];
-    if (!smiles) continue;
-    const name = nameIdx >= 0 ? row[nameIdx] || '' : '';
-    smilesLines.push(name ? `${smiles} ${name}` : smiles);
-
-    const props: Record<string, number> = {};
-    for (const col of customCols) {
-      const val = parseNumericCell(row[col.idx]);
-      if (val !== null) props[col.name] = val;
-    }
-    customPropValues.push(props);
-  }
-
-  return { smilesLines, customPropNames: customCols.map(c => c.name), customPropValues };
+  const { smilesLines, customPropNames, customPropValues } = coreParseCSVData(csv);
+  return { smilesLines, customPropNames, customPropValues };
 }
 
 export interface AssayMergeReport {
@@ -765,12 +785,17 @@ export function mergeAssayData(
     unmatchedRows: [], conflicts: [], censored: [], aggregated: 0, unitsByColumn: {},
   };
 
-  const lines = csvText.split('\n').map(l => l.trim()).filter(Boolean);
-  if (lines.length < 2) return { newPropNames: [], matchCount: 0, molecules, report: emptyReport };
+  const normalised = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const firstLine = normalised.split('\n').find(l => l.trim());
+  if (!firstLine) return { newPropNames: [], matchCount: 0, molecules, report: emptyReport };
+  const sep = firstLine.includes('\t') ? '\t' : ',';
+  const parsedRows = parseDelimited(normalised, sep);
+  if (parsedRows.length < 2) return { newPropNames: [], matchCount: 0, molecules, report: emptyReport };
 
-  const sep = lines[0].includes('\t') ? '\t' : ',';
-  const cellsOf = (line: string) => line.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
-  const headers = cellsOf(lines[0]);
+  const headers = parsedRows[0];
+  const dataRows = parsedRows.slice(1);
+  const cellsOf = (r: number) => dataRows[r - 1] ?? [];
+  const rowCount = parsedRows.length;
 
   let smilesCol = -1, nameCol = -1;
   for (let i = 0; i < headers.length; i++) {
@@ -784,8 +809,8 @@ export function mergeAssayData(
     if (i === smilesCol || i === nameCol) continue;
     if (BUILTIN.has(headers[i]) || existingCustomPropNames.includes(headers[i])) continue;
     let numCount = 0;
-    for (let r = 1; r <= Math.min(3, lines.length - 1); r++) {
-      if (parseAssayValue(cellsOf(lines[r])[i]) !== null) numCount++;
+    for (let r = 1; r <= Math.min(3, rowCount - 1); r++) {
+      if (parseAssayValue(cellsOf(r)[i]) !== null) numCount++;
     }
     if (numCount > 0) valueCols.push({ idx: i, name: headers[i] });
   }
@@ -811,8 +836,8 @@ export function mergeAssayData(
   };
 
   let rowsParsed = 0;
-  for (let r = 1; r < lines.length; r++) {
-    const cells = cellsOf(lines[r]);
+  for (let r = 1; r < rowCount; r++) {
+    const cells = cellsOf(r);
     const rawSmiles = smilesCol >= 0 ? cells[smilesCol] ?? '' : '';
     const rawName = nameCol >= 0 ? (cells[nameCol] ?? '') : '';
     if (!rawSmiles && !rawName) continue;
@@ -923,6 +948,8 @@ export interface ParseResult {
   customPropNames: string[];
   /** One entry per record that could not be read, with the reason it failed. */
   failures: ParseFailure[];
+  /** Number of molecules from which common counter-ions were stripped. */
+  desaltedCount?: number;
 }
 
 /** Why a record failed, in words a chemist can act on.
@@ -930,7 +957,7 @@ export interface ParseResult {
  *  A bare count of errors is not actionable: with 300 pasted lines the only way
  *  to find the broken one was to bisect the input by hand. RDKit already knows
  *  what went wrong, so the message is read back out rather than discarded. */
-export function describeParseFailure(line: string, RDKit: any): string {
+export function describeParseFailure(line: string, RDKit: RDKitModule): string {
   const token = line.trim().split(/\s+/)[0] ?? '';
   if (!token) return 'Empty record';
   const looksLikeAName = /^[A-Za-z][A-Za-z0-9 ,'-]*$/.test(token) && !/[()=#[\]@+]/.test(token);
@@ -983,7 +1010,7 @@ export async function validateSmilesLines(input: string, limit = 400): Promise<P
 /** Batch PubChem lookups with concurrency limit for speed. */
 async function resolveNamesInBatch(
   smilesLines: string[],
-  RDKit: any,
+  RDKit: RDKitModule,
   concurrency = 5
 ): Promise<{ resolvedLines: string[]; failedLookups: number }> {
   const resolvedLines = [...smilesLines];
@@ -1045,7 +1072,8 @@ export function syntheticComplexityFromDescriptors(desc: Record<string, number>)
   const stereo = desc.NumAtomStereoCenters || 0;          // total potential stereocenters
   const spiro = desc.NumSpiroAtoms || 0;
   const bridge = desc.NumBridgeheadAtoms || 0;
-  const nonAromRings = (desc.NumAliphaticRings || 0) + (desc.NumSaturatedRings || 0);
+  // RDKit NumAliphaticRings already includes saturated rings.
+  const nonAromRings = desc.NumAliphaticRings || 0;
   const heavy = desc.NumHeavyAtoms || desc.HeavyAtomCount || 0;
   const fsp3 = desc.FractionCSP3 || 0;
 
@@ -1087,25 +1115,37 @@ export function getSyntheticComplexity(smiles: string): SynthComplexity | null {
 function parseMolecule(
   line: string,
   index: number,
-  RDKit: any,
-  customPropValues: Record<string, number>[]
-): Molecule | null {
+  RDKit: RDKitModule,
+  customPropValues: Record<string, number>[],
+  stripSalts = false
+): { molecule: Molecule; desalted: boolean } | null {
   const parts = line.trim().split(/\s+/);
-  const smiles = parts[0];
+  let smiles = parts[0];
   const name = (parts.slice(1).join(' ') || `mol_${index + 1}`).replace(/_/g, ' ');
+  let desalted = false;
+
+  if (stripSalts) {
+    const saltRes = stripCommonSalts(smiles, RDKit);
+    smiles = saltRes.smiles;
+    desalted = saltRes.stripped;
+  }
 
   try {
     const mol = RDKit.get_mol(smiles);
-    if (!mol || !mol.is_valid()) return null;
+    if (!mol || !mol.is_valid()) { mol?.delete(); return null; }
 
     const desc = JSON.parse(mol.get_descriptors());
-    const numAtoms = (desc.NumHeavyAtoms || desc.HeavyAtomCount || 0) + (desc.NumHs || 0);
+    const numAtoms =
+      desc.NumAtoms ||
+      countAtomsFromFormula(desc.MolFormula || '') ||
+      (desc.NumHeavyAtoms || desc.HeavyAtomCount || 0);
 
     let fingerprint = '';
     try { fingerprint = mol.get_morgan_fp(JSON.stringify({ radius: 2, nBits: 2048 })); } catch { /* fingerprint unavailable */ }
 
-    // Counted while the molecule is still alive — QED needs it below.
+    // Counted while the molecule is still alive — QED and BOILED-Egg S/P TPSA need it below.
     const nAlerts = countQEDAlerts(mol, RDKit);
+    const spDelta = computeSandPTpsaDelta(mol, RDKit);
 
     mol.delete();
 
@@ -1118,6 +1158,7 @@ function parseMolecule(
     const hbd = desc.NumHBD || 0;
     const hba = desc.NumHBA || 0;
     const tpsa = desc.tpsa || 0;
+    const tpsaSP = Math.round((tpsa + spDelta) * 100) / 100;
     const rotBonds = desc.NumRotatableBonds || 0;
     const arom = desc.NumAromaticRings || 0;
     const { qedWeighted } = computeQED({ MW: mw, ALOGP: logp, HBA: hba, HBD: hbd, PSA: tpsa, ROTB: rotBonds, AROM: arom, ALERTS: nAlerts });
@@ -1129,6 +1170,7 @@ function parseMolecule(
       HBD: hbd,
       HBA: hba,
       TPSA: tpsa,
+      TPSA_SP: tpsaSP,
       RotBonds: rotBonds,
       FrCSP3: desc.FractionCSP3 || 0,
       Rings: desc.NumRings || 0,
@@ -1146,30 +1188,37 @@ function parseMolecule(
     }
 
     return {
-      name,
-      smiles,
-      svg: '', // deferred — use getMolSvg(smiles) on demand
-      formula: desc.MolFormula || '',
-      fingerprint,
-      fpPacked: packFingerprint(fingerprint),
-      props,
-      customProps: customPropValues[index] || {},
-      filters,
-      lipinski: filters.lipinski,
-      scFactors: sc.factors,
-      paretoRank: null,
-      dominates: [],
-      dominatedBy: [],
+      molecule: {
+        name,
+        smiles,
+        svg: '', // deferred — use getMolSvg(smiles) on demand
+        formula: desc.MolFormula || '',
+        fingerprint,
+        fpPacked: packFingerprint(fingerprint),
+        props,
+        customProps: customPropValues[index] || {},
+        filters,
+        lipinski: filters.lipinski,
+        scFactors: sc.factors,
+        paretoRank: null,
+        dominates: [],
+        dominatedBy: [],
+      },
+      desalted,
     };
   } catch {
     return null;
   }
 }
 
-export async function parseAndAnalyze(input: string): Promise<ParseResult> {
+export async function parseAndAnalyze(
+  input: string,
+  options: { stripSalts?: boolean; allowExternalLookups?: boolean } = {}
+): Promise<ParseResult> {
   const RDKit = await initRDKitCache();
+  const stripSalts = options.stripSalts ?? false;
+  const allowExternal = options.allowExternalLookups ?? getAllowExternalLookups();
 
-  // Detect CSV/TSV format
   const csv = detectCSV(input);
   let smilesLines: string[];
   let customPropNames: string[] = [];
@@ -1184,18 +1233,21 @@ export async function parseAndAnalyze(input: string): Promise<ParseResult> {
     smilesLines = input.split('\n').filter(l => l.trim());
   }
 
-  // 1. Resolve names to SMILES (batched PubChem lookups)
-  const { resolvedLines, failedLookups } = await resolveNamesInBatch(smilesLines, RDKit);
+  // Only resolve names via PubChem when the user explicitly opts in.
+  const { resolvedLines, failedLookups } = allowExternal
+    ? await resolveNamesInBatch(smilesLines, RDKit)
+    : { resolvedLines: [...smilesLines], failedLookups: 0 };
 
   const newMolecules: Molecule[] = [];
   let errors = 0;
+  let desaltedCount = 0;
   const failures: ParseFailure[] = [];
 
-  // 2. Compute properties using RDKit (SVG deferred)
   for (let i = 0; i < resolvedLines.length; i++) {
-    const mol = parseMolecule(resolvedLines[i], i, RDKit, customPropValues);
-    if (mol) {
-      newMolecules.push(mol);
+    const parsed = parseMolecule(resolvedLines[i], i, RDKit, customPropValues, stripSalts);
+    if (parsed) {
+      newMolecules.push(parsed.molecule);
+      if (parsed.desalted) desaltedCount++;
     } else {
       errors++;
       if (failures.length < 50) {
@@ -1204,10 +1256,9 @@ export async function parseAndAnalyze(input: string): Promise<ParseResult> {
     }
   }
 
-  // 3. Compute Pareto ranks & Dominance (single pass)
   computeParetoAndDominance(newMolecules);
 
-  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures };
+  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures, desaltedCount };
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1215,14 +1266,20 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Chunked parse for large inputs; reports progress. phase: 'resolve' = name lookup, 'analyze' = RDKit parse. */
 export async function parseAndAnalyzeChunked(
   input: string,
-  options: { chunkSize?: number; onProgress?: (done: number, total: number, phase?: 'resolve' | 'analyze') => void } = {}
+  options: {
+    chunkSize?: number;
+    stripSalts?: boolean;
+    allowExternalLookups?: boolean;
+    onProgress?: (done: number, total: number, phase?: 'resolve' | 'analyze') => void;
+  } = {}
 ): Promise<ParseResult> {
   const chunkSize = options.chunkSize ?? 25;
+  const stripSalts = options.stripSalts ?? false;
+  const allowExternal = options.allowExternalLookups ?? getAllowExternalLookups();
   const onProgress = options.onProgress ?? (() => {});
 
   const RDKit = await initRDKitCache();
 
-  // Detect CSV/TSV format
   const csv = detectCSV(input);
   let smilesLines: string[];
   let customPropNames: string[] = [];
@@ -1239,20 +1296,23 @@ export async function parseAndAnalyzeChunked(
 
   const total = smilesLines.length;
 
-  // Resolve names with progress reporting (batched)
   onProgress(0, total, 'resolve');
-  const { resolvedLines, failedLookups } = await resolveNamesInBatch(smilesLines, RDKit);
+  const { resolvedLines, failedLookups } = allowExternal
+    ? await resolveNamesInBatch(smilesLines, RDKit)
+    : { resolvedLines: [...smilesLines], failedLookups: 0 };
   onProgress(total, total, 'resolve');
 
   const newMolecules: Molecule[] = [];
   let errors = 0;
+  let desaltedCount = 0;
   const failures: ParseFailure[] = [];
   for (let start = 0; start < resolvedLines.length; start += chunkSize) {
     const end = Math.min(start + chunkSize, resolvedLines.length);
     for (let i = start; i < end; i++) {
-      const mol = parseMolecule(resolvedLines[i], i, RDKit, customPropValues);
-      if (mol) {
-        newMolecules.push(mol);
+      const parsed = parseMolecule(resolvedLines[i], i, RDKit, customPropValues, stripSalts);
+      if (parsed) {
+        newMolecules.push(parsed.molecule);
+        if (parsed.desalted) desaltedCount++;
       } else {
         errors++;
         if (failures.length < 50) {
@@ -1265,7 +1325,7 @@ export async function parseAndAnalyzeChunked(
   }
 
   computeParetoAndDominance(newMolecules);
-  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures };
+  return { molecules: newMolecules, errors, failedLookups, customPropNames, failures, desaltedCount };
 }
 
 /** Get a molecule's value for a Pareto objective key (built-in or custom).
@@ -1499,7 +1559,7 @@ export function computeActivityCliffs(
 export function filterBySubstructure(molecules: Molecule[], smarts: string): number[] {
   const RDKit = window.RDKitModule;
   if (!RDKit || !smarts.trim()) return molecules.map((_, i) => i);
-  let query: any = null;
+  let query: RDKitMol | null = null;
   try {
     query = RDKit.get_qmol(smarts.trim());
     if (!query || !query.is_valid()) {

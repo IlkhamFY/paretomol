@@ -21,8 +21,7 @@ const GROUPS: ShortcutGroup[] = [
   {
     title: 'Actions',
     shortcuts: [
-      { keys: ['⌘', 'K'], desc: 'Open command palette' },
-      { keys: ['/'], desc: 'Open command palette' },
+      { keys: ['⌘K', '/'], desc: 'Open command palette' },
       { keys: ['c'], desc: 'Open AI Copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
@@ -100,7 +99,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
                           {key === '–' ? (
                             <span className="text-[11px] text-[var(--text2)]/40 mx-0.5">–</span>
                           ) : (
-                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded shadow-[0_1px_0_rgba(255,255,255,0.06)] leading-none">
+                            <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded shadow-sm leading-none">
                               {key}
                             </kbd>
                           )}

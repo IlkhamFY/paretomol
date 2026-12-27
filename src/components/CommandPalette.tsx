@@ -62,8 +62,13 @@ interface CommandPaletteProps {
   hasMolecules: boolean;
 }
 
-export default function CommandPalette({
-  isOpen, onClose, molecules, onSelectView, onSelectMolecule, onLoadExample, commands, hasMolecules,
+export default function CommandPalette(props: CommandPaletteProps) {
+  if (!props.isOpen) return null;
+  return <CommandPaletteDialog {...props} />;
+}
+
+function CommandPaletteDialog({
+  onClose, molecules, onSelectView, onSelectMolecule, onLoadExample, commands, hasMolecules,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -71,12 +76,9 @@ export default function CommandPalette({
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setActive(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [isOpen]);
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -136,10 +138,7 @@ export default function CommandPalette({
       .map((r) => r.item);
   }, [items, query]);
 
-  useEffect(() => { setActive(0); }, [query]);
-
   useEffect(() => {
-    if (!isOpen) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); return; }
@@ -152,13 +151,11 @@ export default function CommandPalette({
     };
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [isOpen, results, active, onClose]);
+  }, [results, active, onClose]);
 
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
-
-  if (!isOpen) return null;
 
   return (
     <div
@@ -169,7 +166,7 @@ export default function CommandPalette({
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setActive(0); }}
           placeholder="Search views, example sets, molecules and commands"
           aria-label="Search views, example sets, molecules and commands"
           className="w-full bg-transparent border-b border-[var(--border-10)] px-4 py-4 text-[15px] text-[var(--text)] placeholder-[var(--text2)] outline-none"

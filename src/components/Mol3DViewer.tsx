@@ -1,28 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { Pause, Play, RotateCcw, Layers } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
+import { isStrictOfflineMode } from '../utils/privacy';
+import type { Mol3DViewerHandle } from '../utils/rdkitTypes';
 
-declare global {
-  interface Window {
-    $3Dmol: any;
-    RDKitModule: any;
-  }
-}
+type StyleMode = 'ballstick' | 'stick' | 'sphere';
+
+const STYLE_CYCLE: StyleMode[] = ['ballstick', 'stick', 'sphere'];
+const STYLE_LABELS: Record<StyleMode, string> = {
+  ballstick: 'Ball & stick',
+  stick: 'Sticks',
+  sphere: 'Space-filling',
+};
 
 interface Mol3DViewerProps {
   smiles: string;
   height?: number;
   className?: string;
+  frameless?: boolean;
+  hideControls?: boolean;
+  initialStyle?: StyleMode;
 }
 
-/**
- * Canonicalize SMILES via RDKit.js to avoid PubChem URL encoding issues
- * with stereo notation (/\) that breaks PUG REST requests.
- */
+const sdfCache = new Map<string, { sdf: string; is3D: boolean }>();
+
 function canonicalizeSmiles(smiles: string): string {
   if (!window.RDKitModule) return smiles;
   try {
     const mol = window.RDKitModule.get_mol(smiles);
-    if (!mol || !mol.is_valid()) return smiles;
+    if (!mol || !mol.is_valid()) {
+      mol?.delete();
+      return smiles;
+    }
     const canonical = mol.get_smiles();
     mol.delete();
     return canonical || smiles;
@@ -31,164 +40,123 @@ function canonicalizeSmiles(smiles: string): string {
   }
 }
 
-/**
- * Try to generate a 3D conformer via RDKit.js ETKDG embedding.
- * Returns molblock string or null if it fails.
- */
-function tryRDKit3D(smiles: string): string | null {
-  const RDKit = window.RDKitModule;
-  if (!RDKit) return null;
-  try {
-    const mol = RDKit.get_mol(smiles);
-    if (!mol || !mol.is_valid()) { mol?.delete(); return null; }
-    // set_3d_coords returns true on success
-    const ok = mol.set_3d_coords();
-    if (!ok) { mol.delete(); return null; }
-    const molblock = mol.get_molblock();
-    mol.delete();
-    return molblock || null;
-  } catch {
-    return null;
+function applyMolStyle(viewer: Mol3DViewerHandle, mode: StyleMode) {
+  if (mode === 'stick') {
+    viewer.setStyle({}, { stick: { radius: 0.16, colorscheme: 'Jmol' } });
+    return;
   }
+  if (mode === 'sphere') {
+    viewer.setStyle({}, { sphere: { scale: 0.85, colorscheme: 'Jmol' } });
+    return;
+  }
+  viewer.setStyle({}, {
+    stick: { radius: 0.12, colorscheme: 'Jmol' },
+    sphere: { scale: 0.25, colorscheme: 'Jmol' },
+  });
 }
 
 /**
- * Detect if an SDF/molblock is essentially flat (all z-coords near zero).
- * Returns true if the structure is 2D / planar.
+ * Automatically fetches a 3D conformer from PubChem PUG REST and renders it
+ * with 3Dmol.js. Only pauses for a manual click when Strict Offline Mode is on.
  */
-function isFlat(sdf: string): boolean {
-  const lines = sdf.split('\n');
-  // Find the counts line (line 4 in V2000 molblock, 0-indexed line 3)
-  let atomCount = 0;
-  for (let i = 0; i < Math.min(lines.length, 10); i++) {
-    const m = lines[i].match(/^\s*(\d+)\s+(\d+)\s+.*V[23]000/);
-    if (m) { atomCount = parseInt(m[1]); break; }
-  }
-  if (atomCount === 0) return true;
-
-  // Parse z-coordinates from atom block
-  const zCoords: number[] = [];
-  let atomStart = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (/V[23]000/.test(lines[i])) { atomStart = i + 1; break; }
-  }
-  if (atomStart < 0) return true;
-
-  for (let i = atomStart; i < atomStart + atomCount && i < lines.length; i++) {
-    const parts = lines[i].trim().split(/\s+/);
-    if (parts.length >= 4) {
-      zCoords.push(parseFloat(parts[2]) || 0);
-    }
-  }
-
-  if (zCoords.length < 2) return true;
-  const zRange = Math.max(...zCoords) - Math.min(...zCoords);
-  return zRange < 0.1; // less than 0.1 Å range = flat
-}
-
-/**
- * Fetches a 3D conformer from PubChem PUG REST and renders it
- * with 3Dmol.js (loaded via CDN). Falls back to a message if
- * PubChem doesn't have a 3D conformer or 3Dmol isn't loaded.
- */
-export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mol3DViewerProps) {
+export default function Mol3DViewer({
+  smiles,
+  height = 136,
+  className = '',
+  frameless = false,
+  hideControls = false,
+  initialStyle = 'ballstick',
+}: Mol3DViewerProps) {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<any>(null);
+  const viewerRef = useRef<Mol3DViewerHandle | null>(null);
+  const [manualOverrideSmiles, setManualOverrideSmiles] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
   const [is3D, setIs3D] = useState(true);
+  const [spinning, setSpinning] = useState(true);
+  const [styleMode, setStyleMode] = useState<StyleMode>(initialStyle);
+  const styleModeRef = useRef<StyleMode>(initialStyle);
+
+  const allowFetch = !isStrictOfflineMode() || manualOverrideSmiles === smiles;
 
   useEffect(() => {
-    if (!containerRef.current || !smiles) return;
+    styleModeRef.current = styleMode;
+  }, [styleMode]);
 
-    // Check 3Dmol availability
-    if (!window.$3Dmol) {
-      setStatus('error');
-      setErrorMsg('3Dmol not loaded');
+  const handleManualFetch = useCallback(() => {
+    setManualOverrideSmiles(smiles);
+  }, [smiles]);
+
+  const toggleSpin = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSpinning((prev) => {
+      const next = !prev;
+      try {
+        viewerRef.current?.spin(next ? 'y' : false, next ? 1 : 0);
+      } catch { /* viewer disposed */ }
+      return next;
+    });
+  }, []);
+
+  const resetCamera = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      viewerRef.current?.zoomTo();
+      viewerRef.current?.render();
+    } catch { /* viewer disposed */ }
+  }, []);
+
+  const cycleStyle = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    setStyleMode((prev) => {
+      const next = STYLE_CYCLE[(STYLE_CYCLE.indexOf(prev) + 1) % STYLE_CYCLE.length];
+      try {
+        if (viewerRef.current) {
+          applyMolStyle(viewerRef.current, next);
+          viewerRef.current.render();
+        }
+      } catch { /* viewer disposed */ }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!containerRef.current || !smiles || !allowFetch) return;
+
+    const dm = window.$3Dmol;
+    if (!dm) {
+      Promise.resolve().then(() => {
+        setStatus('error');
+        setErrorMsg('3Dmol not loaded');
+      });
       return;
     }
 
     let cancelled = false;
 
-    async function load() {
-      setStatus('loading');
-      setErrorMsg('');
-
-      try {
-        // Canonicalize to clean up SMILES for PubChem
-        const canonical = canonicalizeSmiles(smiles);
-
-        // Use POST to avoid URL encoding issues with /\ stereo notation
-        const resp = await fetch(
-          'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF?record_type=3d',
-          { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `smiles=${encodeURIComponent(canonical)}` }
-        );
-
-        if (cancelled) return;
-
-        if (!resp.ok) {
-          // PubChem has no 3D conformer — try RDKit.js ETKDG
-          const rdkit3d = tryRDKit3D(canonical);
-          if (rdkit3d && !cancelled) {
-            setIs3D(!isFlat(rdkit3d));
-            render(rdkit3d);
-            return;
-          }
-
-          // Final fallback: PubChem 2D SDF
-          const resp2d = await fetch(
-            'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF',
-            { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `smiles=${encodeURIComponent(canonical)}` }
-          );
-          if (!resp2d.ok) {
-            setStatus('error');
-            setErrorMsg('Not found on PubChem');
-            return;
-          }
-          const sdf2d = await resp2d.text();
-          if (cancelled) return;
-          setIs3D(false);
-          render(sdf2d);
-          return;
-        }
-
-        const sdf = await resp.text();
-        if (cancelled) return;
-        setIs3D(true);
-        render(sdf);
-      } catch {
-        if (cancelled) return;
-        setStatus('error');
-        setErrorMsg('Network error');
-      }
-    }
-
-    function render(sdfData: string) {
-      if (!containerRef.current) return;
-
-      // Clear previous viewer
+    function render(sdfData: string, mol3d: Mol3DViewerHandle['addModel'] extends never ? never : typeof dm) {
+      if (!containerRef.current || !mol3d) return;
       if (viewerRef.current) {
         try { viewerRef.current.clear(); } catch { /* viewer already disposed */ }
       }
       containerRef.current.innerHTML = '';
 
       try {
-        const viewer = window.$3Dmol.createViewer(containerRef.current, {
-          backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+        const bgVar = frameless ? '--bg' : '--bg-deep';
+        const viewer = mol3d.createViewer(containerRef.current, {
+          backgroundColor: getComputedStyle(document.documentElement).getPropertyValue(bgVar).trim(),
+          backgroundAlpha: frameless ? 0 : 1,
           antialias: true,
         });
-
         viewer.addModel(sdfData, 'sdf');
-        viewer.setStyle({}, {
-          stick: { radius: 0.12, colorscheme: 'Jmol' },
-          sphere: { scale: 0.25, colorscheme: 'Jmol' },
-        });
+        applyMolStyle(viewer, styleModeRef.current);
         viewer.zoomTo();
         viewer.spin('y', 1);
         viewer.render();
 
         viewerRef.current = viewer;
+        setSpinning(true);
         setStatus('ready');
       } catch {
         setStatus('error');
@@ -196,7 +164,70 @@ export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mo
       }
     }
 
-    load();
+    async function load() {
+      const canonical = canonicalizeSmiles(smiles);
+      const cached = sdfCache.get(canonical);
+      if (cached) {
+        await Promise.resolve();
+        if (cancelled) return;
+        setErrorMsg('');
+        setIs3D(cached.is3D);
+        render(cached.sdf, dm);
+        return;
+      }
+
+      await Promise.resolve();
+      if (cancelled) return;
+      setStatus('loading');
+      setErrorMsg('');
+
+      try {
+        const resp = await fetch(
+          'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF?record_type=3d',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `smiles=${encodeURIComponent(canonical)}`,
+          },
+        );
+
+        if (cancelled) return;
+
+        if (!resp.ok) {
+          const resp2d = await fetch(
+            'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/record/SDF',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: `smiles=${encodeURIComponent(canonical)}`,
+            },
+          );
+          if (!resp2d.ok) {
+            setStatus('error');
+            setErrorMsg('3D conformer unavailable');
+            return;
+          }
+          const sdf2d = await resp2d.text();
+          if (cancelled) return;
+          sdfCache.set(canonical, { sdf: sdf2d, is3D: false });
+          setIs3D(false);
+          render(sdf2d, dm);
+          return;
+        }
+
+        const sdf = await resp.text();
+        if (cancelled) return;
+        sdfCache.set(canonical, { sdf, is3D: true });
+        setIs3D(true);
+        render(sdf, dm);
+      } catch {
+        if (cancelled) return;
+        setStatus('error');
+        setErrorMsg('Network error loading 3D');
+      }
+    }
+
+    void load();
 
     return () => {
       cancelled = true;
@@ -205,16 +236,18 @@ export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mo
         viewerRef.current = null;
       }
     };
-  }, [smiles]);
+  }, [smiles, allowFetch, frameless]);
 
-  // Update 3Dmol background when theme changes
   useEffect(() => {
     if (!viewerRef.current) return;
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    try { viewerRef.current.setBackgroundColor(bg); viewerRef.current.render(); } catch { /* viewer already disposed */ }
-  }, [theme]);
+    const bgVar = frameless ? '--bg' : '--bg-deep';
+    const bg = getComputedStyle(document.documentElement).getPropertyValue(bgVar).trim();
+    try {
+      viewerRef.current.setBackgroundColor(bg, frameless ? 0 : 1);
+      viewerRef.current.render();
+    } catch { /* viewer already disposed */ }
+  }, [theme, frameless]);
 
-  // Handle resize
   useEffect(() => {
     if (!viewerRef.current) return;
     const obs = new ResizeObserver(() => {
@@ -224,30 +257,88 @@ export default function Mol3DViewer({ smiles, height = 120, className = '' }: Mo
     return () => obs.disconnect();
   }, [status]);
 
+  const nextStyle = STYLE_CYCLE[(STYLE_CYCLE.indexOf(styleMode) + 1) % STYLE_CYCLE.length];
+
+  if (!allowFetch) {
+    return (
+      <div className={`flex items-center justify-between gap-2 px-3 h-10 rounded-lg border border-[var(--border-5)] bg-[var(--bg-deep)] ${className}`}>
+        <span className="text-[10px] text-[var(--text2)]">Strict offline mode active</span>
+        <button
+          type="button"
+          onClick={handleManualFetch}
+          className="h-6 px-2.5 text-[10px] font-medium rounded-md border border-[var(--border-10)] bg-[var(--surface2)] text-[var(--text)] hover:border-[var(--accent)] transition-colors whitespace-nowrap"
+        >
+          Load 3D
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className={`relative ${className}`} style={{ height }}>
+    <div
+      className={`group relative overflow-hidden ${
+        frameless
+          ? 'bg-transparent'
+          : 'rounded-lg border border-[var(--border-5)] bg-[var(--bg-deep)]'
+      } ${className}`}
+      style={{ height }}
+    >
       {status === 'loading' && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg)] rounded z-10">
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-4 h-4 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
+        <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'skeleton-shimmer'}`}>
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-5)]">
+            <div className="w-3 h-3 border-[1.5px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
             <span className="text-[10px] text-[var(--text2)]">Loading 3D…</span>
           </div>
         </div>
       )}
       {status === 'error' && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg)] rounded z-10">
-          <span className="text-[10px] text-[var(--text2)]/60">{errorMsg || '3D unavailable'}</span>
+        <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'bg-[var(--bg-deep)]'}`}>
+          <span className="text-[10px] text-[var(--text2)]">{errorMsg || '3D unavailable'}</span>
         </div>
       )}
       <div
         ref={containerRef}
-        className="w-full h-full rounded"
+        className={`w-full h-full transition-opacity ${frameless ? 'duration-500' : 'duration-300'} ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`}
         style={{ position: 'relative' }}
       />
-      {status === 'ready' && !is3D && (
-        <span className="absolute bottom-1 left-1 text-[9px] text-[var(--text2)]/50">2D layout</span>
+      {status === 'ready' && !hideControls && (
+        <>
+          {!frameless && (
+            <span className="absolute bottom-1.5 left-2 text-[9px] font-medium tracking-wide uppercase text-[var(--text2)]/70 pointer-events-none">
+              {is3D ? '3D' : '2D'}
+            </span>
+          )}
+          <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+            <button
+              type="button"
+              onClick={cycleStyle}
+              title={`Style: ${STYLE_LABELS[styleMode]} — switch to ${STYLE_LABELS[nextStyle]}`}
+              aria-label={`Switch 3D style to ${STYLE_LABELS[nextStyle]}`}
+              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+            >
+              <Layers size={11} />
+            </button>
+            <button
+              type="button"
+              onClick={toggleSpin}
+              title={spinning ? 'Pause rotation' : 'Resume rotation'}
+              aria-label={spinning ? 'Pause rotation' : 'Resume rotation'}
+              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+            >
+              {spinning ? <Pause size={11} /> : <Play size={11} />}
+            </button>
+            <button
+              type="button"
+              onClick={resetCamera}
+              title="Reset view"
+              aria-label="Reset view"
+              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+            >
+              <RotateCcw size={11} />
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
 }
-

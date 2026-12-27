@@ -428,7 +428,7 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
   useTheme(); // re-render depictions on theme change
   const [expanded, setExpanded] = useState(false); // collapsed by default
   const [hits, setHits] = useState<Map<string, AlertHit[]>>(new Map());
-  const [detecting, setDetecting] = useState(false);
+  const [completedAlertKey, setCompletedAlertKey] = useState('');
   const [zoom, setZoom] = useState<{ mol: Molecule; hits: AlertHit[] } | null>(null);
   const [zoomAlert, setZoomAlert] = useState<number | null>(null); // index into distinct alerts; null = all
   const closeZoom = useCallback(() => { setZoom(null); setZoomAlert(null); }, []);
@@ -441,11 +441,13 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
     [molecules, structuralAlerts]
   );
 
+  const alertRunKey = expanded && flagged.length > 0 ? flagged.map((m) => m.smiles).join('|') : '';
+  const detecting = alertRunKey !== '' && completedAlertKey !== alertRunKey;
+
   // Localize the offending fragments client-side (RDKit SMARTS) when expanded.
   useEffect(() => {
-    if (!expanded || flagged.length === 0) return;
+    if (!alertRunKey) return;
     let cancelled = false;
-    setDetecting(true);
     (async () => {
       const map = new Map<string, AlertHit[]>();
       for (const mol of flagged) {
@@ -454,10 +456,10 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
         catch { map.set(mol.smiles, []); }
         if (!cancelled) setHits(new Map(map)); // progressive reveal
       }
-      if (!cancelled) setDetecting(false);
+      if (!cancelled) setCompletedAlertKey(alertRunKey);
     })();
     return () => { cancelled = true; };
-  }, [expanded, flagged]);
+  }, [alertRunKey, flagged]);
 
   // Close the zoom overlay on Escape.
   useEffect(() => {
@@ -612,6 +614,8 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
 }
 
 function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictionsReady }: Props) {
+  // Separate drawer state so switching to ADMET never auto-opens a blocking drawer.
+  const [drawerMolIdx, setDrawerMolIdx] = useState<number | null>(null);
   useTheme(); // subscribe to theme changes
   const [apiStatus, setApiStatus] = useState<ApiStatus>('idle');
   const [tierState, setTierState] = useState<TierState>(getTierState);
@@ -834,7 +838,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   }, [molecules, predictions]);
 
   // Selected molecule predictions
-  const selectedMol = selectedMolIdx != null ? molecules[selectedMolIdx] : null;
+  const selectedMol = drawerMolIdx != null ? molecules[drawerMolIdx] : null;
   const selectedPred = selectedMol ? predictions.get(selectedMol.smiles) : null;
 
   const statusBadge = (
@@ -1103,10 +1107,14 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 const adDomain = checkApplicabilityDomain(mol);
                 return (
                   <tr
-                    key={mol.smiles}
-                    onClick={() => setSelectedMolIdx?.(isSelected ? null : idx)}
+                    key={`${mol.smiles}-${idx}`}
+                    onClick={() => {
+                      const next = drawerMolIdx === idx ? null : idx;
+                      setDrawerMolIdx(next);
+                      setSelectedMolIdx?.(isSelected ? null : idx);
+                    }}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-[#5F7367]/10' : 'hover:bg-white/[0.02]'
+                      isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
                     }`}
                   >
                     <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-[var(--border-5)] whitespace-nowrap">
@@ -1220,8 +1228,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           <>
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/30 z-40"
-            onClick={() => setSelectedMolIdx?.(null)}
+            className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-[1px] z-40"
+            onClick={() => setDrawerMolIdx(null)}
           />
           {/* Drawer */}
           <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-50 bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl overflow-y-auto custom-scrollbar">
@@ -1231,13 +1239,13 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
               <div className="flex items-center gap-2">
                 <div className="text-[14px] font-semibold text-[var(--text)]">{selectedMol.name}</div>
                 {hasTdc && !adDomain.inDomain && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#f59e0b]/15 border border-[#f59e0b]/30 text-[#f59e0b]" title={adDomain.warnings.join('\n')}>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
                     Outside AD
                   </span>
                 )}
               </div>
               <button
-                onClick={() => setSelectedMolIdx?.(null)}
+                onClick={() => setDrawerMolIdx(null)}
                 className="text-[var(--text2)] hover:text-[var(--text)] text-[12px] px-2 py-1 rounded hover:bg-[var(--surface)] transition-colors"
               >
                 Close ✕

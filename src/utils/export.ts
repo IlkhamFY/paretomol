@@ -1,10 +1,23 @@
 import type { Molecule, ParetoObjective, FormulaColumn } from './types';
 import { PROPERTIES, DRUG_FILTERS } from './types';
 
+const NUMERIC_LITERAL_RE = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
+/** Prevent spreadsheet formula injection while keeping numeric literals intact. */
+function sanitizeSpreadsheetCell(s: string): string {
+  if (!s) return s;
+  const first = s[0];
+  if (first !== '=' && first !== '+' && first !== '-' && first !== '@' && first !== '\t' && first !== '\r') {
+    return s;
+  }
+  if (NUMERIC_LITERAL_RE.test(s.trim())) return s;
+  return `'${s}`;
+}
+
 /** Escape a single CSV field value (wrap in quotes, double any internal quotes). */
 function csvEscape(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const s = String(val);
+  const s = sanitizeSpreadsheetCell(String(val));
   // Always quote to handle commas, newlines, quotes safely
   return '"' + s.replace(/"/g, '""') + '"';
 }
@@ -107,7 +120,7 @@ export function downloadCSV(molecules: Molecule[], filename = 'paretomol_export.
  *  Numbers stay unquoted so the file is clean and parses with pandas out of the box. */
 function csvCell(val: unknown): string {
   if (val === null || val === undefined) return '';
-  const s = String(val);
+  const s = sanitizeSpreadsheetCell(String(val));
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
@@ -221,7 +234,7 @@ export function buildExportJSON(molecules: Molecule[]): string {
     paretoRank: m.paretoRank,
     paretoOptimal: m.paretoRank === 1,
   }));
-  return JSON.stringify({ molecules: data, exportedAt: new Date().toISOString(), version: '0.19.0' }, null, 2);
+  return JSON.stringify({ molecules: data, exportedAt: new Date().toISOString(), version: '0.22.0' }, null, 2);
 }
 
 /** Trigger download of JSON file. */
@@ -255,7 +268,7 @@ export function downloadManifest(
       descriptors: 'RDKit.js 2025.03 (WebAssembly, client-side)',
       fingerprint: 'Morgan ECFP4, 2048-bit',
       admet: 'ADMET-AI v2.0.1 (Chemprop D-MPNN, Therapeutics Data Commons)',
-      chembl: 'ChEMBL 34',
+      chembl: 'ChEMBL 37 (live EBI REST API)',
     },
     analysis: {
       objectives: objectives.map(o => ({ key: o.key, direction: o.direction })),

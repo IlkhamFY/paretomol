@@ -269,21 +269,21 @@ function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
       {/* Box plots table */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full min-w-[700px]">
+          <table className="w-full min-w-[600px] table-auto">
             <thead>
               <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]/50">
-                <th className="py-2 pr-3 text-left text-[11px] font-medium text-[var(--text2)] w-[90px]">Property</th>
-                <th className="py-2 text-left text-[11px] font-medium text-[var(--text2)]">Distribution</th>
-                <th className="py-2 pl-3 text-right text-[11px] font-medium text-[var(--text2)]">Min</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Q1</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text)]">Median</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Mean</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Q3</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Max</th>
-                <th className="py-2 pl-2 text-right text-[11px] font-medium text-[var(--text2)]">Std Dev</th>
+                <th className="py-2 pl-4 pr-2 text-left text-[11px] font-medium text-[var(--text2)] w-[82px]">Property</th>
+                <th className="py-2 px-2 text-left text-[11px] font-medium text-[var(--text2)] min-w-[140px]">Distribution</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Min</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Q1</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text)]">Med</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Mean</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Q3</th>
+                <th className="py-2 px-1.5 text-right text-[11px] font-medium text-[var(--text2)]">Max</th>
+                <th className="py-2 pl-1.5 pr-4 text-right text-[11px] font-medium text-[var(--text2)]">SD</th>
               </tr>
             </thead>
-            <tbody className="px-4">
+            <tbody>
               {propData.map(({ key, allStats, paretoStats, globalMin, globalMax }) => (
                 <BoxRow
                   key={key}

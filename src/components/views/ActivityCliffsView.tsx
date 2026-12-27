@@ -202,7 +202,7 @@ function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }:
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }, [molecules, edges, nodeProp, selectedIdx, themeVersion]);
+  }, [molecules, edges, nodeProp, selectedIdx]);
 
   // Redraw when state changes
   useEffect(() => {
@@ -227,7 +227,7 @@ function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }:
       if (d < bestDist) { bestDist = d; best = nd.idx; }
     }
     if (best !== null) onSelectMol?.(best);
-  }, [onSelectMol, themeVersion]);
+  }, [onSelectMol]);
 
   return (
     <canvas
@@ -257,19 +257,23 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
   const [cliffProp, setCliffProp] = useState('');
   const [networkSelectedIdx, setNetworkSelectedIdx] = useState<number | null>(null);
   const [simMetric, setSimMetric] = useState<SimilarityMetric>('tanimoto-r2');
-  const [tedMatrix, setTedMatrix] = useState<number[][] | null>(null);
-  const [tedLoading, setTedLoading] = useState(false);
-  const [tedError, setTedError] = useState<string | null>(null);
+  const [tedState, setTedState] = useState<{ key: string; matrix: number[][] | null; error: string | null } | null>(null);
+  const tedKey = useMemo(() => molecules.map((m) => m.smiles).join('|'), [molecules]);
 
   useEffect(() => {
     if (simMetric !== 'selfies-ted') return;
-    setTedMatrix(null); setTedLoading(true); setTedError(null);
-    computeSelfiesTEDMatrix(molecules).then(result => {
-      setTedLoading(false);
-      if ('error' in result) setTedError(result.error);
-      else setTedMatrix(result.matrix);
+    let cancelled = false;
+    computeSelfiesTEDMatrix(molecules).then((result) => {
+      if (cancelled) return;
+      if ('error' in result) setTedState({ key: tedKey, matrix: null, error: result.error });
+      else setTedState({ key: tedKey, matrix: result.matrix, error: null });
     });
-  }, [molecules, simMetric]);
+    return () => { cancelled = true; };
+  }, [molecules, simMetric, tedKey]);
+
+  const tedLoading = simMetric === 'selfies-ted' && tedState?.key !== tedKey;
+  const tedMatrix = simMetric === 'selfies-ted' && tedState?.key === tedKey ? tedState.matrix : null;
+  const tedError = simMetric === 'selfies-ted' && tedState?.key === tedKey ? tedState.error : null;
 
   const activeMatrix = useMemo(() => {
     if (simMetric === 'selfies-ted') return tedMatrix;
@@ -288,12 +292,11 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
     return out;
   }, [molecules]);
 
-  const cliffPropKeys = cliffProp ? [cliffProp] : DEFAULT_CLIFF_KEYS;
-
   const cliffs = useMemo(() => {
     if (!activeMatrix) return [];
-    return computeActivityCliffs(molecules, activeMatrix, minTanimoto, 15, cliffPropKeys);
-  }, [molecules, minTanimoto, activeMatrix, cliffProp]); // eslint-disable-line react-hooks/exhaustive-deps
+    const keys = cliffProp ? [cliffProp] : DEFAULT_CLIFF_KEYS;
+    return computeActivityCliffs(molecules, activeMatrix, minTanimoto, 15, keys);
+  }, [molecules, minTanimoto, activeMatrix, cliffProp]);
 
   // Network edges: all pairs with similarity > threshold
   const networkEdges = useMemo<Edge[]>(() => {
@@ -324,17 +327,6 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
         <p className="text-[13px] text-red-500">{tedError}</p>
         <p className="text-[12px] text-[var(--text2)] mt-2">Add your HuggingFace token in the Similarity Matrix view to authenticate.</p>
-      </div>
-    );
-  }
-
-  if (cliffs.length === 0 && viewMode === 'list') {
-    return (
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">No activity cliffs found</h3>
-        <p className="text-[var(--text2)] text-[13px] max-w-sm mx-auto">
-          Pairs with Tanimoto &gt; {(minTanimoto * 100).toFixed(0)}% and large property differences will appear here. Try a set with structurally similar molecules that differ in properties.
-        </p>
       </div>
     );
   }

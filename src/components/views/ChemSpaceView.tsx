@@ -4,6 +4,7 @@ import { UMAP } from 'umap-js';
 import type { Molecule } from '../../utils/types';
 import { PROPERTIES } from '../../utils/types';
 import { morganFpStrings } from '../../utils/chem';
+import { computePCA, computeTSNE, createSeededRng } from '../../utils/chemSpace';
 
 interface ChemSpaceViewProps {
   molecules: Molecule[];
@@ -51,215 +52,6 @@ function fpToVector(fp: string): number[] {
     out[i] = fp.charCodeAt(i) === 49 ? 1 : 0; // '1' = 49
   }
   return out;
-}
-
-/** PCA: project data to top 2 principal components */
-function computePCA(data: number[][]): number[][] {
-  const n = data.length;
-  const d = data[0].length;
-
-  // Center the data (subtract mean per feature)
-  const mean = new Float64Array(d);
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < d; j++) mean[j] += data[i][j];
-  for (let j = 0; j < d; j++) mean[j] /= n;
-
-  const centered: number[][] = data.map(row =>
-    row.map((v, j) => v - mean[j])
-  );
-
-  // Compute covariance matrix (n×n Gram matrix since d >> n)
-  // Use dual PCA: eigenvectors of (X Xᵀ)/n instead of (Xᵀ X)/n
-  const gram = new Array(n).fill(null).map(() => new Float64Array(n));
-  for (let i = 0; i < n; i++) {
-    for (let j = i; j < n; j++) {
-      let dot = 0;
-      for (let k = 0; k < d; k++) dot += centered[i][k] * centered[j][k];
-      gram[i][j] = dot;
-      gram[j][i] = dot;
-    }
-  }
-
-  // Power iteration for top 2 eigenvectors of the gram matrix
-  function powerIteration(mat: Float64Array[], size: number, deflate?: Float64Array): { vec: Float64Array; val: number } {
-    let v = new Float64Array(size);
-    for (let i = 0; i < size; i++) v[i] = Math.random() - 0.5;
-
-    for (let iter = 0; iter < 200; iter++) {
-      const next = new Float64Array(size);
-      for (let i = 0; i < size; i++) {
-        let s = 0;
-        for (let j = 0; j < size; j++) s += mat[i][j] * v[j];
-        next[i] = s;
-      }
-      // Deflate if needed
-      if (deflate) {
-        let proj = 0;
-        for (let i = 0; i < size; i++) proj += next[i] * deflate[i];
-        for (let i = 0; i < size; i++) next[i] -= proj * deflate[i];
-      }
-      // Normalize
-      let norm = 0;
-      for (let i = 0; i < size; i++) norm += next[i] * next[i];
-      norm = Math.sqrt(norm) || 1;
-      for (let i = 0; i < size; i++) next[i] /= norm;
-      v = next;
-    }
-    // Compute eigenvalue
-    const Av = new Float64Array(size);
-    for (let i = 0; i < size; i++) {
-      let s = 0;
-      for (let j = 0; j < size; j++) s += mat[i][j] * v[j];
-      Av[i] = s;
-    }
-    let val = 0;
-    for (let i = 0; i < size; i++) val += v[i] * Av[i];
-    return { vec: v, val };
-  }
-
-  const { vec: e1 } = powerIteration(gram, n);
-  const { vec: e2 } = powerIteration(gram, n, e1);
-
-  // Project: component_k[i] = e_k[i] (the gram eigenvectors ARE the projections, up to scale)
-  const result: number[][] = [];
-  for (let i = 0; i < n; i++) {
-    result.push([e1[i], e2[i]]);
-  }
-  return result;
-}
-
-/** Simple Barnes-Hut-free t-SNE (exact, fine for n < 200 molecules). Async to keep UI responsive. */
-async function computeTSNE(data: number[][], perplexity = 30, nIter = 300, lr = 100): Promise<number[][]> {
-  const n = data.length;
-  const dim = 2;
-  const perp = Math.min(perplexity, Math.floor((n - 1) / 3));
-
-  // Pairwise squared Euclidean distances
-  const dist2 = new Float64Array(n * n);
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      let d = 0;
-      for (let k = 0; k < data[i].length; k++) {
-        const diff = data[i][k] - data[j][k];
-        d += diff * diff;
-      }
-      dist2[i * n + j] = d;
-      dist2[j * n + i] = d;
-    }
-  }
-
-  // Compute conditional probabilities P(j|i) with binary search for sigma
-  const P = new Float64Array(n * n);
-  const logPerp = Math.log(perp);
-
-  for (let i = 0; i < n; i++) {
-    let lo = 1e-20, hi = 1e4, mid = 1.0;
-    for (let iter = 0; iter < 50; iter++) {
-      mid = (lo + hi) / 2;
-      let sumP = 0, H = 0;
-      for (let j = 0; j < n; j++) {
-        if (j === i) continue;
-        const pj = Math.exp(-dist2[i * n + j] * mid);
-        sumP += pj;
-      }
-      sumP = Math.max(sumP, 1e-100);
-      for (let j = 0; j < n; j++) {
-        if (j === i) continue;
-        const pj = Math.exp(-dist2[i * n + j] * mid) / sumP;
-        if (pj > 1e-7) H -= pj * Math.log(pj);
-      }
-      if (H > logPerp) lo = mid; else hi = mid;
-    }
-    let sumP = 0;
-    for (let j = 0; j < n; j++) {
-      if (j === i) continue;
-      const pj = Math.exp(-dist2[i * n + j] * mid);
-      P[i * n + j] = pj;
-      sumP += pj;
-    }
-    for (let j = 0; j < n; j++) P[i * n + j] /= Math.max(sumP, 1e-100);
-  }
-
-  // Symmetrize: P_ij = (P(j|i) + P(i|j)) / (2n)
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      const sym = (P[i * n + j] + P[j * n + i]) / (2 * n);
-      P[i * n + j] = sym;
-      P[j * n + i] = sym;
-    }
-  }
-
-  // Initialize Y randomly (small values)
-  const Y = new Float64Array(n * dim);
-  for (let i = 0; i < Y.length; i++) Y[i] = (Math.random() - 0.5) * 0.01;
-
-  const gains = new Float64Array(n * dim).fill(1);
-  const yMean = new Float64Array(dim);
-  const prevDY = new Float64Array(n * dim);
-  const momentum0 = 0.5, momentum1 = 0.8;
-  const earlyExag = 4.0, earlyExagEnd = 100;
-
-  for (let iter = 0; iter < nIter; iter++) {
-    const exag = iter < earlyExagEnd ? earlyExag : 1.0;
-    const mom = iter < 250 ? momentum0 : momentum1;
-
-    // Compute Q distribution (Student-t with df=1)
-    const qNum = new Float64Array(n * n);
-    let qSum = 0;
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        let d2 = 0;
-        for (let d = 0; d < dim; d++) {
-          const diff = Y[i * dim + d] - Y[j * dim + d];
-          d2 += diff * diff;
-        }
-        const q = 1 / (1 + d2);
-        qNum[i * n + j] = q;
-        qNum[j * n + i] = q;
-        qSum += 2 * q;
-      }
-    }
-    qSum = Math.max(qSum, 1e-100);
-
-    // Gradient
-    const dY = new Float64Array(n * dim);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        if (i === j) continue;
-        const mult = 4 * (exag * P[i * n + j] - qNum[i * n + j] / qSum) * qNum[i * n + j];
-        for (let d = 0; d < dim; d++) {
-          dY[i * dim + d] += mult * (Y[i * dim + d] - Y[j * dim + d]);
-        }
-      }
-    }
-
-    // Update with adaptive gains + momentum
-    for (let i = 0; i < n * dim; i++) {
-      const sameSign = (dY[i] > 0) === (prevDY[i] > 0);
-      gains[i] = sameSign ? gains[i] * 0.8 : gains[i] + 0.2;
-      if (gains[i] < 0.01) gains[i] = 0.01;
-      prevDY[i] = mom * prevDY[i] - lr * gains[i] * dY[i];
-      Y[i] += prevDY[i];
-    }
-
-    // Center
-    yMean.fill(0);
-    for (let i = 0; i < n; i++)
-      for (let d = 0; d < dim; d++) yMean[d] += Y[i * dim + d];
-    for (let d = 0; d < dim; d++) yMean[d] /= n;
-    for (let i = 0; i < n; i++)
-      for (let d = 0; d < dim; d++) Y[i * dim + d] -= yMean[d];
-
-    // Yield to browser every 64 iterations so the UI stays responsive
-    if ((iter & 63) === 63) {
-      await new Promise<void>(r => setTimeout(r, 0));
-    }
-  }
-
-  // Convert to array of [x, y]
-  const result: number[][] = [];
-  for (let i = 0; i < n; i++) result.push([Y[i * dim], Y[i * dim + 1]]);
-  return result;
 }
 
 /** Linear interpolation between two hex colours (RRGGBB) at t ∈ [0,1] */
@@ -344,27 +136,27 @@ function ChemSpaceView({
             nNeighbors,
             minDist: 0.1,
             nEpochs: 200,
+            random: createSeededRng(42),
           });
           result = umap.fit(fps);
         } else if (projection === 'pca') {
           result = computePCA(fps);
         } else {
-          // t-SNE (pure JS, no Node.js dependencies)
           result = await computeTSNE(fps, 30, 300, 100);
         }
 
         setEmbedding(result);
         resetView();
-      } catch (e: any) {
+      } catch (e: unknown) {
         const label = projection.toUpperCase();
-        setError(`${label} failed: ${e?.message ?? String(e)}`);
+        setError(`${label} failed: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         setIsComputing(false);
       }
     }, 0);
 
     return () => clearTimeout(timer);
-  }, [molecules, projection, fpRadius]);
+  }, [molecules, projection, fpRadius, resetView]);
 
   // ── Get point color ─────────────────────────────────────────────────────────
   const getColor = useCallback(
@@ -611,6 +403,9 @@ function ChemSpaceView({
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
           <p className="text-[12px] text-[var(--text2)] mt-0.5">
             2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits) — points closer together = more structurally similar
+            {projection === 'tsne' && molecules.length < 4 && (
+              <span className="ml-2 text-[#f59e0b]">(t-SNE requires ≥ 4 molecules — showing PCA fallback)</span>
+            )}
           </p>
         </div>
 
@@ -751,7 +546,7 @@ function ChemSpaceView({
         {/* Tooltip */}
         <div
           ref={tooltipRef}
-          className="absolute pointer-events-none hidden px-2 py-1 rounded text-[11px] font-medium text-[var(--text)] bg-[#2a2826] border border-[var(--border-10)] max-w-[160px] truncate z-20"
+          className="absolute pointer-events-none hidden px-2.5 py-1 rounded-md text-[11px] font-medium text-[var(--text-heading)] bg-[var(--surface)] border border-[var(--border-10)] shadow-lg max-w-[180px] truncate z-20"
         />
       </div>
 

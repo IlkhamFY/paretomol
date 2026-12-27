@@ -16,9 +16,9 @@ import {
 // Avoid re-registering if already done globally, but we do need RadialScale for this chart
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, ChartTooltip, Legend);
 
-/** Accent green used for selected molecule; everything else is gray */
-const ACTIVE_COLOR = '#5F7367';
-const GRAY_COLOR = '#9ca3af';
+/** Distinct theme-safe series palette so radar polygons stay crisp in Light & Dark modes. */
+const SERIES_COLORS = ['#0f766e', '#2563eb', '#b45309', '#9333ea', '#be123c', '#15803d', '#0369a1', '#c2410c'];
+const ACTIVE_COLOR = '#0f766e';
 
 /** Small download arrow icon */
 function DownloadIcon({ size = 12 }: { size?: number }) {
@@ -33,10 +33,9 @@ function DownloadIcon({ size = 12 }: { size?: number }) {
 type FilterMode = 'all' | 'pareto' | 'starred';
 
 function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: { molecules: Molecule[], selectedMolIdx: number | null, setSelectedMolIdx?: (idx: number | null) => void, shortlist?: Set<number> }) {
-  const { themeVersion } = useTheme();
+  useTheme();
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const chartRef = useRef<any>(null);
+  const chartRef = useRef<ChartJS<'radar'> | null>(null);
 
   const visibleMolecules = filterMode === 'pareto'
     ? molecules.filter(m => m.paretoRank === 1)
@@ -60,17 +59,17 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
 
   const hasSelection = selectedMolIdx !== null && visibleWithIdx.some(({ origIdx }) => origIdx === selectedMolIdx);
 
-  const datasets = visibleWithIdx.map(({ m, origIdx }) => {
+  const datasets = visibleWithIdx.map(({ m, origIdx }, idx) => {
     const isSelected = selectedMolIdx === origIdx;
-    const color = isSelected ? ACTIVE_COLOR : GRAY_COLOR;
+    const color = SERIES_COLORS[idx % SERIES_COLORS.length];
 
     return {
       label: m.name,
       data: labels.map(k => Math.max(0, Math.min((m.props[k as keyof Molecule['props']] as number) / maxVals[k], 1.5))),
-      borderColor: isSelected ? color : (hasSelection ? color + '20' : color + '60'),
-      backgroundColor: isSelected ? color + '40' : (hasSelection ? color + '05' : color + '15'),
-      borderWidth: isSelected ? 3 : 1,
-      pointRadius: isSelected ? 5 : (hasSelection ? 0 : 2),
+      borderColor: isSelected ? color : (hasSelection ? color + '35' : color + 'B8'),
+      backgroundColor: isSelected ? color + '33' : (hasSelection ? color + '08' : color + '1C'),
+      borderWidth: isSelected ? 2.8 : 1.5,
+      pointRadius: isSelected ? 4.5 : (hasSelection ? 0 : 2.5),
       pointBackgroundColor: color,
     };
   });
@@ -91,7 +90,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
    * Creates an offscreen 600x600 canvas with a single-dataset Chart.js instance,
    * waits two animation frames for rendering, then downloads.
    */
-  const downloadMoleculeRadar = useCallback((_origIdx: number, molName: string, datasetIndex: number) => {
+  function downloadMoleculeRadar(_origIdx: number, molName: string, datasetIndex: number) {
     const offscreen = document.createElement('canvas');
     offscreen.width = 600;
     offscreen.height = 600;
@@ -159,7 +158,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
         a.click();
       });
     });
-  }, [datasets, labels, themeVersion]);
+  }
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
@@ -261,11 +260,12 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
           >
             <span
               className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
-              style={{ backgroundColor: isSelected ? ACTIVE_COLOR : GRAY_COLOR }}
+              style={{ backgroundColor: SERIES_COLORS[datasetIndex % SERIES_COLORS.length] }}
             />
-            <span className={`text-[11px] ${isSelected ? 'text-[var(--text)] font-medium' : 'text-[var(--text2)]'}`}>{m.name}</span>
+            <span className={`text-[11px] ${isSelected ? 'text-[var(--text-heading)] font-medium' : 'text-[var(--text2)]'}`}>{m.name}</span>
             <button
-              onClick={() => downloadMoleculeRadar(origIdx, m.name, datasetIndex)}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); downloadMoleculeRadar(origIdx, m.name, datasetIndex); }}
               title={`Download ${m.name} radar as PNG`}
               aria-label={`Download ${m.name} radar chart`}
               className="ml-0.5 opacity-0 group-hover:opacity-100 flex items-center justify-center w-4 h-4 rounded text-[var(--text2)] hover:text-[var(--accent)] transition-all focus:opacity-100"

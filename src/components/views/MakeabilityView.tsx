@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, getDifficultyHighlight } from '../../utils/chem';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -49,22 +49,43 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
   const [computing, setComputing] = useState(false);
   const [checkingBuy, setCheckingBuy] = useState(false);
   const [checkingZinc, setCheckingZinc] = useState(false);
-  const autoComputed = useRef(false);
+  const [computeError, setComputeError] = useState<string | null>(null);
 
   const runCompute = async () => {
     if (!onComputeScores || computing) return;
     setComputing(true);
-    try { await onComputeScores(); } finally { setComputing(false); }
+    setComputeError(null);
+    try {
+      await onComputeScores();
+    } catch (e) {
+      setComputeError(e instanceof Error ? e.message : 'Make-ability service unavailable');
+    } finally {
+      setComputing(false);
+    }
   };
   const runBuyability = async () => {
     if (!onCheckBuyability || checkingBuy) return;
     setCheckingBuy(true);
-    try { await onCheckBuyability(); } finally { setCheckingBuy(false); }
+    setComputeError(null);
+    try {
+      await onCheckBuyability();
+    } catch (e) {
+      setComputeError(e instanceof Error ? e.message : 'PubChem buyability check failed');
+    } finally {
+      setCheckingBuy(false);
+    }
   };
   const runAvailability = async () => {
     if (!onCheckAvailability || checkingZinc) return;
     setCheckingZinc(true);
-    try { await onCheckAvailability(); } finally { setCheckingZinc(false); }
+    setComputeError(null);
+    try {
+      await onCheckAvailability();
+    } catch (e) {
+      setComputeError(e instanceof Error ? e.message : 'ZINC availability check failed');
+    } finally {
+      setCheckingZinc(false);
+    }
   };
 
 
@@ -147,16 +168,6 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
     typeof m.customProps?.RAScore === 'number' ||
     typeof m.customProps?.SCScore === 'number');
 
-  // Auto-compute the exact SA / RA / SC the first time the tab is opened with
-  // un-scored molecules — no extra click. (Buyability/ZINC stay one click since
-  // they are per-molecule rate-limited external lookups.)
-  useEffect(() => {
-    if (autoComputed.current || anyScored || computing || !onComputeScores || molecules.length === 0) return;
-    autoComputed.current = true;
-    runCompute();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anyScored, molecules.length]);
-
   // "What makes it hard" — highlight the synthetic-difficulty drivers (stereocentres
   // and saturated/fused ring systems) on the selected molecule's structure.
   const selMol = selectedMolIdx != null ? molecules[selectedMolIdx] : null;
@@ -200,6 +211,11 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
   return (
     <div className="space-y-5">
       {/* Header */}
+      {computeError && (
+        <div className="px-3 py-2 rounded-md border border-[#ef4444]/30 bg-[#ef4444]/10 text-[11px] text-[#ef4444]">
+          {computeError}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Make-ability &amp; cost</h3>
@@ -337,7 +353,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[#5F7367]/10 border-[#5F7367]/40 ring-1 ring-[#5F7367]/20'
+                  ? 'bg-[var(--selection-bg)] border-[var(--selection)]/40 ring-1 ring-[var(--selection)]/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
@@ -353,7 +369,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-[12px] font-medium text-[var(--text-heading)] truncate">{r.mol.name.replace(/_/g, ' ')}</span>
                   {r.mol.paretoRank === 1 && (
-                    <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+                    <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
                   )}
                   {r.call === 'buy' && (
                     <span className="shrink-0 text-[9px] font-medium text-[#3b82f6] bg-[#3b82f6]/12 px-1.5 py-0.5 rounded" title="Readily purchasable — buy rather than synthesize">buy</span>
@@ -374,7 +390,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     className="h-full rounded-full transition-all duration-300"
                     style={{
                       width: `${Math.max(ease * 100, 2)}%`,
-                      backgroundColor: easy ? '#22c55e' : `color-mix(in srgb, var(--accent) ${Math.max(ease * 100, 20)}%, var(--border-10))`,
+                      backgroundColor: easy ? 'var(--status-pass)' : `color-mix(in srgb, var(--accent) ${Math.max(ease * 100, 20)}%, var(--border-10))`,
                     }}
                   />
                 </div>

@@ -1,22 +1,20 @@
 import { useMemo, useState } from 'react';
+import { ChevronDown, Pin, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import type { Constraints } from '../utils/decisionModel';
 import { maxFrontRank, molValue } from '../utils/decisionModel';
 import { rankByUtopiaDistance } from '../utils/paretoKnee';
-
-/* Decision tools for the Pareto front.
-   Three controls, in the order a chemist uses them: what counts as better,
-   what is admissible at all, and how far past the front to look. */
-
-const LABELS: Record<string, string> = {
-  SC: 'Synth. estimate', SA_Score: 'SA score', RAScore: 'RAScore', SCScore: 'SCScore',
-  Vendors: 'Vendors', ZincCatalogs: 'ZINC catalogs', Price: 'Price ($/g)',
-  MW: 'MW', LogP: 'LogP', TPSA: 'TPSA', HBD: 'HBD', HBA: 'HBA',
-  RotBonds: 'RotB', FrCSP3: 'Fsp³', QED: 'QED',
-};
-export const labelFor = (k: string) => LABELS[k] ?? k;
+import { MAX_PINS } from './PinnedCandidates';
+import { labelFor } from '../utils/propertyLabels';
 
 const BUILTIN = ['MW', 'LogP', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED', 'SC'];
+
+const MAX_BY_DEFAULT = new Set([
+  'QED', 'FrCSP3', 'RAScore', 'Vendors', 'ZincCatalogs',
+  'pChEMBL', 'pIC50', 'pKi', 'pEC50', 'MPO', 'HIA_Hou', 'Bioavailability_Ma',
+]);
+
+type DrawerMode = 'closed' | 'rankings' | 'model';
 
 interface Props {
   molecules: Molecule[];
@@ -33,14 +31,16 @@ interface Props {
   onSelectMolecule?: (idx: number) => void;
   pinned?: Set<number>;
   onTogglePin?: (idx: number) => void;
+  tradeoff?: { a: string; b: string; r: number } | null;
 }
 
 export default function ParetoDecisionPanel({
   molecules, customPropNames, objectives, setObjectives, constraints, setConstraints,
   frontDepth, setFrontDepth, excludedBy, excludedCount,
-  selectedMolIdx, onSelectMolecule, pinned, onTogglePin,
+  selectedMolIdx, onSelectMolecule, pinned, onTogglePin, tradeoff,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerMode>('closed');
+  const [pendingOp, setPendingOp] = useState<Record<string, '<=' | '>='>>({});
 
   const available = useMemo(() => {
     const seen = new Set<string>();
@@ -50,6 +50,22 @@ export default function ParetoDecisionPanel({
     }
     return out;
   }, [customPropNames]);
+
+  const statRangeMap = useMemo(() => {
+    const map = new Map<string, { lo: number; hi: number }>();
+    for (const key of available) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const m of molecules) {
+        const v = molValue(m, key);
+        if (v === undefined) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      if (lo <= hi) map.set(key, { lo, hi });
+    }
+    return map;
+  }, [molecules, available]);
 
   const deepest = useMemo(() => maxFrontRank(molecules), [molecules]);
   const compromise = useMemo(
@@ -66,14 +82,32 @@ export default function ParetoDecisionPanel({
     return counts;
   }, [molecules]);
 
+  const front1Count = frontCounts.get(1) ?? 0;
+  const cutoffCount = Object.keys(constraints).length;
+  const allExcluded = excludedCount > 0 && excludedCount >= molecules.length;
+  const top = compromise[0] ?? null;
+  const topMol = top ? molecules[top.index] : null;
+  const pinCount = pinned?.size ?? 0;
+  const pinsFull = pinCount >= MAX_PINS;
+
+  const toggleDrawer = (target: 'rankings' | 'model') =>
+    setDrawer((prev) => (prev === target ? 'closed' : target));
+
   const setDirection = (key: string, direction: 'min' | 'max') =>
-    setObjectives(objectives.map(o => (o.key === key ? { ...o, direction } : o)));
+    setObjectives(objectives.map((o) => (o.key === key ? { ...o, direction } : o)));
 
   const toggleObjective = (key: string) => {
-    const active = objectives.some(o => o.key === key);
-    if (active) setObjectives(objectives.filter(o => o.key !== key));
-    else setObjectives([...objectives, { key, direction: key === 'QED' ? 'max' : 'min' }]);
+    const active = objectives.some((o) => o.key === key);
+    if (active) {
+      if (objectives.length <= 1) return;
+      setObjectives(objectives.filter((o) => o.key !== key));
+      return;
+    }
+    setObjectives([...objectives, { key, direction: MAX_BY_DEFAULT.has(key) ? 'max' : 'min' }]);
   };
+
+  const getOp = (key: string): '<=' | '>=' =>
+    constraints[key]?.op ?? pendingOp[key] ?? (MAX_BY_DEFAULT.has(key) ? '>=' : '<=');
 
   const setCutoff = (key: string, raw: string, op: '<=' | '>=') => {
     const next = { ...constraints };
@@ -83,56 +117,218 @@ export default function ParetoDecisionPanel({
     setConstraints(next);
   };
 
-  const statRange = (key: string) => {
-    let lo = Infinity, hi = -Infinity;
-    for (const m of molecules) {
-      const v = molValue(m, key);
-      if (v === undefined) continue;
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    return lo <= hi ? { lo, hi } : null;
-  };
+  const clearCutoffs = () => setConstraints({});
+
+  const activeRows = available.filter((k) => objectives.some((o) => o.key === k) || constraints[k] != null);
+  const inactiveRows = available.filter((k) => !objectives.some((o) => o.key === k) && constraints[k] == null);
 
   const depthBtn = (active: boolean) =>
-    `px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-30 ${
+    `h-6 px-2 rounded text-[11px] font-medium transition-colors disabled:opacity-30 whitespace-nowrap ${
       active
-        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+        ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
         : 'text-[var(--text2)] hover:text-[var(--text)]'
     }`;
 
-  return (
-    <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-3 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <button
-          onClick={() => setOpen(v => !v)}
-          aria-expanded={open}
-          className="flex items-center gap-2 text-[13px] text-[var(--text-heading)] hover:text-[var(--accent)] transition-colors"
-        >
-          <span className="font-mono text-[11px] text-[var(--text2)] w-3">{open ? '−' : '+'}</span>
-          Decision model
-          <span className="text-[12px] text-[var(--text2)] font-normal">
-            {objectives.length} objective{objectives.length === 1 ? '' : 's'}
-            {Object.keys(constraints).length > 0 && `, ${Object.keys(constraints).length} cutoff${Object.keys(constraints).length === 1 ? '' : 's'}`}
-          </span>
-        </button>
+  const renderObjectiveRow = (key: string) => {
+    const obj = objectives.find((o) => o.key === key);
+    const isLastObj = !!obj && objectives.length <= 1;
+    const c = constraints[key];
+    const op = getOp(key);
+    const range = statRangeMap.get(key) ?? null;
+    const removed = excludedBy[key] ?? 0;
 
-        <div className="flex items-center gap-1 text-[12px]">
-          <span className="text-[var(--text2)] mr-1">Fronts</span>
-          <div className="flex items-center bg-[var(--surface2)] border border-[var(--border-5)] rounded-md overflow-hidden">
-            {[1, 2, 3].map(d => (
+    return (
+      <tr key={key} className="border-b border-[var(--border-5)] last:border-b-0">
+        <td className="py-1.5 pr-3">
+          <label
+            className={`inline-flex items-center gap-2 ${isLastObj ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+            title={isLastObj ? 'At least one objective is required' : undefined}
+          >
+            <input
+              type="checkbox"
+              checked={!!obj}
+              disabled={isLastObj}
+              onChange={() => toggleObjective(key)}
+              className="disabled:opacity-50"
+            />
+            <span className={obj ? 'text-[var(--text-heading)] font-medium' : 'text-[var(--text2)]'}>
+              {labelFor(key)}
+            </span>
+          </label>
+        </td>
+        <td className="py-1.5 pr-3">
+          {obj ? (
+            <div className="inline-flex p-0.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md">
+              {(['min', 'max'] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDirection(key, d)}
+                  aria-pressed={obj.direction === d}
+                  className={`h-5 px-2 rounded text-[10px] font-medium transition-colors ${
+                    obj.direction === d
+                      ? 'bg-[var(--surface2)] text-[var(--accent-fg)]'
+                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="text-[var(--text2)]/40">-</span>
+          )}
+        </td>
+        <td className="py-1.5 pr-3">
+          <div className="flex items-center gap-1">
+            <select
+              value={op}
+              onChange={(e) => {
+                const nextOp = e.target.value as '<=' | '>=';
+                setPendingOp((prev) => ({ ...prev, [key]: nextOp }));
+                if (c) setConstraints({ ...constraints, [key]: { ...c, op: nextOp } });
+              }}
+              aria-label={`Cutoff direction for ${labelFor(key)}`}
+              className="h-6 bg-[var(--bg)] border border-[var(--border-10)] rounded px-1 font-mono text-[11px] text-[var(--text)] outline-none"
+            >
+              <option value="<=">≤</option>
+              <option value=">=">≥</option>
+            </select>
+            <input
+              type="number"
+              step="any"
+              value={c ? String(c.value) : ''}
+              onChange={(e) => setCutoff(key, e.target.value, op)}
+              placeholder="none"
+              aria-label={`Hard cutoff for ${labelFor(key)}`}
+              className="h-6 w-[84px] bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 font-mono text-[11px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent2)]"
+            />
+            {removed > 0 && (
+              <span
+                className="font-mono text-[10px] text-[var(--status-warn)] px-1"
+                title={`${removed} molecules fail this cutoff`}
+              >
+                -{removed}
+              </span>
+            )}
+          </div>
+        </td>
+        <td className="py-1.5 text-right font-mono text-[11px] text-[var(--text2)] whitespace-nowrap">
+          {range ? `${fmt(range.lo)} to ${fmt(range.hi)}` : '-'}
+        </td>
+      </tr>
+    );
+  };
+
+  return (
+    <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg">
+      {/* Compact single-row command bar (~44px tall) */}
+      <div className="min-h-[44px] px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <button
+            type="button"
+            onClick={() => toggleDrawer('model')}
+            aria-expanded={drawer === 'model'}
+            className={`inline-flex items-center gap-1.5 h-7 px-2 -ml-1 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap ${
+              drawer === 'model'
+                ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                : 'text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+            }`}
+          >
+            <SlidersHorizontal size={13} className="text-[var(--text2)]" />
+            <span>Decision model</span>
+            <ChevronDown size={12} className={`text-[var(--text2)] transition-transform duration-150 ${drawer === 'model' ? 'rotate-180' : ''}`} />
+          </button>
+
+          <span className="font-mono text-[11px] text-[var(--text2)] whitespace-nowrap" title={`${front1Count} of ${molecules.length} on Front 1 across ${objectives.length} objectives`}>
+            {front1Count}/{molecules.length} F1
+            <span className="hidden xl:inline"> · {objectives.length} obj</span>
+          </span>
+
+          {cutoffCount > 0 && (
+            <span className="inline-flex items-center h-5 px-1.5 rounded text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)] whitespace-nowrap">
+              {cutoffCount} cutoff{cutoffCount === 1 ? '' : 's'}
+            </span>
+          )}
+
+          {top && topMol && (
+            <>
+              <span className="hidden lg:block h-3.5 w-px bg-[var(--border-10)]" />
+              <div className="inline-flex items-center gap-0.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onSelectMolecule?.(top.index)}
+                  className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] transition-colors min-w-0 whitespace-nowrap ${
+                    selectedMolIdx === top.index
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                      : 'text-[var(--text)] hover:bg-[var(--surface2)]/70'
+                  }`}
+                  title={`Select best compromise (${topMol.name.replace(/_/g, ' ')}, distance ${top.distance.toFixed(3)})`}
+                >
+                  <span className="text-[10px] font-mono uppercase tracking-wide text-[var(--accent-fg)] shrink-0">Best</span>
+                  <span className="font-medium truncate max-w-[14ch]">{topMol.name.replace(/_/g, ' ')}</span>
+                  <span className="hidden xl:inline font-mono text-[10px] text-[var(--text2)] shrink-0">d {top.distance.toFixed(2)}</span>
+                </button>
+                {onTogglePin && (
+                  <button
+                    type="button"
+                    onClick={() => onTogglePin(top.index)}
+                    disabled={!pinned?.has(top.index) && pinsFull}
+                    aria-pressed={pinned?.has(top.index) ?? false}
+                    aria-label={`Pin ${topMol.name.replace(/_/g, ' ')}`}
+                    title={pinned?.has(top.index) ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
+                    className={`w-6 h-6 inline-flex items-center justify-center rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
+                      pinned?.has(top.index)
+                        ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
+                        : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+                    }`}
+                  >
+                    <Pin size={12} className={pinned?.has(top.index) ? 'fill-current' : ''} />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {top && (
+            <button
+              type="button"
+              onClick={() => toggleDrawer('rankings')}
+              aria-expanded={drawer === 'rankings'}
+              className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
+                drawer === 'rankings'
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                  : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+              }`}
+            >
+              <span>Rankings</span>
+              <span className="font-mono text-[10px] opacity-75">{compromise.length}</span>
+              <ChevronDown size={12} className={`transition-transform duration-150 ${drawer === 'rankings' ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+
+          <div
+            className="inline-flex items-center p-0.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md"
+            role="group"
+            aria-label="Visible Pareto fronts"
+          >
+            {[1, 2, 3].map((d) => (
               <button
                 key={d}
+                type="button"
                 onClick={() => setFrontDepth(d)}
                 disabled={d > deepest}
                 aria-pressed={frontDepth === d}
                 className={depthBtn(frontDepth === d)}
                 title={`Show fronts 1 to ${d}`}
               >
-                {d === 1 ? 'Rank 1' : `1–${d}`}
+                {d === 1 ? 'F1' : `1-${d}`}
               </button>
             ))}
             <button
+              type="button"
               onClick={() => setFrontDepth(Infinity)}
               aria-pressed={!Number.isFinite(frontDepth)}
               className={depthBtn(!Number.isFinite(frontDepth))}
@@ -143,193 +339,232 @@ export default function ParetoDecisionPanel({
         </div>
       </div>
 
+      {/* Exclusion callout */}
       {excludedCount > 0 && (
-        <p className="mt-2 text-[12px] text-[var(--accent)]">
-          {excludedCount} molecule{excludedCount === 1 ? '' : 's'} excluded by hard cutoffs
-          {' ('}
-          {Object.entries(excludedBy).filter(([, n]) => n > 0).map(([k, n]) => `${labelFor(k)} ${n}`).join(', ')}
-          {')'}. They stay in the set but are left off every front.
-        </p>
-      )}
-
-      {open && (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-[12px] border-collapse min-w-[520px]">
-            <thead>
-              <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
-                <th className="text-left font-medium py-1.5 pr-3">Objective</th>
-                <th className="text-left font-medium py-1.5 pr-3 w-[100px]">Direction</th>
-                <th className="text-left font-medium py-1.5 pr-3 w-[180px]">Hard cutoff</th>
-                <th className="text-right font-medium py-1.5 w-[110px]">Range in set</th>
-              </tr>
-            </thead>
-            <tbody>
-              {available.map(key => {
-                const obj = objectives.find(o => o.key === key);
-                const c = constraints[key];
-                const range = statRange(key);
-                const removed = excludedBy[key] ?? 0;
-                return (
-                  <tr key={key} className="border-b border-[var(--border-5)]">
-                    <td className="py-1.5 pr-3">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={!!obj}
-                          onChange={() => toggleObjective(key)}
-                          className="w-3.5 h-3.5 accent-[var(--accent)]"
-                        />
-                        <span className={obj ? 'text-[var(--text-heading)]' : 'text-[var(--text2)]'}>{labelFor(key)}</span>
-                      </label>
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      {obj ? (
-                        <div className="inline-flex bg-[var(--surface2)] border border-[var(--border-5)] rounded-md overflow-hidden">
-                          {(['min', 'max'] as const).map(d => (
-                            <button
-                              key={d}
-                              onClick={() => setDirection(key, d)}
-                              aria-pressed={obj.direction === d}
-                              className={`px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                                obj.direction === d
-                                  ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                                  : 'text-[var(--text2)] hover:text-[var(--text)]'
-                              }`}
-                            >
-                              {d}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-[var(--text2)]/50">–</span>
-                      )}
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      <div className="flex items-center gap-1">
-                        <select
-                          value={c?.op ?? '<='}
-                          onChange={(e) => {
-                            const op = e.target.value as '<=' | '>=';
-                            if (c) setConstraints({ ...constraints, [key]: { ...c, op } });
-                          }}
-                          aria-label={`Cutoff direction for ${labelFor(key)}`}
-                          className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1 py-0.5 font-mono text-[11px] text-[var(--text)] outline-none"
-                        >
-                          <option value="<=">≤</option>
-                          <option value=">=">≥</option>
-                        </select>
-                        <input
-                          type="number"
-                          step="any"
-                          value={c ? String(c.value) : ''}
-                          onChange={(e) => setCutoff(key, e.target.value, c?.op ?? '<=')}
-                          placeholder="none"
-                          aria-label={`Hard cutoff for ${labelFor(key)}`}
-                          className="w-[88px] bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 py-0.5 font-mono text-[11px] text-[var(--text)] placeholder-[var(--text2)] outline-none focus:border-[var(--accent)]"
-                        />
-                        {removed > 0 && (
-                          <span className="font-mono text-[10px] text-[var(--accent)]" title={`${removed} molecules fail this cutoff`}>
-                            −{removed}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-1.5 text-right font-mono text-[11px] text-[var(--text2)]">
-                      {range ? `${fmt(range.lo)} to ${fmt(range.hi)}` : '–'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          <p className="mt-3 text-[12px] text-[var(--text2)] max-w-[70ch] leading-relaxed">
-            A cutoff is not traded against anything: molecules outside it leave the dominance
-            relation entirely, so every compound left on the front is already admissible.
-            Fronts are peeled in order, so front 2 is what remains once front 1 is removed.
-          </p>
+        <div
+          className={`mx-3 mb-2 px-2.5 py-1.5 rounded-md border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+            allExcluded
+              ? 'bg-[var(--status-warn-bg)] border-[var(--status-warn)]/30 text-[var(--status-warn)]'
+              : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--accent-fg)]'
+          }`}
+        >
+          <span>
+            {allExcluded
+              ? 'All molecules excluded by hard cutoffs.'
+              : `${excludedCount} molecule${excludedCount === 1 ? '' : 's'} excluded by cutoffs (${Object.entries(excludedBy).filter(([, n]) => n > 0).map(([k, n]) => `${labelFor(k)} ${n}`).join(', ')}).`}
+          </span>
+          <button
+            type="button"
+            onClick={clearCutoffs}
+            className="inline-flex items-center gap-1 font-medium hover:underline whitespace-nowrap"
+          >
+            <RotateCcw size={11} />
+            Clear cutoffs
+          </button>
         </div>
       )}
 
-      {compromise.length > 0 && (
-        <div className="mt-3 border-t border-[var(--border-5)] pt-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-[12px] font-medium text-[var(--text-heading)] uppercase tracking-[1px]">Best compromise</h3>
-            <span className="text-[11px] text-[var(--text2)]">
-              Ranked by distance to the ideal across {objectives.length} objective{objectives.length === 1 ? '' : 's'}
-            </span>
+      {/* Collapsible 2-tab drawer */}
+      {drawer !== 'closed' && (
+        <div className="border-t border-[var(--border-5)] px-3 pt-2.5 pb-3 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-5)]">
+              <button
+                type="button"
+                onClick={() => setDrawer('rankings')}
+                className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors ${
+                  drawer === 'rankings'
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                Rankings ({compromise.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawer('model')}
+                className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors ${
+                  drawer === 'model'
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                Objectives &amp; cutoffs
+              </button>
+            </div>
+            {cutoffCount > 0 && (
+              <button
+                type="button"
+                onClick={clearCutoffs}
+                className="inline-flex items-center gap-1 h-6 px-2 rounded text-[11px] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
+              >
+                <RotateCcw size={11} />
+                Clear cutoffs
+              </button>
+            )}
           </div>
-          <table className="w-full mt-2 text-[12px] border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
-                <th className="text-left font-medium py-1 pr-3">Molecule</th>
-                <th className="text-left font-medium py-1 pr-3 w-[70px]">Front</th>
-                <th className="text-left font-medium py-1 pr-3 w-[80px] sm:w-[180px]">Distance to ideal</th>
-                <th className="text-right font-medium py-1 w-[160px]">Worst objective</th>
-              </tr>
-            </thead>
-            <tbody>
-              {compromise.map((row, i) => {
-                const m = molecules[row.index];
-                if (!m) return null;
-                let worstIdx = -1;
-                let worst = -1;
-                row.costs.forEach((c, oi) => { if (c != null && c > worst) { worst = c; worstIdx = oi; } });
-                const isSelected = selectedMolIdx === row.index;
-                return (
-                  <tr
-                    key={row.index}
-                    className={`border-b border-[var(--border-5)] ${isSelected ? 'bg-[var(--accent)]/10' : ''}`}
-                  >
-                    <td className="py-1.5 pr-3">
-                      <div className="flex items-center gap-2">
-                        {onTogglePin && (
-                          <button
-                            onClick={() => onTogglePin(row.index)}
-                            aria-pressed={pinned?.has(row.index) ?? false}
-                            aria-label={`Pin ${m.name.replace(/_/g, ' ')} for side-by-side comparison`}
-                            title={pinned?.has(row.index) ? 'Unpin' : 'Pin for side-by-side comparison'}
-                            className={`w-6 h-6 flex items-center justify-center rounded text-[12px] transition-colors ${
-                              pinned?.has(row.index)
-                                ? 'text-[var(--accent)] bg-[var(--accent)]/10'
-                                : 'text-[var(--text2)]/50 hover:text-[var(--text)] hover:bg-[var(--surface2)]'
+
+          {drawer === 'rankings' && (
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text2)] mb-2">
+                <span>
+                  Ranked by proximity to ideal across {objectives.length} objective{objectives.length === 1 ? '' : 's'}
+                </span>
+                {tradeoff && (
+                  <span>
+                    Sharpest trade-off:{' '}
+                    <span className="text-[var(--text)]">{labelFor(tradeoff.a)}</span> vs{' '}
+                    <span className="text-[var(--text)]">{labelFor(tradeoff.b)}</span>{' '}
+                    <span className="font-mono text-[var(--text2)]">(r = {tradeoff.r.toFixed(2)})</span>
+                  </span>
+                )}
+              </div>
+              {compromise.length === 0 ? (
+                <p className="text-[12px] text-[var(--text2)] py-3">
+                  No admissible molecules remain. Clear or relax cutoffs to restore rankings.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[500px] text-[12px] border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
+                        <th className="text-left font-medium py-1.5 pr-3">Molecule</th>
+                        <th className="text-left font-medium py-1.5 pr-3 w-[72px]">Front</th>
+                        <th className="text-left font-medium py-1.5 pr-3 w-[190px]">Proximity to ideal</th>
+                        <th className="text-right font-medium py-1.5 w-[180px]">Bottleneck</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {compromise.map((row, i) => {
+                        const m = molecules[row.index];
+                        if (!m) return null;
+                        let worstIdx = -1;
+                        let worst = -1;
+                        let usable = 0;
+                        row.costs.forEach((c, oi) => {
+                          if (c == null) return;
+                          usable++;
+                          if (c > worst) { worst = c; worstIdx = oi; }
+                        });
+                        const maxTheoretical = Math.sqrt(Math.max(1, usable));
+                        const closeness = Math.max(0.06, Math.min(1, 1 - row.distance / maxTheoretical));
+                        const worstKey = worstIdx >= 0 ? objectives[worstIdx].key : null;
+                        const worstVal = worstKey ? molValue(m, worstKey) : undefined;
+                        const isSelected = selectedMolIdx === row.index;
+                        const isPinned = pinned?.has(row.index) ?? false;
+
+                        return (
+                          <tr
+                            key={row.index}
+                            onClick={() => onSelectMolecule?.(row.index)}
+                            className={`border-b border-[var(--border-5)] last:border-b-0 cursor-pointer transition-colors ${
+                              isSelected ? 'bg-[var(--surface2)]/80' : 'hover:bg-[var(--surface2)]/50'
                             }`}
                           >
-                            {pinned?.has(row.index) ? '■' : '□'}
-                          </button>
-                        )}
-                        <button
-                          onClick={() => onSelectMolecule?.(row.index)}
-                          className="text-left text-[var(--text-heading)] hover:text-[var(--accent)] truncate max-w-[26ch] transition-colors"
-                        >
-                          {i === 0 && <span className="font-mono text-[10px] text-[var(--accent)] mr-2 uppercase tracking-wide">best</span>}
-                          {m.name.replace(/_/g, ' ')}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-1.5 pr-3 font-mono text-[var(--text2)]">
-                      {row.front}
-                      <span className="text-[var(--text2)]/50"> /{frontCounts.get(row.front ?? 1) ?? 0}</span>
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[var(--text)] w-[44px]">{row.distance.toFixed(3)}</span>
-                        <span className="hidden sm:block flex-1 h-[6px] bg-[var(--surface2)] rounded-full overflow-hidden">
-                          <span
-                            className="block h-full bg-[var(--accent)] rounded-full"
-                            style={{ width: `${Math.min(100, (row.distance / Math.max(1e-9, compromise[compromise.length - 1].distance)) * 100)}%` }}
-                          />
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 text-right text-[var(--text2)]">
-                      {worstIdx >= 0 ? `${labelFor(objectives[worstIdx].key)} ${(worst * 100).toFixed(0)}%` : '–'}
-                    </td>
+                            <td className="py-1.5 pr-3">
+                              <div className="flex items-center gap-2">
+                                {onTogglePin && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); onTogglePin(row.index); }}
+                                    disabled={!isPinned && pinsFull}
+                                    aria-pressed={isPinned}
+                                    aria-label={`Pin ${m.name.replace(/_/g, ' ')} for comparison`}
+                                    title={isPinned ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
+                                    className={`w-6 h-6 shrink-0 inline-flex items-center justify-center rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                                      isPinned
+                                        ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
+                                        : 'text-[var(--text2)]/60 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+                                    }`}
+                                  >
+                                    <Pin size={12} className={isPinned ? 'fill-current' : ''} />
+                                  </button>
+                                )}
+                                <span className="text-[var(--text-heading)] font-medium truncate max-w-[24ch]">
+                                  {i === 0 && (
+                                    <span className="font-mono text-[10px] text-[var(--accent-fg)] mr-1.5 uppercase tracking-wide">
+                                      best
+                                    </span>
+                                  )}
+                                  {m.name.replace(/_/g, ' ')}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-1.5 pr-3 font-mono text-[11px] text-[var(--text2)]">
+                              <span className="inline-flex items-center px-1.5 h-5 rounded bg-[var(--bg)] border border-[var(--border-5)] text-[var(--text)]">
+                                F{row.front}
+                              </span>
+                              {frontDepth > 1 && (
+                                <span className="text-[var(--text2)]/60 ml-1">/{frontCounts.get(row.front ?? 1) ?? 0}</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 pr-3">
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex-1 h-[5px] bg-[var(--bg)] rounded-full overflow-hidden border border-[var(--border-5)]">
+                                  <span
+                                    className="block h-full bg-[var(--accent2)] rounded-full transition-all duration-200"
+                                    style={{ width: `${closeness * 100}%` }}
+                                  />
+                                </span>
+                                <span className="font-mono text-[11px] text-[var(--text)] w-[40px] text-right shrink-0">
+                                  {row.distance.toFixed(3)}
+                                </span>
+                              </div>
+                            </td>
+                            <td
+                              className="py-1.5 text-right whitespace-nowrap"
+                              title={worstKey ? `Bottleneck objective: ${(worst * 100).toFixed(0)}% of set range from ideal` : undefined}
+                            >
+                              {worstKey ? (
+                                <span className="inline-flex items-center gap-1.5 text-[11px]">
+                                  <span className="text-[var(--text2)]">{labelFor(worstKey)}</span>
+                                  {worstVal !== undefined && (
+                                    <span className="font-mono text-[var(--text)]">{fmt(worstVal)}</span>
+                                  )}
+                                  <span className="font-mono text-[10px] text-[var(--text2)]/70">{(worst * 100).toFixed(0)}%</span>
+                                </span>
+                              ) : (
+                                <span className="text-[var(--text2)]/50">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {drawer === 'model' && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[12px] border-collapse min-w-[520px]">
+                <thead>
+                  <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
+                    <th className="text-left font-medium py-1.5 pr-3">Objective</th>
+                    <th className="text-left font-medium py-1.5 pr-3 w-[100px]">Direction</th>
+                    <th className="text-left font-medium py-1.5 pr-3 w-[180px]">Hard cutoff</th>
+                    <th className="text-right font-medium py-1.5 w-[120px]">Range in set</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {activeRows.map(renderObjectiveRow)}
+                  {inactiveRows.length > 0 && (
+                    <tr>
+                      <td colSpan={4} className="pt-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-[var(--text2)]/70">
+                        Available properties
+                      </td>
+                    </tr>
+                  )}
+                  {inactiveRows.map(renderObjectiveRow)}
+                </tbody>
+              </table>
+              <p className="mt-2.5 text-[11px] text-[var(--text2)]">
+                Cutoffs remove compounds from every front before Pareto ranking.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

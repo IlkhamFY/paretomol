@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { Scatter } from 'react-chartjs-2';
-import annotationPlugin from 'chartjs-plugin-annotation';
+import annotationPlugin, { type AnnotationOptions } from 'chartjs-plugin-annotation';
 import zoomPlugin from 'chartjs-plugin-zoom';
 import {
   Chart as ChartJS,
@@ -12,11 +12,14 @@ import {
   Tooltip,
   Legend,
   ScatterController,
-  Title
+  Title,
+  type ActiveElement,
+  type ChartData,
+  type ChartEvent,
+  type Plugin,
 } from 'chart.js';
 import type { Molecule, ParetoObjective } from '../../utils/types';
 import { DRUG_FILTERS } from '../../utils/types';
-import { findBestCompromise } from '../../utils/paretoKnee';
 import { readFront } from '../../utils/paretoNarrative';
 import { nearestBetterAnalog } from '../../utils/designHint';
 import type { FDADrug } from '../../utils/fda_reference';
@@ -73,20 +76,22 @@ const AXIS_LABELS: Record<string, string> = {
 const labelFor = (k: string) => AXIS_LABELS[k] ?? k;
 
 const FILTER_COLORS: Record<string, string> = {
-  lipinski: '#22c55e',
-  veber: '#22c55e',
-  ghose: '#22c55e',
-  leadlike: '#22c55e',
+  lipinski: '#15803d',
+  veber: '#15803d',
+  ghose: '#15803d',
+  leadlike: '#15803d',
 };
 
 function ParetoView({
-  molecules, onSelectMolecule, selectedMolIdx, fdaData, customPropNames = [], paretoObjectives = [],
+  molecules, onSelectMolecule, selectedMolIdx, hoveredMolIdx: _hoveredMolIdx, onHoverMolecule: _onHoverMolecule, fdaData, customPropNames = [], paretoObjectives = [],
   setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
   excludedBy = {}, excludedCount = 0, pinned, onTogglePin,
 }: {
   molecules: Molecule[];
   onSelectMolecule?: (idx: number) => void;
   selectedMolIdx?: number | null;
+  hoveredMolIdx?: number | null;
+  onHoverMolecule?: (idx: number | null) => void;
   fdaData?: FDADrug[];
   customPropNames?: string[];
   paretoObjectives?: ParetoObjective[];
@@ -100,8 +105,6 @@ function ParetoView({
   pinned?: Set<number>;
   onTogglePin?: (idx: number) => void;
 }) {
-  // Best-compromise ("knee") molecule across the active objectives — the one to pick.
-  const knee = useMemo(() => findBestCompromise(molecules, paretoObjectives), [molecules, paretoObjectives]);
   // Deterministic "reading" of the front: size, objectives, sharpest trade-off.
   const reading = useMemo(() => readFront(molecules, paretoObjectives), [molecules, paretoObjectives]);
   // Analysis -> design: nearest structural analog that dominates the selected molecule.
@@ -150,7 +153,7 @@ function ParetoView({
     : false;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {setParetoObjectives && setConstraints && setFrontDepth && (
         <ParetoDecisionPanel
           molecules={molecules}
@@ -167,115 +170,101 @@ function ParetoView({
           onSelectMolecule={onSelectMolecule}
           pinned={pinned}
           onTogglePin={onTogglePin}
+          tradeoff={reading?.tradeoff ?? null}
         />
       )}
 
-      {/* Filters — segmented control style (not action buttons) */}
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-[11px] text-[var(--text2)] py-1">Overlay:</span>
-        <div className="flex items-center flex-wrap bg-[var(--surface2)] border border-[var(--border-5)] rounded-md overflow-hidden">
-          <button
-            onClick={() => setActiveFilter(null)}
-            className={`px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              activeFilter === null
-                ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            None
-          </button>
-          {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => {
-            const isActive = activeFilter === fname;
-            const color = FILTER_COLORS[fname] ?? '#22c55e';
-            return (
-              <button
-                key={fname}
-                onClick={() => setActiveFilter(isActive ? null : fname)}
-                title={(fdef as any).desc}
-                className={`px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
-                }`}
-                style={isActive ? { backgroundColor: color, color: '#fff' } : undefined}
-              >
-                {fdef.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text2)] mb-4">
-        {activeFilter && (
-          <>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: activeColor }} /> {activeLabel} Pass
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-0 h-0 border-l-[6px] border-r-[6px] border-b-[10px] border-l-transparent border-r-transparent border-b-[#ef4444]" /> {activeLabel} Fail
-            </div>
-          </>
-        )}
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full border-2 border-[#fbbf24] bg-transparent" /> Pareto-optimal
-        </div>
-        {frontDepth > 1 && (
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full border border-dashed border-[#fbbf24]/60 bg-transparent" /> Fronts 2–{Number.isFinite(frontDepth) ? frontDepth : 'n'}
+      {/* Merged compact Overlay + Legend row */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-[var(--text2)]">
+        <div className="flex items-center gap-2 min-w-0">
+          <span>Overlay</span>
+          <div className="inline-flex items-center flex-wrap p-0.5 bg-[var(--surface)] border border-[var(--border-5)] rounded-md">
+            <button
+              type="button"
+              onClick={() => setActiveFilter(null)}
+              className={`h-6 px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+                activeFilter === null
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                  : 'text-[var(--text2)] hover:text-[var(--text)]'
+              }`}
+            >
+              None
+            </button>
+            {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => {
+              const isActive = activeFilter === fname;
+              return (
+                <button
+                  key={fname}
+                  type="button"
+                  onClick={() => setActiveFilter(isActive ? null : fname)}
+                  title={(fdef as { desc?: string }).desc}
+                  className={`inline-flex items-center gap-1.5 h-6 px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-pass)]" />}
+                  {fdef.label}
+                </button>
+              );
+            })}
           </div>
-        )}
-        {fdaData && (
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#6b7280]" /> FDA reference ({fdaData.length})
-          </div>
-        )}
-        {activeFilter && allPass && (
-          <span className="text-[11px] text-[var(--text2)]/70 italic">All molecules pass {activeLabel}</span>
-        )}
-      </div>
+        </div>
 
-      {/* Reading — a deterministic narration of the front */}
-      {reading && (
-        <p className="text-[12px] text-[var(--text2)] leading-relaxed">
-          <span className="text-[var(--text-heading)] font-medium">{reading.paretoCount}</span> of {reading.total} compounds are Pareto-optimal across {reading.objectiveKeys.length} objective{reading.objectiveKeys.length === 1 ? '' : 's'} ({reading.objectiveKeys.map(labelFor).join(', ')}).
-          {reading.tradeoff && <> Sharpest trade-off: <span className="text-[var(--text)]">{labelFor(reading.tradeoff.a)}</span> vs <span className="text-[var(--text)]">{labelFor(reading.tradeoff.b)}</span> <span className="text-[var(--text2)]/60">(r&nbsp;=&nbsp;{reading.tradeoff.r.toFixed(2)})</span>.</>}
-        </p>
-      )}
-
-      {/* Best compromise (knee) — the Pareto-optimal molecule nearest the ideal */}
-      {knee && molecules[knee.index] && (
-        <button
-          onClick={() => onSelectMolecule?.(knee.index)}
-          title="The Pareto-optimal molecule closest to the ideal across all active objectives — click to select and locate it on the plots"
-          className={`w-full flex items-center justify-between gap-3 text-left px-3 py-2 rounded-md border transition-colors ${
-            selectedMolIdx === knee.index
-              ? 'bg-[#5F7367]/10 border-[#5F7367]/40'
-              : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--accent)]'
-          }`}
-        >
-          <span className="text-[12px] min-w-0 truncate">
-            <span className="uppercase tracking-[1px] text-[10px] text-[var(--text2)]/70 mr-2">Best compromise</span>
-            <span className="text-[var(--text-heading)] font-medium">{molecules[knee.index].name.replace(/_/g, ' ')}</span>
-            <span className="text-[var(--text2)]"> — nearest the ideal across {knee.nObjectives} objective{knee.nObjectives === 1 ? '' : 's'}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {activeFilter && (
+            <>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeColor }} />
+                Pass
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="w-0 h-0 border-l-[4.5px] border-r-[4.5px] border-b-[8px] border-l-transparent border-r-transparent border-b-[#ef4444]" />
+                Fail
+              </span>
+            </>
+          )}
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#fbbf24] bg-transparent" />
+            Front 1
           </span>
-          <span className="text-[11px] text-[var(--accent)] shrink-0">{selectedMolIdx === knee.index ? 'selected' : 'select'}</span>
-        </button>
-      )}
+          {frontDepth > 1 && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-[#fbbf24]/70 bg-transparent" />
+              Fronts 2+
+            </span>
+          )}
+          {fdaData && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#6b7280]" />
+              FDA ({fdaData.length})
+            </span>
+          )}
+          {activeFilter && allPass && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--status-pass-bg)] text-[var(--status-pass)] text-[10px] font-medium whitespace-nowrap">
+              All pass {activeLabel}
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* Analysis -> design: nearest better analog for a dominated selection */}
       {selectedMolIdx != null && molecules[selectedMolIdx] && designHint && molecules[designHint.index] && (
-        <p className="text-[12px] text-[var(--text2)] leading-relaxed">
-          To improve <span className="text-[var(--text-heading)] font-medium">{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>: its nearest better analog is{' '}
+        <div className="px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--border-5)] text-[12px] text-[var(--text2)] leading-snug">
+          Nearest dominating analog to <span className="text-[var(--text-heading)] font-medium">{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>:{' '}
           <button
+            type="button"
             onClick={() => onSelectMolecule?.(designHint.index)}
-            className="text-[var(--accent)] hover:underline font-medium"
+            className="text-[var(--accent-fg)] hover:underline font-medium"
           >
             {molecules[designHint.index].name.replace(/_/g, ' ')}
           </button>{' '}
-          <span className="text-[var(--text2)]/70">(Tanimoto {designHint.tanimoto.toFixed(2)})</span> — it dominates the selection{designHint.betterOn.length > 0 && <>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></>}.
-        </p>
+          <span className="font-mono text-[11px] text-[var(--text2)]/80">(Tanimoto {designHint.tanimoto.toFixed(2)})</span>
+          {designHint.betterOn.length > 0 && (
+            <>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></>
+          )}.
+        </div>
       )}
 
       {/* Grid */}
@@ -291,7 +280,7 @@ function ParetoView({
                   X:
                   <select
                     value={axis.x as string}
-                    onChange={e => handleAxisChange(i, 'x', e.target.value as any)}
+                    onChange={e => handleAxisChange(i, 'x', e.target.value)}
                     className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
                   >
                     {renderAxisOptions()}
@@ -301,7 +290,7 @@ function ParetoView({
                   Y:
                   <select
                     value={axis.y as string}
-                    onChange={e => handleAxisChange(i, 'y', e.target.value as any)}
+                    onChange={e => handleAxisChange(i, 'y', e.target.value)}
                     className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
                   >
                     {renderAxisOptions()}
@@ -344,8 +333,8 @@ interface PointData {
   paretoRank: number | null;
 }
 
-function buildAnnotations(xKey: string, yKey: string): Record<string, any> {
-  const annotations: Record<string, any> = {};
+function buildAnnotations(xKey: string, yKey: string): Record<string, AnnotationOptions> {
+  const annotations: Record<string, AnnotationOptions> = {};
   const xThresh = LIPINSKI_THRESHOLDS[xKey];
   const yThresh = LIPINSKI_THRESHOLDS[yKey];
   const isDark = document.documentElement.classList.contains('dark');
@@ -353,7 +342,7 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, any> {
   const labelColor = isDark ? 'rgba(234, 179, 8, 0.5)' : 'rgba(180, 130, 0, 0.7)';
   if (xThresh) {
     annotations['xThreshold'] = {
-      type: 'line',
+      type: 'line' as const,
       scaleID: 'x',
       value: xThresh.value,
       borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
@@ -372,7 +361,7 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, any> {
   }
   if (yThresh) {
     annotations['yThreshold'] = {
-      type: 'line',
+      type: 'line' as const,
       scaleID: 'y',
       value: yThresh.value,
       borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
@@ -394,19 +383,16 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, any> {
 
 /** Get value for a property key from either built-in props or customProps. */
 function getMolPropValue(m: Molecule, key: string): number {
-  if (key in m.props) return m.props[key as keyof Molecule['props']];
+  if (key in m.props) return m.props[key as keyof Molecule['props']] ?? 0;
   return m.customProps?.[key] ?? 0;
 }
 
 function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number> }) {
   useTheme(); // subscribe so CSS variables and annotations re-read on theme toggle
-  const chartRef = useRef<any>(null);
+  const chartRef = useRef<ChartJS<'scatter', PointData[]> | null>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
   const frontDepthRef = useRef(frontDepth);
   const pinnedRef = useRef(pinned);
-  selectedMolIdxRef.current = selectedMolIdx;
-  frontDepthRef.current = frontDepth;
-  pinnedRef.current = pinned;
   const [isZoomed, setIsZoomed] = useState(false);
   const data = useMemo(() => {
     const passData: PointData[] = [];
@@ -432,7 +418,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
     // FDA reference dots
     const fdaXKey = PROP_TO_FDA[xKey as string];
     const fdaYKey = PROP_TO_FDA[yKey as string];
-    const fdaPoints: { x: number; y: number; label: string; molIndex: number; paretoRank: null }[] = [];
+    const fdaPoints: PointData[] = [];
     if (fdaData && fdaXKey && fdaYKey) {
       fdaData.forEach((drug, i) => {
         const xVal = drug[fdaXKey as keyof FDADrug] as number | undefined;
@@ -501,10 +487,10 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
   // Custom plugin: gold ring for fronts within depth + teal pulse for selected.
   // Uses refs so the plugin instance is stable but always reads latest state.
-  const customPlugin = useMemo(() => ({
+  const customPlugin = useMemo<Plugin<'scatter'>>(() => ({
     id: 'paretoRing',
-    afterDatasetsDraw(chart: any) {
-      const ctx = chart.ctx as CanvasRenderingContext2D;
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
       const selIdx = selectedMolIdxRef.current;
       const depth = frontDepthRef.current;
       const pins = pinnedRef.current;
@@ -518,12 +504,12 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
         const meta = chart.getDatasetMeta(dsIdx);
         if (!meta.visible) continue;
         const dataset = chart.data.datasets[dsIdx];
-        meta.data.forEach((element: any, idx: number) => {
+        meta.data.forEach((element, idx) => {
           const raw = dataset.data[idx] as PointData | undefined;
           if (!raw) return;
 
-          const ex = element.x as number;
-          const ey = element.y as number;
+          const ex = element.x;
+          const ey = element.y;
           const rank = raw.paretoRank;
 
           if (rank != null && rank <= depth) {
@@ -558,7 +544,6 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
 
       ctx.restore();
     },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
   return (
@@ -580,10 +565,10 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
       <Scatter
         ref={chartRef}
         key={`${xKey}-${yKey}`}
-        data={data as any}
+        data={data as ChartData<'scatter', PointData[]>}
         plugins={[customPlugin]}
         options={{
-          onClick: (_event: any, elements: any[]) => {
+          onClick: (_event: ChartEvent, elements: ActiveElement[]) => {
             if (elements.length > 0 && onSelectMolecule) {
               const el = elements[0];
               const raw = data.datasets[el.datasetIndex]?.data[el.index] as PointData | undefined;
@@ -594,7 +579,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           maintainAspectRatio: false,
           animation: false,
           resizeDelay: 0,
-          onHover: (_event: any, elements: any[], chart: any) => {
+          onHover: (_event: ChartEvent, elements: ActiveElement[], chart: ChartJS) => {
             chart.canvas.style.cursor = elements.length > 0 ? 'pointer' : 'default';
           },
           plugins: {

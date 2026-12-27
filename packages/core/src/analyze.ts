@@ -292,7 +292,7 @@ export function analyzeMolecule(
     if (!mol || !mol.is_valid()) return null;
 
     const desc = JSON.parse(mol.get_descriptors());
-    const numAtoms = (desc.NumHeavyAtoms || desc.HeavyAtomCount || 0) + (desc.NumHs || 0);
+    const numAtoms = desc.NumAtoms || ((desc.NumHeavyAtoms || desc.HeavyAtomCount || 0) + (desc.NumHs || 0));
 
     const doFp = wants(opts, 'fingerprint');
     const doQed = wants(opts, 'qed');

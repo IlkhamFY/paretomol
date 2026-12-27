@@ -11,12 +11,12 @@ import type { PaletteCommand } from './components/CommandPalette';
 import { MAX_PINS } from './components/PinnedCandidates';
 import type { Molecule, ParetoObjective, FormulaColumn } from './utils/types';
 import { DEFAULT_PARETO_OBJECTIVES, EXAMPLES } from './utils/types';
+import { FLAGSHIP_EGFR_DATA, FLAGSHIP_CUSTOM_PROPS, FLAGSHIP_OBJECTIVES } from './data/flagship_egfr';
 import { parseFormula } from './utils/formula';
 import { autoSave, loadAutoSession, clearAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
 import type { SerializedMolecule } from './utils/session';
 import { packFingerprint, parseAndAnalyze, filterBySubstructure, computeParetoAndDominance } from './utils/chem';
 import { useTheme } from './contexts/ThemeContext';
-import { detectLocalServer } from './utils/admetTiers';
 import { fetchRAScore, getRascoreUrl } from './utils/rascore';
 import { fetchBuyabilityBatch } from './utils/cost';
 import { fetchZincPrices } from './utils/zinc';
@@ -26,9 +26,9 @@ import { VIEW_IDS, resolveViewId } from './utils/views';
 import { BIBTEX } from './utils/citation';
 
 import { getInitialPayloadFromUrl, getInitialTabFromUrl, getShareableUrl } from './utils/share';
-import { downloadCSV, downloadScoredCSV, downloadJSON, downloadSDF, downloadSDFPareto, downloadManifest } from './utils/export';
+import { downloadCSV, downloadScoredCSV, downloadJSON, downloadSDF, downloadSDFPareto, downloadManifest, downloadSummaryReport } from './utils/export';
 import { clearSvgCache } from './utils/chem';
-import { applyPropertyFilters } from './components/PropertyFilters';
+import { applyPropertyFilters } from './utils/propertyFilters';
 
 function writeParetoAdmetFlag(open: boolean) {
   const params = new URLSearchParams(window.location.search);
@@ -45,6 +45,11 @@ function writeParetoAdmetFlag(open: boolean) {
 export default function App() {
   const [molecules, setMolecules] = useState<Molecule[]>([]);
   const [selectedMolIdx, setSelectedMolIdx] = useState<number | null>(null);
+  const [hoveredMolIdx, setHoveredMolIdx] = useState<number | null>(null);
+  const [focusInputNonce, setFocusInputNonce] = useState(0);
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [windowDragging, setWindowDragging] = useState(false);
+  const dragDepthRef = useRef(0);
   const [compareIndices, setCompareIndices] = useState<number[]>([]);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [initialPayloadFromUrl, setInitialPayloadFromUrl] = useState<string | null>(null);
@@ -80,21 +85,16 @@ export default function App() {
   const clearPins = useCallback(() => setPinned(new Set()), []);
   const [formulaColumns, setFormulaColumns] = useState<FormulaColumn[]>(() => {
     try {
-      const saved = localStorage.getItem('molparetolab_formulas');
+      const saved = localStorage.getItem('paretomol_formulas') ?? localStorage.getItem('molparetolab_formulas');
       return saved ? JSON.parse(saved) : [];
     } catch { return []; }
   });
   const [sessionToast, setSessionToast] = useState<{ molCount: number; time: string } | null>(null);
   const sessionRestoreRef = useRef(false);
 
-  // Auto-detect local ADMET-AI server once on startup
-  useEffect(() => {
-    detectLocalServer(); // fire-and-forget — updates localStorage, components re-read on next prediction
-  }, []);
-
   // Persist formula columns
   useEffect(() => {
-    try { localStorage.setItem('molparetolab_formulas', JSON.stringify(formulaColumns)); } catch { /* storage unavailable */ }
+    try { localStorage.setItem('paretomol_formulas', JSON.stringify(formulaColumns)); } catch { /* storage unavailable */ }
   }, [formulaColumns]);
 
   // Lifted tab state so keyboard shortcuts can control it
@@ -238,12 +238,85 @@ export default function App() {
     if (payload) setInitialPayloadFromUrl(payload);
   }, []);
 
+  const handleLoadFlagship = useCallback(async () => {
+    const lines = FLAGSHIP_EGFR_DATA.map((e) => `${e.smiles} ${e.name}`).join('\n');
+    try {
+      const { molecules: newMols } = await parseAndAnalyze(lines, { allowExternalLookups: false });
+      if (newMols.length === 0) return;
+      const byName = new Map(FLAGSHIP_EGFR_DATA.map((e) => [e.name, e.customProps]));
+      for (const mol of newMols) {
+        const extra = byName.get(mol.name);
+        if (extra) mol.customProps = { ...mol.customProps, ...extra };
+      }
+      setCustomPropNames(FLAGSHIP_CUSTOM_PROPS);
+      setAdmetPropNames(FLAGSHIP_CUSTOM_PROPS.filter((k) => k !== 'pChEMBL' && k !== 'IC50_nM' && k !== 'SA_Score'));
+      setParetoObjectives(FLAGSHIP_OBJECTIVES);
+      setPropertyFilters({});
+      setConstraints({});
+      setSubstructureFilter('');
+      setMolecules(newMols);
+      setSelectedMolIdx(0);
+      setCompareIndices([]);
+      setToast('Loaded 18 EGFR inhibitors with pre-scored ADMET (demo)');
+    } catch {
+      setToast('Failed to load flagship EGFR dataset');
+    }
+  }, []);
+
+  const handleFocusInput = useCallback(() => {
+    setSidebarOpen(true);
+    setFocusInputNonce((n) => n + 1);
+  }, []);
+
+  // Whole-window drag-and-drop overlay for SDF / CSV / TSV / TXT
+  useEffect(() => {
+    const onDragEnter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+      dragDepthRef.current++;
+      setWindowDragging(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      e.preventDefault();
+    };
+    const onDragLeave = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) setWindowDragging(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setWindowDragging(false);
+      const file = e.dataTransfer.files[0];
+      if (file) setDroppedFile(file);
+    };
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
+
   const handleLoadExample = useCallback(async (key: string) => {
     const smiles = (EXAMPLES as Record<string, string>)[key];
     if (!smiles) return;
     try {
-      const { molecules: newMols } = await parseAndAnalyze(smiles);
+      const { molecules: newMols } = await parseAndAnalyze(smiles, { allowExternalLookups: false });
       if (newMols.length > 0) {
+        setCustomPropNames([]);
+        setAdmetPropNames([]);
+        setParetoObjectives(DEFAULT_PARETO_OBJECTIVES);
+        setPropertyFilters({});
+        setConstraints({});
+        setSubstructureFilter('');
         setMolecules(newMols);
         setSelectedMolIdx(null);
         setCompareIndices([]);
@@ -506,7 +579,7 @@ export default function App() {
     return { inZinc, total: molecules.length };
   }, [molecules]);
 
-  const handleShareURL = () => {
+  const handleShareURL = useCallback(() => {
     if (molecules.length === 0) return;
     const currentTab = new URLSearchParams(window.location.search).get('tab') ?? undefined;
     const url = getShareableUrl(molecules, currentTab);
@@ -516,13 +589,13 @@ export default function App() {
         window.prompt('Copy this shareable link:', url);
       }
     );
-  };
+  }, [molecules]);
 
-  const handleExportCSV = () => {
+  const handleExportCSV = useCallback(() => {
     if (molecules.length === 0) return;
     downloadCSV(molecules);
     setToast('CSV exported');
-  };
+  }, [molecules]);
 
   // Researcher round-trip: their molecules back as a clean CSV with the make-ability
   // scores (and any imported/formula columns) appended — same numbers the app shows.
@@ -534,7 +607,7 @@ export default function App() {
 
   const exportContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleExportFigure = () => {
+  const handleExportFigure = useCallback(() => {
     if (molecules.length === 0) return;
     const el = exportContainerRef.current;
     const canvases = Array.from(el?.querySelectorAll('canvas') ?? []).filter(
@@ -572,7 +645,7 @@ export default function App() {
     a.download = 'paretomol_figure.png';
     a.click();
     setToast(`Figure exported (${canvases.length} charts)`);
-  };
+  }, [molecules]);
 
   // Hard cutoffs are admissibility, not an objective: a molecule that misses one
   // leaves the dominance relation altogether rather than being ranked against it.
@@ -622,23 +695,33 @@ export default function App() {
 
   return (
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">
+      {windowDragging && (
+        <div className="fixed inset-0 z-[90] bg-[var(--overlay)] backdrop-blur-md flex items-center justify-center pointer-events-none animate-fade-in">
+          <div className="px-8 py-6 rounded-2xl bg-[var(--surface)]/95 border-2 border-dashed border-[var(--accent)] shadow-2xl text-center">
+            <div className="text-[16px] font-semibold text-[var(--text-heading)]">Drop file to analyze</div>
+            <div className="text-[12px] text-[var(--text2)] mt-1">Supports SDF, CSV, TSV, and plain SMILES (.txt)</div>
+          </div>
+        </div>
+      )}
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface2)] border border-[var(--accent)] rounded-md text-sm text-[var(--text)] shadow-lg animate-fade-in">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in">
           {toast}
         </div>
       )}
       {sessionToast && molecules.length === 0 && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 bg-[var(--surface2)] border border-[var(--border-10)] rounded-lg text-[13px] text-[var(--text)] shadow-lg animate-fade-in flex items-center gap-3">
+        <div className="fixed bottom-5 right-5 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-xl text-[12px] text-[var(--text)] surface-popover animate-fade-in flex items-center gap-3">
           <span>Resume previous session? ({sessionToast.molCount} molecules, {sessionToast.time})</span>
           <button
+            type="button"
             onClick={restoreSession}
-            className="px-3 py-1 bg-[var(--accent)] text-white rounded text-[12px] font-medium hover:opacity-90 transition-opacity"
+            className="h-7 px-3 bg-[var(--accent)] text-white rounded-md text-[12px] font-medium hover:opacity-90 transition-opacity"
           >
             Restore
           </button>
           <button
+            type="button"
             onClick={dismissSession}
-            className="px-2 py-1 text-[var(--text2)] hover:text-[var(--text)] text-[12px] transition-colors"
+            className="h-7 px-2 text-[var(--text2)] hover:text-[var(--text-heading)] text-[12px] transition-colors"
           >
             Dismiss
           </button>
@@ -656,6 +739,8 @@ export default function App() {
       />
       <Header
         moleculeCount={filteredMolecules.length}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         onReset={() => { setMolecules([]); setSelectedMolIdx(null); setCompareIndices([]); setSubstructureFilter(''); setPropertyFilters({}); setConstraints({}); setPinned(new Set()); clearSvgCache(); window.history.replaceState(null, '', window.location.pathname); }}
         onShareURL={handleShareURL}
         onExportCSV={handleExportCSV}
@@ -663,11 +748,14 @@ export default function App() {
         onExportSDF={() => { if (molecules.length > 0) { downloadSDF(molecules); setToast('SDF exported (all)'); } }}
         onExportSDFPareto={() => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } }}
         onExportFigure={handleExportFigure}
+        onExportSummaryReport={() => { if (rankedMolecules.length > 0) { downloadSummaryReport(rankedMolecules, paretoObjectives, admetPropNames); setToast('Summary report (MD) exported'); } }}
         onExportManifest={() => { if (molecules.length > 0) { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } }}
         onCite={handleCite}
         onDocs={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); }}
         onParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenCopilot={() => setIsCopilotOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen(v => !v)}
       />
@@ -693,6 +781,11 @@ export default function App() {
             setMolecules={setMolecules}
             selectedMolIdx={selectedMolIdx}
             setSelectedMolIdx={(idx) => { setSelectedMolIdx(idx); }}
+            hoveredMolIdx={hoveredMolIdx}
+            setHoveredMolIdx={setHoveredMolIdx}
+            focusInputNonce={focusInputNonce}
+            droppedFile={droppedFile}
+            onDroppedFileConsumed={() => setDroppedFile(null)}
             compareIndices={compareIndices}
             setCompareIndices={setCompareIndices}
             initialPayloadFromUrl={initialPayloadFromUrl}
@@ -746,6 +839,8 @@ export default function App() {
             compareIndices={compareIndices}
             selectedMolIdx={selectedMolIdx}
             setSelectedMolIdx={setSelectedMolIdx}
+            hoveredMolIdx={hoveredMolIdx}
+            setHoveredMolIdx={setHoveredMolIdx}
             exportContainerRef={exportContainerRef}
             setCompareIndices={setCompareIndices}
             isInitialLoading={isInitialLoading}
@@ -757,7 +852,8 @@ export default function App() {
             onCheckAvailability={handleCheckAvailability}
             onExportScores={handleExportScores}
             onLoadExample={handleLoadExample}
-            onOpenSidebar={() => setSidebarOpen(true)}
+            onLoadFlagship={handleLoadFlagship}
+            onFocusInput={handleFocusInput}
             onOpenParetoADMET={() => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); }}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -782,41 +878,17 @@ export default function App() {
         </div>
       </main>
 
-      <button
-        onClick={() => setIsCopilotOpen(true)}
-        className="fixed bottom-6 right-6 w-12 h-12 bg-[var(--surface2)] border border-[var(--border-10)] rounded-full flex items-center justify-center text-base font-semibold text-[var(--text)] hover:bg-[var(--accent)] hover:border-transparent hover:text-[var(--text-heading)] transition-all z-40 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#5F7367]/50"
-        title="AI Copilot (c)"
-      >
-        AI
-      </button>
-
-      {/* Keyboard shortcuts hint — bottom left, only on desktop */}
-      <button
-        onClick={() => setShortcutsOpen(true)}
-        className="hidden md:flex fixed bottom-6 left-6 items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-[var(--text2)]/40 hover:text-[var(--text2)] bg-[var(--surface2)]/50 border border-[var(--border-5)] rounded-md transition-colors z-40"
-        title="Keyboard shortcuts"
-      >
-        <kbd className="text-[10px] font-mono bg-[var(--surface2)] px-1 py-0.5 rounded border border-[var(--border-10)]">?</kbd>
-        <span>Shortcuts</span>
-      </button>
-
       <KeyboardShortcuts isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {docsOpen && <DocsPage onClose={() => setDocsOpen(false)} />}
       {paretoAdmetOpen && <ParetoADMETPage onClose={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); }} />}
 
-      {/* Slide-out Copilot Panel */}
-      <div
-        className={`fixed inset-y-0 right-0 w-full md:w-[420px] bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl z-50 transform transition-transform duration-300 ease-in-out ${
-          isCopilotOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        <CopilotPanel
-          isOpen={isCopilotOpen}
-          onClose={() => setIsCopilotOpen(false)}
-          molecules={molecules}
-          selectedMolIdx={selectedMolIdx}
-        />
-      </div>
+      <CopilotPanel
+        isOpen={isCopilotOpen}
+        onClose={() => setIsCopilotOpen(false)}
+        molecules={rankedMolecules}
+        selectedMolIdx={selectedMolIdx}
+        paretoObjectives={paretoObjectives}
+      />
     </div>
   );
 }

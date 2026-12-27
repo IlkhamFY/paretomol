@@ -1,15 +1,21 @@
 import { useState, useRef, useEffect } from 'react';
-import { Download, FileText, MessageSquare, MoreHorizontal, ChevronDown, Menu, X, Sun, Moon } from 'lucide-react';
+import {
+  Download, FileText, MoreHorizontal, ChevronDown, Menu, X, Sun, Moon,
+  Share2, MessageSquare, Keyboard, Search, ExternalLink,
+} from 'lucide-react';
+import { useTheme } from '../contexts/ThemeContext';
+import { VIEW_GROUPS, groupOfView } from '../utils/views';
 
 const GitHubIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
   </svg>
 );
-import { useTheme } from '../contexts/ThemeContext';
 
 interface HeaderProps {
   moleculeCount: number;
+  activeTab?: string;
+  onSelectTab?: (tab: string) => void;
   onReset?: () => void;
   onExportCSV?: () => void;
   onExportJSON?: () => void;
@@ -23,192 +29,410 @@ interface HeaderProps {
   onDocs?: () => void;
   onParetoADMET?: () => void;
   onOpenPalette?: () => void;
+  onOpenCopilot?: () => void;
+  onOpenShortcuts?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
 }
 
-export default function Header({ moleculeCount, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto, onExportFigure, onExportSummaryReport, onExportManifest, onCite, onDocs, onParetoADMET, onOpenPalette, sidebarOpen, onToggleSidebar }: HeaderProps) {
+const BTN_GHOST =
+  'inline-flex items-center justify-center gap-1.5 h-7 px-2 text-[12px] font-medium leading-none rounded-md text-[var(--text2)] hover:bg-[var(--surface2)] hover:text-[var(--text-heading)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] transition-colors whitespace-nowrap shrink-0';
+
+const ICON_GHOST =
+  'inline-flex items-center justify-center w-8 h-8 md:w-7 md:h-7 rounded-md text-[var(--text2)] hover:bg-[var(--surface2)] hover:text-[var(--text-heading)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] transition-colors shrink-0';
+
+export default function Header({
+  moleculeCount, activeTab, onSelectTab, onReset, onExportCSV, onExportJSON, onExportSDF, onExportSDFPareto,
+  onExportFigure, onExportSummaryReport, onExportManifest, onShareURL, onCite,
+  onDocs, onParetoADMET, onOpenPalette, onOpenCopilot, onOpenShortcuts,
+  sidebarOpen, onToggleSidebar,
+}: HeaderProps) {
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
+  const lastViewByGroupRef = useRef<Record<string, string>>({});
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+    if (activeTab) {
+      lastViewByGroupRef.current[groupOfView(activeTab)] = activeTab;
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOverflowOpen(false);
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false);
+      if (exportRef.current && !exportRef.current.contains(e.target as Node)) setExportOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && (overflowOpen || moreOpen || exportOpen)) {
+        e.stopPropagation();
         setOverflowOpen(false);
-      }
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
         setExportOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [overflowOpen, moreOpen, exportOpen]);
+
+  const activeGroup = activeTab ? groupOfView(activeTab) : null;
 
   const exportActions = [
     { label: 'Figure (PNG)', onClick: onExportFigure },
-    { label: 'CSV', onClick: onExportCSV },
-    { label: 'SDF (Pareto only)', onClick: onExportSDFPareto },
-    { label: 'SDF (all)', onClick: onExportSDF },
+    { label: 'CSV (all properties)', onClick: onExportCSV },
+    { label: 'SDF (Pareto-optimal)', onClick: onExportSDFPareto },
+    { label: 'SDF (all molecules)', onClick: onExportSDF },
     { label: 'JSON', onClick: onExportJSON },
-    { label: 'Reproducibility manifest', onClick: onExportManifest },
     { label: 'Summary Report (MD)', onClick: onExportSummaryReport },
+    { label: 'Reproducibility Manifest', onClick: onExportManifest },
   ];
 
-  const allActions = [
-    { icon: <Download size={14} />, label: 'Export Figure', onClick: onExportFigure },
+  const moreActions = [
+    { icon: <FileText size={13} />, label: 'Cite', onClick: onCite },
+    { icon: <FileText size={13} />, label: 'ParetoADMET', onClick: onParetoADMET },
+    { icon: <FileText size={13} />, label: 'Docs', onClick: onDocs },
+    ...(onOpenShortcuts ? [{ icon: <Keyboard size={13} />, label: 'Keyboard shortcuts', hint: '?', onClick: onOpenShortcuts }] : []),
+  ];
+
+  const mobileActions = [
+    ...(onOpenPalette ? [{ icon: <Search size={14} />, label: 'Search (⌘K)', onClick: onOpenPalette }] : []),
+    ...(onShareURL ? [{ icon: <Share2 size={14} />, label: 'Share link', onClick: onShareURL }] : []),
+    ...(onOpenCopilot ? [{ icon: <MessageSquare size={14} />, label: 'AI Copilot', onClick: onOpenCopilot }] : []),
+    { icon: <Download size={14} />, label: 'Export Figure (PNG)', onClick: onExportFigure },
     { icon: <Download size={14} />, label: 'Export CSV', onClick: onExportCSV },
     { icon: <Download size={14} />, label: 'Export SDF (Pareto)', onClick: onExportSDFPareto },
     { icon: <Download size={14} />, label: 'Export SDF (all)', onClick: onExportSDF },
     { icon: <Download size={14} />, label: 'Export JSON', onClick: onExportJSON },
+    { icon: <FileText size={14} />, label: 'Summary Report (MD)', onClick: onExportSummaryReport },
+    { icon: <FileText size={14} />, label: 'Reproducibility Manifest', onClick: onExportManifest },
     { icon: <FileText size={14} />, label: 'Cite', onClick: onCite },
     { icon: <FileText size={14} />, label: 'ParetoADMET', onClick: onParetoADMET },
+    { icon: <FileText size={14} />, label: 'Docs', onClick: onDocs },
+    ...(onOpenShortcuts ? [{ icon: <Keyboard size={14} />, label: 'Shortcuts (?)', onClick: onOpenShortcuts }] : []),
+  ];
+
+  const mobileLandingActions = [
+    { icon: <FileText size={14} />, label: 'ParetoADMET', onClick: onParetoADMET },
+    { icon: <FileText size={14} />, label: 'Docs', onClick: onDocs },
+    ...(onOpenShortcuts ? [{ icon: <Keyboard size={14} />, label: 'Shortcuts (?)', onClick: onOpenShortcuts }] : []),
   ];
 
   return (
-    <header className="flex items-center justify-between px-5 md:px-8 py-2 md:py-2.5 border-b border-[var(--border-5)] relative">
-      <div className="flex items-center gap-3">
+    <header
+      className={`h-12 shrink-0 px-3 sm:px-4 md:px-5 border-b border-[var(--border-5)] bg-[var(--bg)]/90 backdrop-blur-md relative z-30 ${
+        moleculeCount > 0
+          ? 'flex items-center justify-between gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-3'
+          : 'flex items-center justify-between gap-2'
+      }`}
+    >
+      {/* Left: Mobile menu + clean brand */}
+      <div className="flex items-center gap-2 min-w-0 shrink-0 lg:justify-self-start">
         <button
+          type="button"
           onClick={onToggleSidebar}
-          className="md:hidden flex items-center justify-center w-9 h-9 text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors -ml-1"
+          className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--text2)] hover:bg-[var(--surface2)] hover:text-[var(--text-heading)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] transition-colors -ml-1"
           title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
         >
-          {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+          {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
         <button
+          type="button"
           onClick={onReset}
-          className="flex items-center gap-2.5 text-left hover:opacity-80 transition-opacity"
+          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
           title="Reset to start"
         >
-          <h1 className="text-lg md:text-xl font-semibold tracking-tight leading-none text-[var(--text-heading)]">
-            <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span>
-          </h1>
-          <span className="hidden sm:block h-3.5 w-px bg-[var(--border-10)]" />
-          <span className="hidden sm:inline text-[11px] md:text-[12px] text-[var(--text2)] leading-none">
-            multi-objective molecule analysis
+          <span className="text-[16px] font-semibold tracking-[-0.02em] leading-none">
+            <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span>
+            <span className="text-[var(--logo-mol)]">Mol</span>
           </span>
         </button>
-
       </div>
 
-      <div className="flex items-center gap-2">
-        {/* Desktop actions */}
-        {moleculeCount > 0 && (
-          <div className="hidden md:flex items-center gap-2">
-            {/* Export dropdown */}
-            <div className="relative" ref={exportRef}>
+      {/* Center: 5 clean borderless workspace tabs (desktop only when data is loaded) */}
+      {moleculeCount > 0 && onSelectTab && (
+        <nav
+          aria-label="Workspace sections"
+          className="hidden md:flex items-center justify-center h-full gap-0.5 lg:gap-1 lg:justify-self-center min-w-0"
+        >
+          {VIEW_GROUPS.map((grp) => {
+            const isActive = grp.id === activeGroup;
+            return (
               <button
-                onClick={() => setExportOpen(!exportOpen)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
+                key={grp.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => onSelectTab(lastViewByGroupRef.current[grp.id] ?? grp.defaultView)}
+                className={`relative h-12 px-2 lg:px-3 text-[12.5px] lg:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-[var(--text-heading)] ${
+                  isActive
+                    ? 'text-[var(--text-heading)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
               >
-                <Download size={14} /> Export <ChevronDown size={12} className={`transition-transform ${exportOpen ? 'rotate-180' : ''}`} />
+                {grp.label}
+                {isActive && (
+                  <span className="absolute inset-x-2 lg:inset-x-2.5 bottom-0 h-[2px] rounded-t-full bg-[var(--accent2)]" />
+                )}
               </button>
-              {exportOpen && (
-                <div className="absolute top-full right-0 mt-1 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg p-1 min-w-[140px] shadow-xl z-50">
-                  {exportActions.map((a) => (
+            );
+          })}
+        </nav>
+      )}
+
+      {/* Right: Calm ghost controls + ONE high-contrast primary pill (Export) */}
+      <div className="flex items-center gap-1 shrink-0 lg:justify-self-end">
+        {moleculeCount > 0 ? (
+          <>
+            <div className="hidden md:flex items-center gap-0.5">
+              {onOpenPalette && (
+                <button
+                  type="button"
+                  onClick={onOpenPalette}
+                  className={`${BTN_GHOST} w-7 px-0 xl:w-auto xl:px-2`}
+                  title="Search views, sets and molecules (⌘K)"
+                  aria-label="Search"
+                >
+                  <Search size={13} />
+                  <kbd className="hidden xl:inline font-mono text-[10px] leading-none px-1 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-5)] text-[var(--text2)]">⌘K</kbd>
+                </button>
+              )}
+
+              {onShareURL && (
+                <button
+                  type="button"
+                  onClick={onShareURL}
+                  className={ICON_GHOST}
+                  title="Copy shareable link"
+                  aria-label="Share link"
+                >
+                  <Share2 size={14} />
+                </button>
+              )}
+
+              {onOpenCopilot && (
+                <button
+                  type="button"
+                  onClick={onOpenCopilot}
+                  className={BTN_GHOST}
+                  title="Open AI Copilot (c)"
+                >
+                  <MessageSquare size={13} />
+                  <span>AI</span>
+                </button>
+              )}
+
+              {/* Primary Export pill */}
+              <div className="relative ml-1" ref={exportRef}>
+                <button
+                  type="button"
+                  onClick={() => { setExportOpen((o) => !o); setMoreOpen(false); }}
+                  className="inline-flex items-center justify-center gap-1.5 h-7 px-2.5 rounded-md bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 text-[12px] font-medium leading-none transition-opacity whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
+                >
+                  <Download size={13} />
+                  <span>Export</span>
+                  <ChevronDown size={11} className={`opacity-80 transition-transform duration-150 ${exportOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {exportOpen && (
+                  <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] z-50 animate-fade-in">
+                    {exportActions.map((a) => (
+                      <button
+                        key={a.label}
+                        type="button"
+                        onClick={() => { a.onClick?.(); setExportOpen(false); }}
+                        className="flex items-center w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <span className="h-3.5 w-px bg-[var(--border-10)] mx-1 lg:mx-1.5" />
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className={ICON_GHOST}
+                title={theme === 'dark' ? 'Switch to light mode (d)' : 'Switch to dark mode (d)'}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              </button>
+
+              {/* Secondary links inside quiet overflow menu */}
+              <div className="relative" ref={moreRef}>
+                <button
+                  type="button"
+                  onClick={() => { setMoreOpen((o) => !o); setExportOpen(false); }}
+                  className={ICON_GHOST}
+                  title="More options"
+                  aria-label="More options"
+                >
+                  <MoreHorizontal size={15} />
+                </button>
+                {moreOpen && (
+                  <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[210px] z-50 animate-fade-in">
+                    {moreActions.map((a) => (
+                      <button
+                        key={a.label}
+                        type="button"
+                        onClick={() => { a.onClick?.(); setMoreOpen(false); }}
+                        className="flex items-center justify-between gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <span className="text-[var(--text2)]">{a.icon}</span>
+                          <span>{a.label}</span>
+                        </span>
+                        {'hint' in a && a.hint && (
+                          <kbd className="font-mono text-[10px] text-[var(--text2)]">{a.hint}</kbd>
+                        )}
+                      </button>
+                    ))}
+                    <div className="my-1 border-t border-[var(--border-5)]" />
+                    <a
+                      href="https://github.com/IlkhamFY/paretomol"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMoreOpen(false)}
+                      className="flex items-center justify-between gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-[var(--text2)]"><GitHubIcon /></span>
+                        <span>GitHub repository</span>
+                      </span>
+                      <ExternalLink size={11} className="text-[var(--text2)]" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Mobile search + theme + overflow menu */}
+            <div className="flex md:hidden items-center gap-1">
+              {onOpenPalette && (
+                <button
+                  type="button"
+                  onClick={onOpenPalette}
+                  className={ICON_GHOST}
+                  title="Search (⌘K)"
+                  aria-label="Search"
+                >
+                  <Search size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className={ICON_GHOST}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setOverflowOpen((o) => !o)}
+                  className={ICON_GHOST}
+                  aria-label="More actions"
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {overflowOpen && (
+                  <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[210px] z-50 animate-fade-in">
+                    {mobileActions.map((a) => (
+                      <button
+                        key={a.label}
+                        type="button"
+                        onClick={() => { a.onClick?.(); setOverflowOpen(false); }}
+                        className="flex items-center gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
+                      >
+                        <span className="text-[var(--text2)]">{a.icon}</span>
+                        <span>{a.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-1">
+            <div className="hidden md:flex items-center gap-0.5">
+              <button type="button" onClick={onParetoADMET} className={BTN_GHOST}>
+                ParetoADMET
+              </button>
+              <button type="button" onClick={onDocs} className={BTN_GHOST}>
+                Docs
+              </button>
+              {onOpenShortcuts && (
+                <button
+                  type="button"
+                  onClick={onOpenShortcuts}
+                  className={ICON_GHOST}
+                  title="Keyboard shortcuts (?)"
+                  aria-label="Keyboard shortcuts"
+                >
+                  <Keyboard size={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={ICON_GHOST}
+              title={theme === 'dark' ? 'Switch to light mode (d)' : 'Switch to dark mode (d)'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+            <a
+              href="https://github.com/IlkhamFY/paretomol"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={ICON_GHOST}
+              title="GitHub repository"
+              aria-label="GitHub repository"
+            >
+              <GitHubIcon />
+            </a>
+            <div className="relative md:hidden" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setOverflowOpen((o) => !o)}
+                className={ICON_GHOST}
+                aria-label="More links"
+              >
+                <MoreHorizontal size={16} />
+              </button>
+              {overflowOpen && (
+                <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[180px] z-50 animate-fade-in">
+                  {mobileLandingActions.map((a) => (
                     <button
                       key={a.label}
-                      onClick={() => { a.onClick?.(); setExportOpen(false); }}
-                      className="flex items-center gap-2 w-full px-3 py-2 text-[12px] text-[var(--text)] rounded-md hover:bg-[var(--surface2)] transition-colors text-left"
+                      type="button"
+                      onClick={() => { a.onClick?.(); setOverflowOpen(false); }}
+                      className="flex items-center gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
                     >
-                      {a.label}
+                      <span className="text-[var(--text2)]">{a.icon}</span>
+                      <span>{a.label}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
-
-            {onOpenPalette && (
-              <button
-                onClick={onOpenPalette}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
-                title="Search views, sets and molecules"
-              >
-                Search
-                <kbd className="hidden lg:inline font-mono text-[10px] bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5">⌘K</kbd>
-              </button>
-            )}
-
-            <button
-              onClick={onCite}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
-            >
-              <FileText size={14} /> Cite
-            </button>
           </div>
         )}
-
-        {/* Mobile overflow menu */}
-        {moleculeCount > 0 && (
-          <div className="md:hidden relative" ref={menuRef}>
-            <button
-              onClick={() => setOverflowOpen(!overflowOpen)}
-              className="flex items-center justify-center w-9 h-9 text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-            >
-              <MoreHorizontal size={18} />
-            </button>
-            {overflowOpen && (
-              <div className="absolute top-full right-0 mt-1 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg p-1.5 min-w-[160px] shadow-xl z-50">
-                {allActions.map((a) => (
-                  <button
-                    key={a.label}
-                    onClick={() => { a.onClick?.(); setOverflowOpen(false); }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-[13px] text-[var(--text)] rounded-md hover:bg-[var(--surface2)] transition-colors text-left"
-                  >
-                    {a.icon} {a.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Theme toggle */}
-        <button
-          onClick={toggleTheme}
-          className="flex items-center justify-center w-9 h-9 text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-
-        {/* ParetoADMET */}
-        <button
-          onClick={onParetoADMET}
-          className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-        >
-          ParetoADMET
-        </button>
-
-        {/* Docs */}
-        <button
-          onClick={onDocs}
-          className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-        >
-          Docs
-        </button>
-
-        {/* Star + Feedback */}
-        <a
-          href="https://github.com/IlkhamFY/paretomol"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-        >
-          <GitHubIcon /> <span className="hidden sm:inline">Star</span>
-        </a>
-        <a
-          href="https://github.com/IlkhamFY/paretomol/issues"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] hover:text-[var(--text-heading)] transition-colors"
-        >
-          <MessageSquare size={14} /> Feedback
-        </a>
       </div>
     </header>
   );
 }
-

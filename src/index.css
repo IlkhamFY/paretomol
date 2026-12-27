@@ -4,58 +4,76 @@
 
 @layer base {
   :root {
-    /* Light theme */
+    /* Light theme — warm paper with crisp tonal separation & WCAG AA tokens */
     --bg: #FAFAF9;
-    --bg-deep: #F0EFED;
+    --bg-deep: #F4F3F0;
     --surface: #FFFFFF;
-    --surface2: #F5F4F2;
-    --border: rgba(0, 0, 0, 0.10);
-    --border-5: rgba(0, 0, 0, 0.08);
-    --border-10: rgba(0, 0, 0, 0.12);
-    --border-20: rgba(0, 0, 0, 0.25);
+    --surface2: #F0EFEA;
+    --border: rgba(17, 17, 16, 0.09);
+    --border-5: rgba(17, 17, 16, 0.07);
+    --border-10: rgba(17, 17, 16, 0.11);
+    --border-20: rgba(17, 17, 16, 0.20);
     --text: #1A1918;
-    --text2: #6B6862;
-    --text-heading: #1A1918;
-    --accent: #5F7367;
-    --accent2: #798F81;
+    --text2: #625F5A;
+    --text-heading: #111110;
+    --accent: #4E6356;
+    --accent2: #5F7367;
+    --accent-fg: #3A5043;
     --logo-mol: #3a3a3a;
-    --green: #16A34A;
-    --red: #DC2626;
-    --yellow: #C1995D;
-    --cyan: #5E8F94;
-    --pink: #A86D87;
-    --orange: #B87652;
+    --green: #15803D;
+    --red: #B91C1C;
+    --yellow: #A16207;
+    --cyan: #0F766E;
+    --pink: #9D4E70;
+    --orange: #B45309;
+    --status-pass: #15803D;
+    --status-pass-bg: rgba(21, 128, 61, 0.10);
+    --status-warn: #B45309;
+    --status-warn-bg: rgba(180, 83, 9, 0.10);
+    --status-fail: #B91C1C;
+    --status-fail-bg: rgba(185, 28, 28, 0.10);
+    --selection: #0F766E;
+    --selection-bg: rgba(15, 118, 110, 0.10);
     --overlay: rgba(0, 0, 0, 0.30);
     --mol-stroke: #1A1918;
-    --canvas-label: #3a3a4a;
-    --canvas-sublabel: #5a5a6a;
+    --canvas-label: #2E2D2B;
+    --canvas-sublabel: #625F5A;
   }
 
   .dark {
-    --bg: #1A1918;
-    --bg-deep: #121110;
-    --surface: #22201F;
-    --surface2: #2C2A28;
-    --border: rgba(255, 255, 255, 0.06);
-    --border-5: rgba(255, 255, 255, 0.05);
+    --bg: #141312;
+    --bg-deep: #0E0D0C;
+    --surface: #1B1A18;
+    --surface2: #242320;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-5: rgba(255, 255, 255, 0.06);
     --border-10: rgba(255, 255, 255, 0.10);
-    --border-20: rgba(255, 255, 255, 0.20);
+    --border-20: rgba(255, 255, 255, 0.18);
     --text: #E8E6E3;
     --text2: #9C9893;
-    --text-heading: #FFFFFF;
+    --text-heading: #F7F6F4;
     --accent: #5F7367;
     --accent2: #798F81;
-    --logo-mol: #d0d0d0;
-    --green: #6B8E6A;
-    --red: #B05C56;
-    --yellow: #C1995D;
-    --cyan: #5E8F94;
-    --pink: #A86D87;
-    --orange: #B87652;
-    --overlay: rgba(0, 0, 0, 0.50);
+    --accent-fg: #9DB8A5;
+    --logo-mol: #D4D2CE;
+    --green: #4ADE80;
+    --red: #F87171;
+    --yellow: #E5B96F;
+    --cyan: #5EEAD4;
+    --pink: #C489A4;
+    --orange: #FBBF24;
+    --status-pass: #4ADE80;
+    --status-pass-bg: rgba(74, 222, 128, 0.12);
+    --status-warn: #FBBF24;
+    --status-warn-bg: rgba(251, 191, 36, 0.12);
+    --status-fail: #F87171;
+    --status-fail-bg: rgba(248, 113, 113, 0.12);
+    --selection: #2DD4BF;
+    --selection-bg: rgba(45, 212, 191, 0.10);
+    --overlay: rgba(0, 0, 0, 0.55);
     --mol-stroke: #E8E6E3;
-    --canvas-label: #e0e0e8;
-    --canvas-sublabel: #8888a0;
+    --canvas-label: #E4E2DE;
+    --canvas-sublabel: #9C9893;
   }
 
   html {
@@ -67,12 +85,63 @@
     color: var(--text);
     font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
     overflow-x: hidden;
     max-width: 100vw;
   }
 
-  /* Global scrollbar theming — matches dark/light mode */
+  .font-mono,
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .surface-popover {
+    box-shadow: 0 0 0 1px rgba(17, 17, 16, 0.08), 0 12px 32px -8px rgba(17, 17, 16, 0.14);
+  }
+  .dark .surface-popover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+  }
+
+  /* Custom theme-aware checkboxes */
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid var(--border-20);
+    background-color: var(--surface);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  input[type="checkbox"]::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0);
+    transform-origin: center;
+    transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    background-color: #FFFFFF;
+  }
+  input[type="checkbox"]:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"]:checked::before {
+    transform: scale(1);
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Global scrollbar theming */
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--border-20) transparent;
@@ -108,7 +177,6 @@
     background: var(--text2);
   }
 
-  /* Hide scrollbar but keep scrollable */
   .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -141,19 +209,17 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
+  animation: fadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Hero molecule animation */
 @keyframes hero-spin {
   to { transform: rotate(360deg); }
 }
 
-/* Skeleton shimmer */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -169,7 +235,6 @@
   animation: shimmer 1.8s ease-in-out infinite;
 }
 
-/* Indeterminate progress bar */
 @keyframes indeterminate {
   0% { transform: translateX(-100%); }
   50% { transform: translateX(200%); }

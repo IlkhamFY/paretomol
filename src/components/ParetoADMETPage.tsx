@@ -22,14 +22,16 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
 
   return (
     <div className="fixed inset-0 z-[100] bg-[var(--bg)] flex flex-col">
-      <div className="flex items-center justify-between px-5 md:px-8 py-3 border-b border-[var(--border-5)] shrink-0">
+      <div className="h-12 flex items-center justify-between px-4 md:px-6 border-b border-[var(--border-5)] shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onClose}
-            className="text-[var(--text2)] hover:text-[var(--text)] transition-colors shrink-0"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors shrink-0"
             title="Close"
+            aria-label="Close ParetoADMET"
           >
-            <X size={20} />
+            <X size={16} />
           </button>
           <img
             src={theme === 'dark' ? logoDark : logoLight}

@@ -19,13 +19,16 @@ export function mannWhitneyU(
   ];
   combined.sort((x, y) => x.v - y.v);
 
-  // Assign ranks with tie correction
+  // Assign ranks and accumulate exact tie-correction sum Σ(t³ - t)
   const n = combined.length;
   const ranks = new Array<number>(n);
+  let tieSum = 0;
   let i = 0;
   while (i < n) {
     let j = i;
     while (j < n && combined[j].v === combined[i].v) j++;
+    const tieLen = j - i;
+    if (tieLen > 1) tieSum += tieLen * tieLen * tieLen - tieLen;
     const avgRank = (i + 1 + j) / 2; // 1-indexed average
     for (let k = i; k < j; k++) ranks[k] = avgRank;
     i = j;
@@ -41,9 +44,11 @@ export function mannWhitneyU(
   const U2 = n1 * n2 - U1;
   const U = Math.min(U1, U2);
 
-  // Normal approximation (valid for n1, n2 >= 5)
+  // Normal approximation with tie correction (valid for n1, n2 >= 5)
   const mu = (n1 * n2) / 2;
-  const sigma = Math.sqrt((n1 * n2 * (n1 + n2 + 1)) / 12);
+  const tieTerm = n > 1 ? tieSum / (n * (n - 1)) : 0;
+  const varU = n > 1 ? ((n1 * n2) / 12) * (n + 1 - tieTerm) : 0;
+  const sigma = varU > 0 ? Math.sqrt(varU) : 0;
   if (sigma === 0) return { U, z: 0, p: 1 };
 
   const z = (U1 - mu) / sigma;
@@ -52,7 +57,7 @@ export function mannWhitneyU(
   return { U, z, p };
 }
 
-/** Standard normal CDF approximation (Abramowitz & Stegun 26.2.17) */
+/** Standard normal CDF approximation (Abramowitz & Stegun 7.1.26 via erf). */
 function normalCDF(x: number): number {
   if (x < -8) return 0;
   if (x > 8) return 1;
@@ -63,9 +68,10 @@ function normalCDF(x: number): number {
   const a5 = 1.061405429;
   const p = 0.3275911;
   const sign = x < 0 ? -1 : 1;
-  const t = 1 / (1 + p * Math.abs(x));
+  const z = Math.abs(x) / Math.SQRT2;
+  const t = 1 / (1 + p * z);
   const y =
-    1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-0.5 * x * x);
+    1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-z * z);
   return 0.5 * (1 + sign * y);
 }
 

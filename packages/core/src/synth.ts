@@ -13,7 +13,8 @@ export function syntheticComplexityFromDescriptors(desc: Record<string, number>)
   const stereo = desc.NumAtomStereoCenters || 0;          // total potential stereocenters
   const spiro = desc.NumSpiroAtoms || 0;
   const bridge = desc.NumBridgeheadAtoms || 0;
-  const nonAromRings = (desc.NumAliphaticRings || 0) + (desc.NumSaturatedRings || 0);
+  // RDKit NumAliphaticRings already includes saturated rings.
+  const nonAromRings = desc.NumAliphaticRings || 0;
   const heavy = desc.NumHeavyAtoms || desc.HeavyAtomCount || 0;
   const fsp3 = desc.FractionCSP3 || 0;
 

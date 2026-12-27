@@ -1,74 +1,157 @@
-import { Upload, ArrowRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { BIBTEX } from '../utils/citation';
+import Mol3DViewer from './Mol3DViewer';
 
 interface LandingPageProps {
   onLoadExample?: (key: string) => void;
-  onOpenSidebar?: () => void;
+  onLoadFlagship?: () => void;
+  onFocusInput?: () => void;
   onOpenParetoADMET?: () => void;
 }
 
-export default function LandingPage({ onLoadExample, onOpenSidebar, onOpenParetoADMET }: LandingPageProps) {
+const HERO_SMILES = [
+  'C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1',
+  'C=CC(=O)Nc1cc(Nc2nccc(-c3cn(C)c4ccccc34)n2)c(OC)cc1N(C)CCN(C)C',
+  'CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O',
+  'Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1',
+  'COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1',
+] as const;
+
+const CYCLE_MS = 6500;
+const FADE_MS = 260;
+
+const VALUE_PILLARS = [
+  {
+    title: 'Private by architecture',
+    body: 'RDKit WASM runs locally in your tab. Evaluate proprietary series without sending structures to a server.',
+  },
+  {
+    title: 'One workspace, zero glue',
+    body: 'Pareto fronts, MPO, BOILED-Egg, scaffolds, cliffs, and 3D conformers without switching tools.',
+  },
+  {
+    title: 'Grounded in real benchmarks',
+    body: 'Compare against 1,276 FDA oral drugs, fetch live ChEMBL assays, and export SVG, SDF, or CSV.',
+  },
+] as const;
+
+export default function LandingPage({
+  onLoadExample,
+  onLoadFlagship,
+  onOpenParetoADMET,
+}: LandingPageProps) {
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [fading, setFading] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    const interval = setInterval(() => {
+      setFading(true);
+      fadeTimer = setTimeout(() => {
+        setHeroIdx((i) => (i + 1) % HERO_SMILES.length);
+        setFading(false);
+      }, FADE_MS);
+    }, CYCLE_MS);
+    return () => {
+      clearInterval(interval);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
+  }, [paused]);
+
   return (
-    <div className="flex flex-col items-center justify-center h-full overflow-y-auto px-5 py-8">
-      <div className="max-w-[420px] w-full text-center">
-        <h2 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-[var(--text)] mb-3">
-          Multi-objective molecule analysis
-        </h2>
-        <p className="text-[13px] text-[var(--text2)] leading-relaxed mb-8">
-          Paste SMILES, drop an SDF, or fetch by ChEMBL target.
-          Pareto ranking, drug-likeness filters, ADMET predictions,
-          and 15 interactive views -- entirely in your browser.
+    <div className="flex flex-col items-center justify-center min-h-full px-6 py-4 sm:py-5 animate-fade-in">
+      <div className="max-w-[760px] w-full text-center">
+        {/* Frameless auto-cycling 3D molecule showcase */}
+        <div
+          className="relative max-w-md mx-auto mb-2"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+        >
+          <div
+            className="pointer-events-none absolute inset-x-10 inset-y-4 rounded-full blur-3xl opacity-20"
+            style={{ background: 'radial-gradient(circle, var(--accent2) 0%, transparent 70%)' }}
+          />
+          <div
+            className={`relative z-10 transition-opacity duration-300 ease-out ${fading ? 'opacity-0' : 'opacity-100'}`}
+          >
+            <Mol3DViewer smiles={HERO_SMILES[heroIdx]} height={164} frameless hideControls />
+          </div>
+        </div>
+
+        <h1 className="text-[30px] sm:text-[38px] font-semibold text-[var(--text-heading)] tracking-[-0.032em] leading-[1.08] max-w-[560px] mx-auto">
+          Decide which molecules to synthesize next.
+        </h1>
+
+        <p className="text-[13.5px] sm:text-[14.5px] text-[var(--text2)] leading-relaxed mt-3 max-w-[520px] mx-auto">
+          Balance potency, ADMET liability, scaffolds, and activity cliffs in one workspace. Runs locally via RDKit WASM. No uploads, no login.
         </p>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">
+        <div className="flex items-center justify-center mt-5">
           <button
-            onClick={() => onLoadExample?.('kinase')}
-            className="group flex items-center gap-2 px-5 py-2.5 bg-[var(--accent)] text-white text-[13px] font-medium rounded-md hover:bg-[var(--accent2)] transition-colors"
+            type="button"
+            onClick={() => (onLoadFlagship ? onLoadFlagship() : onLoadExample?.('kinase'))}
+            className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-lg bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 text-[13px] font-medium transition-opacity"
           >
-            Try example set
-            <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
-          </button>
-          <button
-            onClick={onOpenSidebar}
-            className="flex items-center gap-2 px-5 py-2.5 text-[var(--text2)] text-[13px] font-medium border border-[var(--border-10)] rounded-md hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors"
-          >
-            <Upload size={14} strokeWidth={1.8} />
-            Paste SMILES or drop SDF
+            <span>Try with 18 EGFR leads</span>
+            <ArrowRight size={14} />
           </button>
         </div>
 
-        <p className="text-[11px] text-[var(--text2)] opacity-40">
-          100% client-side · no data leaves your browser · <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="underline hover:opacity-70">open source</a> · <a href="https://github.com/IlkhamFY/paretomol/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" className="underline hover:opacity-70">contribute</a>
-        </p>
-        <button
-          onClick={onOpenParetoADMET}
-          className="mt-4 text-[12px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
-        >
-          ParetoADMET v0.1: 8 / 22 TDC #1 endpoints
-        </button>
+        {/* Minimalist 3-column editorial value strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-7 pt-6 border-t border-[var(--border-5)] text-left">
+          {VALUE_PILLARS.map((pillar) => (
+            <div key={pillar.title} className="space-y-1.5">
+              <h2 className="text-[13px] font-medium text-[var(--text-heading)] tracking-[-0.01em]">
+                {pillar.title}
+              </h2>
+              <p className="text-[12px] text-[var(--text2)] leading-relaxed">
+                {pillar.body}
+              </p>
+            </div>
+          ))}
+        </div>
 
-        <details className="mt-6 text-[12px] text-[var(--text2)] text-left">
-          <summary className="cursor-pointer text-[var(--text)] font-medium select-none">What&apos;s new</summary>
-          <ul className="mt-2 space-y-1 pl-4 list-disc">
-            <li>Clipboard paste (TSV/CSV auto-detected and analyzed instantly)</li>
-            <li>Per-tab PNG export (canvas capture, multi-chart stitching)</li>
-            <li>One-click personal ADMET-AI Space deploy (unlimited predictions, free)</li>
-            <li>ChEMBL target fetch (e.g., CHEMBL203 for EGFR)</li>
-            <li>Box plots and property distribution histograms</li>
-            <li>Activity cliff network visualization</li>
-            <li>ADMET-AI: 41 property predictions (TDC benchmark) + radar chart</li>
-            <li>Property range sliders with mini histograms</li>
-            <li>PAINS / Brenk / NIH structural alert badges</li>
-            <li>Substructure search (SMARTS filter)</li>
-            <li>Property correlation heatmap</li>
-            <li>Radar chart PNG export</li>
-            <li>SDF export (Pareto-optimal subset or all)</li>
-            <li>Drag-and-drop file import (SDF, CSV, TSV)</li>
-            <li>Light/dark mode toggle</li>
-            <li>AI Copilot with streaming chat</li>
-          </ul>
-        </details>
+        {/* Quiet proof and citation row */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-[var(--text2)]">
+          <span>1,276 FDA reference drugs</span>
+          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+          <span>41 ADMET endpoints</span>
+          {onOpenParetoADMET && (
+            <>
+              <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+              <button
+                type="button"
+                onClick={onOpenParetoADMET}
+                className="hover:text-[var(--text-heading)] transition-colors underline underline-offset-4 decoration-[var(--border-20)]"
+              >
+                ParetoADMET v0.1
+              </button>
+            </>
+          )}
+          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+          <a
+            href="https://doi.org/10.1039/d6dd00366d"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[var(--text-heading)] transition-colors"
+            title={BIBTEX}
+          >
+            Digital Discovery (2026)
+          </a>
+          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+          <a
+            href="https://github.com/IlkhamFY/paretomol"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[var(--text-heading)] transition-colors"
+          >
+            Open Source (MIT)
+          </a>
+        </div>
       </div>
     </div>
   );
 }
-

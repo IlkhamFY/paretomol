@@ -9,6 +9,29 @@ import path from 'path'
 export default defineConfig({
   plugins: [
     react(),
+    // @paretomol/core/src/version.ts reads package.json via node:module;
+    // replace it with a static export in the browser bundle.
+    {
+      name: 'core-version-browser',
+      enforce: 'pre',
+      resolveId(id, importer) {
+        if (id.endsWith('/version.js') || id === './version.js') {
+          if (importer && importer.replace(/\\/g, '/').includes('packages/core/')) {
+            return '\0virtual:paretomol-core-version';
+          }
+        }
+        return null;
+      },
+      load(id) {
+        if (id === '\0virtual:paretomol-core-version') {
+          const pkg = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, 'packages/core/package.json'), 'utf8')
+          ) as { version: string };
+          return `export const CORE_VERSION = ${JSON.stringify(pkg.version)};`;
+        }
+        return null;
+      },
+    },
     // WSL2/NTFS workaround: copyFileSync fails on Windows paths.
     // copyPublicDir is disabled; this plugin copies public/ using writeFileSync.
     {

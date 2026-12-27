@@ -26,25 +26,19 @@ function pearson(xs: number[], ys: number[]): number {
   return den === 0 ? 0 : num / den;
 }
 
-/** Map r ∈ [-1, 1] → RGB color (blue → white → red) */
-function correlationColor(r: number): string {
-  // clamp
-  r = Math.max(-1, Math.min(1, r));
-  if (r >= 0) {
-    // white → red
-    const t = r;
-    const red = 220;
-    const g = Math.round(255 - t * (255 - 80));
-    const b = Math.round(255 - t * (255 - 80));
-    return `rgb(${red},${g},${b})`;
-  } else {
-    // white → blue
-    const t = -r;
-    const r2 = Math.round(255 - t * (255 - 59));
-    const g = Math.round(255 - t * (255 - 130));
-    const blue = 246;
-    return `rgb(${r2},${g},${blue})`;
-  }
+/** Theme-aware diverging correlation color (blue ← surface neutral → red). */
+function correlationColor(
+  r: number,
+  isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+): string {
+  const clamped = Math.max(-1, Math.min(1, r));
+  const base = isDark ? [40, 39, 37] : [244, 243, 240];
+  const pos = isDark ? [214, 92, 86] : [185, 28, 28];
+  const neg = isDark ? [78, 152, 168] : [15, 118, 110];
+  const target = clamped >= 0 ? pos : neg;
+  const t = Math.abs(clamped);
+  const ch = (i: number) => Math.round(base[i] + t * (target[i] - base[i]));
+  return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
 }
 
 function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewProps) {
@@ -121,11 +115,11 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     const rect = containerRef.current.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(rect.width, 200);
-    const PAD_LEFT = Math.min(80, W * 0.18);
-    const PAD_TOP = 8;
-    const PAD_RIGHT = 8;
+    const PAD_LEFT = Math.min(92, W * 0.18);
+    const PAD_TOP = 82;
+    const PAD_RIGHT = 64;
     const cellSize = Math.max(20, Math.min(52, (W - PAD_LEFT - PAD_RIGHT) / n));
-    const H = n * cellSize + PAD_TOP + 4;
+    const H = n * cellSize + PAD_TOP + 8;
 
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -137,9 +131,10 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     ctx.scale(dpr, dpr);
 
     const cs = getComputedStyle(document.documentElement);
-    const bgColor = cs.getPropertyValue('--bg').trim() || '#1a1a1a';
-    const textColor = cs.getPropertyValue('--text').trim() || '#e8e6e3';
-    const text2Color = cs.getPropertyValue('--text2').trim() || '#999';
+    const isDark = document.documentElement.classList.contains('dark');
+    const bgColor = cs.getPropertyValue('--bg').trim() || (isDark ? '#1A1918' : '#FAFAF9');
+    const textColor = cs.getPropertyValue('--text').trim() || (isDark ? '#E8E6E3' : '#1A1918');
+    const text2Color = cs.getPropertyValue('--text2').trim() || '#9C9893';
 
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, W, H);
@@ -148,13 +143,13 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
 
     // Row labels (left side)
     ctx.fillStyle = text2Color;
-    ctx.font = `${labelFontSize}px sans-serif`;
+    ctx.font = `${labelFontSize}px Geist, sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < n; i++) {
       ctx.fillText(
         propKeys[i],
-        PAD_LEFT - 4,
+        PAD_LEFT - 6,
         PAD_TOP + i * cellSize + cellSize / 2
       );
     }
@@ -163,7 +158,7 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         const r = corrMatrix[i][j];
-        ctx.fillStyle = correlationColor(r);
+        ctx.fillStyle = correlationColor(r, isDark);
         ctx.fillRect(
           PAD_LEFT + j * cellSize,
           PAD_TOP + i * cellSize,
@@ -171,22 +166,19 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
           cellSize - 1
         );
 
-        // Value text inside cell if big enough
         if (cellSize >= 28) {
-          const fontSize = Math.max(7, cellSize * 0.20);
-          ctx.font = `${fontSize}px monospace`;
+          const fontSize = Math.max(7, cellSize * 0.21);
+          ctx.font = `${fontSize}px 'Geist Mono', monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          // Use dark text on light cells, light on dark cells
           const absR = Math.abs(r);
-          ctx.fillStyle = absR > 0.5 ? 'rgba(0,0,0,0.75)' : textColor;
+          ctx.fillStyle = absR > 0.52 ? '#FFFFFF' : textColor;
           ctx.fillText(
             r === 1 ? '1.0' : r.toFixed(2),
             PAD_LEFT + j * cellSize + cellSize / 2,
             PAD_TOP + i * cellSize + cellSize / 2
           );
-          // Reset for labels
-          ctx.font = `${labelFontSize}px sans-serif`;
+          ctx.font = `${labelFontSize}px Geist, sans-serif`;
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
         }
@@ -194,19 +186,20 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     }
 
     // Column labels (top, rotated)
-    if (cellSize >= 24) {
+    if (cellSize >= 20) {
       const colLabelFontSize = Math.max(8, Math.min(11, cellSize * 0.28));
       ctx.save();
-      ctx.font = `${colLabelFontSize}px sans-serif`;
+      ctx.font = `${colLabelFontSize}px Geist, sans-serif`;
       ctx.fillStyle = text2Color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       for (let j = 0; j < n; j++) {
         const cx = PAD_LEFT + j * cellSize + cellSize / 2;
+        const label = propKeys[j].length > 14 ? propKeys[j].slice(0, 13) + '…' : propKeys[j];
         ctx.save();
-        ctx.translate(cx, PAD_TOP - 2);
+        ctx.translate(cx, PAD_TOP - 4);
         ctx.rotate(-Math.PI / 4);
-        ctx.fillText(propKeys[j], 0, 0);
+        ctx.fillText(label, 0, 0);
         ctx.restore();
       }
       ctx.restore();
@@ -239,7 +232,7 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
             <span>−1 (anti-corr.)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="w-4 h-4 rounded-sm" style={{ background: 'rgb(255,255,255)', border: '1px solid var(--border-10)' }} />
+            <div className="w-4 h-4 rounded-sm" style={{ background: correlationColor(0), border: '1px solid var(--border-10)' }} />
             <span>0 (independent)</span>
           </div>
           <div className="flex items-center gap-1.5">

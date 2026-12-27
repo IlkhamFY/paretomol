@@ -13,6 +13,10 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
 
 function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecules: Molecule[]; selectedMolIdx?: number | null; setSelectedMolIdx?: (idx: number | null) => void }) {
   const { themeVersion } = useTheme();
+  const setSelectedMolIdxRef = useRef(setSelectedMolIdx);
+  useEffect(() => {
+    setSelectedMolIdxRef.current = setSelectedMolIdx;
+  }, [setSelectedMolIdx]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const pcBrushesRef = useRef<Record<string, [number, number]>>({});
@@ -280,7 +284,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
 
     canvas.onclick = (e) => {
       const a = apiRef.current;
-      if (!setSelectedMolIdx || !a) return;
+      if (!setSelectedMolIdxRef.current || !a) return;
       const cr = canvas.getBoundingClientRect();
       const mx = e.clientX - cr.left;
       const my = e.clientY - cr.top;
@@ -299,7 +303,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         }
         if (d < bestD) { bestD = d; bestIdx = i; }
       }
-      setSelectedMolIdx(bestIdx >= 0 ? bestIdx : null);
+      setSelectedMolIdxRef.current(bestIdx >= 0 ? bestIdx : null);
     };
 
     return () => { tooltipEl?.remove(); };
