@@ -152,7 +152,7 @@ export default function Content({
       )}
 
       {/* Mobile-only 5-group switcher (desktop tabs live centered in Header) */}
-      <nav aria-label="Workspace sections" className="md:hidden mb-3 flex items-center gap-1 overflow-x-auto pb-1 border-b border-[var(--border-5)]">
+      <nav aria-label="Workspace sections" className="md:hidden mb-3 flex items-center gap-0.5 overflow-x-auto pb-1 border-b border-[var(--border-5)]">
         {VIEW_GROUPS.map((grp) => {
           const isActive = grp.id === activeGroup;
           return (
@@ -160,7 +160,7 @@ export default function Content({
               key={grp.id}
               type="button"
               onClick={() => setActiveTab(lastViewByGroupRef.current[grp.id] ?? grp.defaultView)}
-              className={`h-8 px-3 rounded-lg text-[12px] font-medium whitespace-nowrap transition-colors shrink-0 ${
+              className={`h-8 px-1.5 rounded-lg text-[11.5px] font-medium whitespace-nowrap transition-colors shrink-0 ${
                 isActive
                   ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
                   : 'text-[var(--text2)] hover:text-[var(--text)]'

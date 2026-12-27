@@ -277,6 +277,36 @@ describe('hybrid merge and source attribution', () => {
     expect(merged.results[0].Bioavailability_Ma).toBe(0.77);
     expect(merged.sources[0].Bioavailability_Ma).toBe('paretoadmet');
   });
+
+  it('does not misassign rows by index when a backend omits or reorders molecules', () => {
+    const pair = [
+      { name: 'ethanol', smiles: 'CCO' },
+      { name: 'benzene', smiles: 'c1ccccc1' },
+    ];
+    const paretoOnlyBenzene = [{
+      name: 'benzene',
+      smiles: 'c1ccccc1',
+      HIA_Hou: 0.99,
+      BBB_Martins: 0.88,
+      Pgp_Broccatelli: 0.11,
+      Bioavailability_Ma: 0.66,
+    }];
+    const admetReversed = [
+      { name: 'benzene', smiles: 'c1ccccc1', HIA_Hou: 0.5, hERG: 0.42 },
+      { name: 'ethanol', smiles: 'CCO', HIA_Hou: 0.81, hERG: 0.05 },
+    ];
+
+    const merged = mergeHybridPredictions(pair, paretoOnlyBenzene, admetReversed);
+    expect(merged.results[0].HIA_Hou).toBe(0.81);
+    expect(merged.results[0].hERG).toBe(0.05);
+    expect(merged.sources[0].HIA_Hou).toBe('admet-ai');
+    expect(merged.results[0]).not.toHaveProperty('BBB_Martins');
+    expect(merged.results[1].HIA_Hou).toBe(0.99);
+    expect(merged.results[1].BBB_Martins).toBe(0.88);
+    expect(merged.results[1].hERG).toBe(0.42);
+    expect(merged.sources[1].HIA_Hou).toBe('paretoadmet');
+    expect(merged.sources[1].hERG).toBe('admet-ai');
+  });
 });
 
 describe('property column selection', () => {

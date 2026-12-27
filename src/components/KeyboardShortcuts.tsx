@@ -66,7 +66,12 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--overlay)] animate-fade-in"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
-      <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard shortcuts"
+        className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <h2 className="text-[15px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>

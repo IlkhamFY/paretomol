@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Pause, Play, RotateCcw, Layers } from 'lucide-react';
+import { Pause, Play, Layers } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { isStrictOfflineMode } from '../utils/privacy';
 import type { Mol3DViewerHandle } from '../utils/rdkitTypes';
@@ -58,6 +58,7 @@ export default function Mol3DViewer({
   const [errorMsg, setErrorMsg] = useState('');
   const [is3D, setIs3D] = useState(true);
   const [spinning, setSpinning] = useState(true);
+  const spinningRef = useRef(true);
   const [styleMode, setStyleMode] = useState<StyleMode>(initialStyle);
   const styleModeRef = useRef<StyleMode>(initialStyle);
 
@@ -67,6 +68,10 @@ export default function Mol3DViewer({
     styleModeRef.current = styleMode;
   }, [styleMode]);
 
+  useEffect(() => {
+    spinningRef.current = spinning;
+  }, [spinning]);
+
   const handleManualFetch = useCallback(() => {
     setManualOverrideSmiles(smiles);
   }, [smiles]);
@@ -75,19 +80,12 @@ export default function Mol3DViewer({
     e.stopPropagation();
     setSpinning((prev) => {
       const next = !prev;
+      spinningRef.current = next;
       try {
         viewerRef.current?.spin(next ? 'y' : false, next ? 1 : 0);
       } catch { /* viewer disposed */ }
       return next;
     });
-  }, []);
-
-  const resetCamera = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      viewerRef.current?.zoomTo();
-      viewerRef.current?.render();
-    } catch { /* viewer disposed */ }
   }, []);
 
   const cycleStyle = useCallback((e: React.MouseEvent) => {
@@ -195,6 +193,30 @@ export default function Mol3DViewer({
     return () => obs.disconnect();
   }, [status]);
 
+  useEffect(() => {
+    if (!viewerRef.current || status !== 'ready') return;
+    let inViewport = true;
+
+    const syncSpin = () => {
+      const shouldSpin = spinningRef.current && inViewport && !document.hidden;
+      try {
+        viewerRef.current?.spin(shouldSpin ? 'y' : false, shouldSpin ? 1 : 0);
+      } catch { /* viewer already disposed */ }
+    };
+
+    const obs = new IntersectionObserver((entries) => {
+      inViewport = entries.some((entry) => entry.isIntersecting);
+      syncSpin();
+    });
+    if (containerRef.current) obs.observe(containerRef.current);
+    document.addEventListener('visibilitychange', syncSpin);
+
+    return () => {
+      obs.disconnect();
+      document.removeEventListener('visibilitychange', syncSpin);
+    };
+  }, [status]);
+
   const nextStyle = STYLE_CYCLE[(STYLE_CYCLE.indexOf(styleMode) + 1) % STYLE_CYCLE.length];
 
   if (!allowFetch) {
@@ -264,15 +286,6 @@ export default function Mol3DViewer({
               className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
             >
               {spinning ? <Pause size={11} /> : <Play size={11} />}
-            </button>
-            <button
-              type="button"
-              onClick={resetCamera}
-              title="Reset view"
-              aria-label="Reset view"
-              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
-            >
-              <RotateCcw size={11} />
             </button>
           </div>
         </>

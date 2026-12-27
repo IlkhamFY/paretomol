@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   Download, FileText, MoreHorizontal, ChevronDown, Menu, X, Sun, Moon,
-  Share2, MessageSquare, Keyboard, Search, ExternalLink,
+  Share2, Check, MessageSquare, Keyboard, Search, ExternalLink,
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { VIEW_GROUPS, groupOfView } from '../utils/views';
@@ -50,11 +50,26 @@ export default function Header({
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastViewByGroupRef = useRef<Record<string, string>>({});
   const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
+
+  const handleShareClick = () => {
+    onShareURL?.();
+    setCopiedShare(true);
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = setTimeout(() => setCopiedShare(false), 1800);
+  };
 
   useEffect(() => {
     if (activeTab) {
@@ -171,7 +186,7 @@ export default function Header({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectTab(lastViewByGroupRef.current[grp.id] ?? grp.defaultView)}
-                className={`relative h-12 px-2 lg:px-3 text-[12.5px] lg:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-[var(--text-heading)] ${
+                className={`relative h-12 px-1.5 lg:px-2.5 xl:px-3 text-[12px] lg:text-[12.5px] xl:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-[var(--text-heading)] ${
                   isActive
                     ? 'text-[var(--text-heading)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
@@ -179,7 +194,7 @@ export default function Header({
               >
                 {grp.label}
                 {isActive && (
-                  <span className="absolute inset-x-2 lg:inset-x-2.5 bottom-0 h-[2px] rounded-t-full bg-[var(--accent2)]" />
+                  <span className="absolute inset-x-1.5 lg:inset-x-2.5 bottom-0 h-[2px] rounded-t-full bg-[var(--accent2)]" />
                 )}
               </button>
             );
@@ -208,12 +223,12 @@ export default function Header({
               {onShareURL && (
                 <button
                   type="button"
-                  onClick={onShareURL}
+                  onClick={handleShareClick}
                   className={ICON_GHOST}
-                  title="Copy shareable link"
-                  aria-label="Share link"
+                  title={copiedShare ? 'Link copied' : 'Copy shareable link'}
+                  aria-label={copiedShare ? 'Link copied' : 'Share link'}
                 >
-                  <Share2 size={14} />
+                  {copiedShare ? <Check size={14} className="text-[var(--accent2)]" /> : <Share2 size={14} />}
                 </button>
               )}
 
@@ -221,11 +236,12 @@ export default function Header({
                 <button
                   type="button"
                   onClick={onOpenCopilot}
-                  className={BTN_GHOST}
+                  className={`${BTN_GHOST} w-7 px-0 xl:w-auto xl:px-2`}
                   title="Open AI Copilot (c)"
+                  aria-label="Open AI Copilot"
                 >
                   <MessageSquare size={13} />
-                  <span>AI</span>
+                  <span className="hidden xl:inline">AI</span>
                 </button>
               )}
 
@@ -233,6 +249,8 @@ export default function Header({
               <div className="relative ml-1" ref={exportRef}>
                 <button
                   type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={exportOpen}
                   onClick={() => { setExportOpen((o) => !o); setMoreOpen(false); }}
                   className="inline-flex items-center justify-center gap-1.5 h-7 px-2.5 rounded-md bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 text-[12px] font-medium leading-none transition-opacity whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
                 >
@@ -241,7 +259,10 @@ export default function Header({
                   <ChevronDown size={11} className={`opacity-80 transition-transform duration-150 ${exportOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {exportOpen && (
-                  <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] z-50 animate-fade-in">
+                  <div
+                    role="menu"
+                    className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] z-50 animate-fade-in"
+                  >
                     {exportActions.map((a) => (
                       <button
                         key={a.label}
@@ -272,6 +293,8 @@ export default function Header({
               <div className="relative" ref={moreRef}>
                 <button
                   type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={moreOpen}
                   onClick={() => { setMoreOpen((o) => !o); setExportOpen(false); }}
                   className={ICON_GHOST}
                   title="More options"
@@ -280,7 +303,10 @@ export default function Header({
                   <MoreHorizontal size={15} />
                 </button>
                 {moreOpen && (
-                  <div className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[210px] z-50 animate-fade-in">
+                  <div
+                    role="menu"
+                    className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[210px] z-50 animate-fade-in"
+                  >
                     {moreActions.map((a) => (
                       <button
                         key={a.label}

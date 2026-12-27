@@ -709,7 +709,11 @@ export default function App() {
         </div>
       )}
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
+        >
           {toast}
         </div>
       )}

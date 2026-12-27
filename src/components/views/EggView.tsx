@@ -645,6 +645,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
               <button
                 key={key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggleZone(key)}
                 className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium border transition-all whitespace-nowrap ${
                   active

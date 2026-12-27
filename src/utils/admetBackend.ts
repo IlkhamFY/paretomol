@@ -271,8 +271,14 @@ function rowFor(
   mol: { name: string; smiles: string },
   index: number,
   indexed: { bySmiles: Map<string, MappedAdmetRow>; list: MappedAdmetRow[] },
+  totalMolecules: number,
 ): MappedAdmetRow | undefined {
-  return indexed.bySmiles.get(mol.smiles) ?? indexed.list[index];
+  const matched = indexed.bySmiles.get(mol.smiles);
+  if (matched) return matched;
+  if (indexed.list.length !== totalMolecules) return undefined;
+  const positional = indexed.list[index];
+  if (!positional) return undefined;
+  return !positional.smiles ? positional : undefined;
 }
 
 function numericEntries(row: MappedAdmetRow | undefined): Array<[string, number]> {
@@ -325,8 +331,8 @@ export function mergeHybridPredictions(
   molecules.forEach((mol, index) => {
     const out: MappedAdmetRow = { name: mol.name, smiles: mol.smiles };
     const src: SourceMap = {};
-    const admetRow = rowFor(mol, index, admet);
-    const paretoRow = rowFor(mol, index, pareto);
+    const admetRow = rowFor(mol, index, admet, molecules.length);
+    const paretoRow = rowFor(mol, index, pareto, molecules.length);
 
     for (const [key, value] of numericEntries(admetRow)) {
       out[key] = value;
