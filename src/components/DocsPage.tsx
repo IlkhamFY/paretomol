@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useTheme } from '../contexts/ThemeContext';
-import { Sun, Moon, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { BIBTEX, DOI_URL, FORMATTED_CITATION, PREPRINT_DOI, PREPRINT_URL } from '../utils/citation';
 import { FDA_REFERENCE_COUNT } from '../utils/fda_reference';
 
@@ -370,7 +369,6 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
                   ['0', 'Switch to last tab'],
                   ['[ / ]', 'Previous / next tab'],
                   ['s', 'Focus substructure search input'],
-                  ['d', 'Toggle dark / light mode'],
                   ['f', 'Toggle FDA reference overlay'],
                   ['r', 'Reset (clear all molecules)'],
                   ['⌘K / Ctrl+K', 'Open command palette'],
@@ -469,7 +467,6 @@ interface DocsPageProps {
 }
 
 export default function DocsPage({ onClose }: DocsPageProps) {
-  const { theme, toggleTheme } = useTheme();
   const [activeSection, setActiveSection] = useState('overview');
   const [activeQ, setActiveQ] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -512,14 +509,6 @@ export default function DocsPage({ onClose }: DocsPageProps) {
           </button>
           <button type="button" onClick={onClose} className="text-[var(--text-heading)] font-semibold text-[15px] hover:opacity-80 transition-opacity">
             <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
-          </button>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={toggleTheme}
-            className="flex items-center justify-center w-8 h-8 text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] transition-colors"
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
         </div>
       </div>

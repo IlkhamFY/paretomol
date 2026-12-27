@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg } from '../../utils/chem';
 
@@ -12,7 +11,6 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
 }
 
 function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecules: Molecule[]; selectedMolIdx?: number | null; setSelectedMolIdx?: (idx: number | null) => void }) {
-  const { themeVersion } = useTheme();
   const setSelectedMolIdxRef = useRef(setSelectedMolIdx);
   useEffect(() => {
     setSelectedMolIdxRef.current = setSelectedMolIdx;
@@ -307,7 +305,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
     };
 
     return () => { tooltipEl?.remove(); };
-  }, [molecules, selectedMolIdx, themeVersion]);
+  }, [molecules, selectedMolIdx]);
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">

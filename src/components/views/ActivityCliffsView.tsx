@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 import { computeSimilarityMatrix, computeActivityCliffs, getMolSvg, readMolProp, DEFAULT_CLIFF_KEYS, type SimilarityMetric } from '../../utils/chem';
 import { computeSelfiesTEDMatrix } from '../../utils/selfies';
@@ -38,7 +37,6 @@ interface NetworkCanvasProps {
 }
 
 function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }: NetworkCanvasProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<NodePos[]>([]);
   const animFrameRef = useRef<number>(0);
@@ -122,7 +120,7 @@ function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }:
         nd.y = Math.max(20, Math.min(H - 20, nd.y));
       }
     }
-  }, [molecules, edges, themeVersion]);
+  }, [molecules, edges]);
 
   // Draw
   const draw = useCallback(() => {
@@ -209,7 +207,7 @@ function NetworkCanvas({ molecules, edges, nodeProp, onSelectMol, selectedIdx }:
     cancelAnimationFrame(animFrameRef.current);
     animFrameRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [draw, themeVersion]);
+  }, [draw]);
 
   // Handle click to select node
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -248,7 +246,6 @@ const CLIFF_METRIC_LABELS: Record<SimilarityMetric, string> = {
 };
 
 function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProps) {
-  useTheme(); // subscribe to theme changes
   const [minTanimoto, setMinTanimoto] = useState(0.3);
   const [viewMode, setViewMode] = useState<'list' | 'network'>('list');
   const [nodeProp, setNodeProp] = useState('MW');

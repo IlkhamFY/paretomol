@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, detectStructuralAlerts, type AlertHit } from '../../utils/chem';
 import ApplicabilityDomain from './ApplicabilityDomain';
@@ -100,7 +99,6 @@ interface RadarChartProps {
 }
 
 const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles, mode = 'raw' }: RadarChartProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const usePct = mode === 'percentile' && !!percentiles && presentRadarKeys(percentiles).length >= 3;
   const radarKeys = useMemo(
@@ -123,7 +121,6 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
     if (n < 3) return;
 
     ctx.clearRect(0, 0, W, H);
-    const isDark = document.documentElement.classList.contains('dark');
 
     // Grid rings
     const rings = 4;
@@ -137,12 +134,12 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
       ctx.lineWidth = 1;
       ctx.stroke();
       // ring label
       if (r % 2 === 0) {
-        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.3)';
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
         ctx.font = '9px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`${(r / rings * 100).toFixed(0)}%`, cx + 3, cy - rr + 10);
@@ -155,7 +152,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + R * Math.cos(angle), cy + R * Math.sin(angle));
-      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -244,10 +241,10 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
       const labelR = R + 22;
       const lx = cx + labelR * Math.cos(angle);
       const ly = cy + labelR * Math.sin(angle);
-      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.65)';
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
       ctx.fillText(label, lx, ly);
     });
-  }, [pred, percentiles, usePct, radarKeys, themeVersion]);
+  }, [pred, percentiles, usePct, radarKeys]);
 
   return (
     <canvas
@@ -476,7 +473,6 @@ function distinctAlerts(hits: AlertHit[]): { ruleSet: string; name: string; atom
 }
 
 function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
-  useTheme(); // re-render depictions on theme change
   const [expanded, setExpanded] = useState(false); // collapsed by default
   const [hits, setHits] = useState<Map<string, AlertHit[]>>(new Map());
   const [completedScanKey, setCompletedScanKey] = useState('');
@@ -673,7 +669,6 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
 function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictionsReady }: Props) {
   // Separate drawer state so switching to ADMET never auto-opens a blocking drawer.
   const [drawerMolIdx, setDrawerMolIdx] = useState<number | null>(null);
-  useTheme(); // subscribe to theme changes
   const [apiStatus, setApiStatus] = useState<ApiStatus>('idle');
   const [tierState, setTierState] = useState<TierState>(getTierState);
   const [showTierModal, setShowTierModal] = useState(false);

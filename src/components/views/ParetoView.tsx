@@ -25,7 +25,6 @@ import { nearestBetterAnalog } from '../../utils/designHint';
 import type { FDADrug } from '../../utils/fda_reference';
 import { PROP_TO_FDA } from '../../utils/fda_reference';
 import { getMolSvg } from '../../utils/chem';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Constraints } from '../../utils/decisionModel';
 import ParetoDecisionPanel from '../ParetoDecisionPanel';
 
@@ -113,10 +112,8 @@ function ParetoView({
     [molecules, selectedMolIdx, paretoObjectives],
   );
   const [axes, setAxes] = useState<ScatterAxes[]>(DEFAULT_AXES);
-  const [showAll, setShowAll] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string | null>('lipinski');
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
-  const visibleAxes = showAll ? axes : axes.slice(0, 2);
 
   // Grouped, human-labelled axis options — make-ability & cost surfaced first,
   // then physicochemical, then any ADMET / imported columns that are present.
@@ -269,7 +266,7 @@ function ParetoView({
 
       {/* Grid */}
       <div className={`grid gap-4 ${expandedIdx !== null ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'}`}>
-        {visibleAxes.map((axis, i) => {
+        {axes.map((axis, i) => {
           if (expandedIdx !== null && expandedIdx !== i) return null;
           return (
           <div key={`${axis.x}-${axis.y}-${i}`} className={`bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-col min-w-0 ${expandedIdx === i ? 'h-[560px]' : 'h-[380px]'}`}>
@@ -312,13 +309,6 @@ function ParetoView({
           );
         })}
       </div>
-
-      <button
-        onClick={() => setShowAll(!showAll)}
-        className="text-[var(--text2)] text-[12px] underline hover:text-[var(--text)] mt-2 block mx-auto py-2"
-      >
-        {showAll ? 'Show fewer' : 'Show all 6 plots'}
-      </button>
     </div>
   );
 }
@@ -337,15 +327,14 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, Annotation
   const annotations: Record<string, AnnotationOptions> = {};
   const xThresh = LIPINSKI_THRESHOLDS[xKey];
   const yThresh = LIPINSKI_THRESHOLDS[yKey];
-  const isDark = document.documentElement.classList.contains('dark');
-  const labelBg = isDark ? 'rgba(26,25,24,0.8)' : 'rgba(255,255,255,0.85)';
-  const labelColor = isDark ? 'rgba(234, 179, 8, 0.5)' : 'rgba(180, 130, 0, 0.7)';
+  const labelBg = 'rgba(26,25,24,0.8)';
+  const labelColor = 'rgba(234, 179, 8, 0.5)';
   if (xThresh) {
     annotations['xThreshold'] = {
       type: 'line' as const,
       scaleID: 'x',
       value: xThresh.value,
-      borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
+      borderColor: 'rgba(234, 179, 8, 0.3)',
       borderWidth: 1,
       borderDash: [6, 4],
       label: {
@@ -364,7 +353,7 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, Annotation
       type: 'line' as const,
       scaleID: 'y',
       value: yThresh.value,
-      borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : 'rgba(180, 130, 0, 0.25)',
+      borderColor: 'rgba(234, 179, 8, 0.3)',
       borderWidth: 1,
       borderDash: [6, 4],
       label: {
@@ -388,7 +377,6 @@ function getMolPropValue(m: Molecule, key: string): number {
 }
 
 function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number> }) {
-  useTheme(); // subscribe so CSS variables and annotations re-read on theme toggle
   const chartRef = useRef<ChartJS<'scatter', PointData[]> | null>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
   const frontDepthRef = useRef(frontDepth);

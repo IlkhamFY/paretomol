@@ -1,6 +1,5 @@
 ﻿import React, { useState, useMemo } from 'react';
 import type { Molecule } from '../../utils/types';
-import { useTheme } from '../../contexts/ThemeContext';
 import { doubleSigmoidDesirability } from '../../utils/mpo';
 
 // ─── ADMET desirability ─────────────────────────────────────────────────────
@@ -207,7 +206,6 @@ function MPOView({
   selectedMolIdx?: number | null;
   setSelectedMolIdx?: (idx: number | null) => void;
 }) {
-  useTheme(); // subscribe to theme changes
   const [profileName, setProfileName] = useState<keyof typeof PROFILES>('oral');
   const [customProfile, setCustomProfile] = useState<MPOProfile>({ ...PROFILES.custom.profile });
   const [showRangeEditor, setShowRangeEditor] = useState(false);

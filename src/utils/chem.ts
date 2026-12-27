@@ -37,54 +37,49 @@ export async function initRDKitCache(): Promise<RDKitModule> {
 
 // ─── Lazy SVG & stroke caches ────────────────────────────────────────────────
 const svgCache = new Map<string, string>();
-const molStrokeCache: { dark?: string; light?: string } = {};
+let molStrokeCache: string | null = null;
 
-function getMolStroke(isDark: boolean): string {
-  const key = isDark ? 'dark' : 'light';
-  const cached = molStrokeCache[key];
-  if (cached) return cached;
-  const fallback = isDark ? '#E8E6E3' : '#1A1918';
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || fallback;
-  molStrokeCache[key] = value;
+function getMolStroke(): string {
+  if (molStrokeCache) return molStrokeCache;
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
+  molStrokeCache = value;
   return value;
 }
 
-/** Generate SVG lazily — only on first render. Caches by SMILES + theme. */
+/** Recolor RDKit SVG output for the dark obsidian canvas (neutral bonds + lifted heteroatom hues). */
+function recolorDarkSvg(svgRaw: string): string {
+  return svgRaw
+    .replace(/#000000/gi, getMolStroke())
+    .replace(/#FFFFFF/gi, 'transparent')
+    .replace(/#0000FF/gi, '#809FFF')
+    .replace(/#FF0000/gi, '#FF8A80')
+    .replace(/#00CC00/gi, '#69DB7C')
+    .replace(/#33CCCC/gi, '#66E0E0')
+    .replace(/#B2B200/gi, '#E0D64A')
+    .replace(/#FF8000/gi, '#FFB366')
+    .replace(/#7F7F7F/gi, '#B0B0B0');
+}
+
+/** Generate SVG lazily — only on first render. Caches by SMILES. */
 export function getMolSvg(smiles: string): string {
-  const isDark = document.documentElement.classList.contains('dark');
-  const cacheKey = `${smiles}:${isDark ? 'd' : 'l'}`;
-  const cached = svgCache.get(cacheKey);
+  const cached = svgCache.get(smiles);
   if (cached !== undefined) return cached;
   if (!window.RDKitModule) return '';
   try {
     const mol = window.RDKitModule.get_mol(smiles);
-    if (!mol || !mol.is_valid()) { svgCache.set(cacheKey, ''); return ''; }
-    const drawOpts = mol.get_svg_with_highlights(JSON.stringify({
+    if (!mol || !mol.is_valid()) { svgCache.set(smiles, ''); return ''; }
+    const raw = mol.get_svg_with_highlights(JSON.stringify({
       width: 200,
       height: 150,
-      bondLineWidth: isDark ? 1.8 : 1.5,
+      bondLineWidth: 1.8,
       backgroundColour: [0, 0, 0, 0],
     }));
-    const molStroke = getMolStroke(isDark);
-    // Replace atom label background (#FFFFFF) with transparent so labels sit cleanly on any bg
-    let svg = drawOpts
-      .replace(/#000000/gi, molStroke)
-      .replace(/#FFFFFF/gi, 'transparent');
-    // Lighten heteroatom colors in dark mode for better contrast
-    if (isDark) {
-      svg = svg.replace(/#0000FF/gi, '#809FFF')   // N: blue → periwinkle
-               .replace(/#FF0000/gi, '#FF8A80')   // O: red → salmon
-               .replace(/#00CC00/gi, '#69DB7C')   // Cl: green → mint
-               .replace(/#33CCCC/gi, '#66E0E0')   // F: teal → light cyan
-               .replace(/#B2B200/gi, '#E0D64A')   // S: olive → bright yellow
-               .replace(/#FF8000/gi, '#FFB366')   // P: orange → light orange
-               .replace(/#7F7F7F/gi, '#B0B0B0');  // other → mid gray
-    }
+    const svg = recolorDarkSvg(raw);
     mol.delete();
-    svgCache.set(cacheKey, svg);
+    svgCache.set(smiles, svg);
     return svg;
   } catch {
-    svgCache.set(cacheKey, '');
+    svgCache.set(smiles, '');
     return '';
   }
 }
@@ -93,21 +88,7 @@ export function getMolSvg(smiles: string): string {
 export function clearSvgCache(): void {
   svgCache.clear();
   structuralAlertsCache.clear();
-  delete molStrokeCache.dark;
-  delete molStrokeCache.light;
-}
-
-/** Re-color RDKit SVG output to be theme-aware (atoms/bonds + heteroatom hues). */
-function themeRecolorSvg(svgRaw: string, isDark: boolean): string {
-  const molStroke = getMolStroke(isDark);
-  let svg = svgRaw.replace(/#000000/gi, molStroke).replace(/#FFFFFF/gi, 'transparent');
-  if (isDark) {
-    svg = svg.replace(/#0000FF/gi, '#809FFF').replace(/#FF0000/gi, '#FF8A80')
-             .replace(/#00CC00/gi, '#69DB7C').replace(/#33CCCC/gi, '#66E0E0')
-             .replace(/#B2B200/gi, '#E0D64A').replace(/#FF8000/gi, '#FFB366')
-             .replace(/#7F7F7F/gi, '#B0B0B0');
-  }
-  return svg;
+  molStrokeCache = null;
 }
 
 /** Render a 2D depiction with the given atoms/bonds highlighted (e.g. a matched
@@ -121,14 +102,13 @@ export function getMolSvgHighlighted(
 ): string {
   const RDKit = (globalThis as { RDKitModule?: RDKitMinimal }).RDKitModule;
   if (!RDKit) return '';
-  const isDark = document.documentElement.classList.contains('dark');
   try {
     const mol = RDKit.get_mol(smiles);
     if (!mol || !mol.is_valid()) { mol?.delete(); return ''; }
     const details = {
       width: opts.width ?? 280,
       height: opts.height ?? 210,
-      bondLineWidth: isDark ? 1.8 : 1.5,
+      bondLineWidth: 1.8,
       backgroundColour: [0, 0, 0, 0],
       atoms,
       bonds,
@@ -138,7 +118,7 @@ export function getMolSvgHighlighted(
     };
     const raw = mol.get_svg_with_highlights(JSON.stringify(details));
     mol.delete();
-    return themeRecolorSvg(raw, isDark);
+    return recolorDarkSvg(raw);
   } catch {
     return '';
   }

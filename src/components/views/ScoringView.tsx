@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg } from '../../utils/chem';
-import { useTheme } from '../../contexts/ThemeContext';
 
 /* ─── ADMET safety scoring ─────────────────────────────────────── */
 
@@ -53,7 +52,6 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
   selectedMolIdx?: number | null;
   setSelectedMolIdx?: (idx: number | null) => void;
 }) {
-  useTheme(); // subscribe to theme changes for SVG re-render
   const [profile, setProfile] = useState<ProfileKey>('balanced');
   const [weights, setWeights] = useState<Weights>({ ...PROFILES.balanced.weights });
   const [showWeights, setShowWeights] = useState(false);

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Pause, Play, Layers } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
 import { isStrictOfflineMode } from '../utils/privacy';
 import type { Mol3DNamespace, Mol3DViewerHandle } from '../utils/rdkitTypes';
 import { fetchConformer, peekConformer } from '../utils/conformerCache';
@@ -51,7 +50,6 @@ export default function Mol3DViewer({
   hideControls = false,
   initialStyle = 'ballstick',
 }: Mol3DViewerProps) {
-  const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Mol3DViewerHandle | null>(null);
   const [manualOverrideSmiles, setManualOverrideSmiles] = useState<string | null>(null);
@@ -187,16 +185,6 @@ export default function Mol3DViewer({
       cancelled = true;
     };
   }, [smiles, allowFetch, frameless]);
-
-  useEffect(() => {
-    if (!viewerRef.current) return;
-    const bgVar = frameless ? '--bg' : '--bg-deep';
-    const bg = getComputedStyle(document.documentElement).getPropertyValue(bgVar).trim();
-    try {
-      viewerRef.current.setBackgroundColor(bg, frameless ? 0 : 1);
-      viewerRef.current.render();
-    } catch { /* viewer already disposed */ }
-  }, [theme, frameless]);
 
   useEffect(() => {
     if (!viewerRef.current) return;

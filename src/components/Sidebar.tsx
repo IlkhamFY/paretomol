@@ -7,7 +7,6 @@ import type { ParseFailure } from '../utils/chem';
 import { aggregateChEMBLActivities } from '../utils/chembl';
 import type { ChEMBLActivityRecord } from '../utils/chembl';
 import { isStrictOfflineMode, setStrictOfflineMode } from '../utils/privacy';
-import { useTheme } from '../contexts/ThemeContext';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
 import type { FDADrug } from '../utils/fda_reference';
@@ -1282,7 +1281,6 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
   checkingPrices?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
 }) {
-  const { themeVersion } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const selectedMolIdxRef = useRef<number | null>(selectedMolIdx);
   const [visibleRange, setVisibleRange] = useState({ start: 0, end: 30 });
@@ -1357,7 +1355,6 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
                 key={i}
                 index={i}
                 molecule={m}
-                themeVersion={themeVersion}
                 isSelected={selectedMolIdx === i}
                 isHovered={hoveredMolIdx === i}
                 isCompared={compareIndices.includes(i)}
@@ -1380,10 +1377,9 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersion, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability }: {
+const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability }: {
   index: number;
   molecule: Molecule;
-  themeVersion: number;
   isSelected: boolean;
   isHovered?: boolean;
   isCompared: boolean;
@@ -1412,10 +1408,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersi
     }
   }, [isSelected, priceDisplay.status, m.smiles, onEnrichBuyability]);
 
-  const molSvg = useMemo(() => {
-    void themeVersion;
-    return getMolSvg(m.smiles);
-  }, [m.smiles, themeVersion]);
+  const molSvg = useMemo(() => getMolSvg(m.smiles), [m.smiles]);
 
   return (
     <div

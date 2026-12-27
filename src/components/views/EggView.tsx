@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { ChevronRight, Minus, Plus, RotateCcw } from 'lucide-react';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 import type { FDADrug } from '../../utils/fda_reference';
 
@@ -27,30 +26,24 @@ interface HoverTooltip {
   zone: EggZone;
 }
 
-const ZONE_META: Record<EggZone, { label: string; short: string; dotDark: string; dotLight: string; strokeDark: string; strokeLight: string }> = {
+const ZONE_META: Record<EggZone, { label: string; short: string; dot: string; stroke: string }> = {
   bbb: {
     label: 'BBB Penetrant',
     short: 'BBB',
-    dotDark: 'rgba(245, 198, 76, 0.94)',
-    dotLight: 'rgba(217, 155, 22, 0.94)',
-    strokeDark: '#FDE68A',
-    strokeLight: '#92400E',
+    dot: 'rgba(245, 198, 76, 0.94)',
+    stroke: '#FDE68A',
   },
   gia: {
     label: 'GI Absorbed',
     short: 'GI',
-    dotDark: 'rgba(236, 234, 229, 0.90)',
-    dotLight: 'rgba(92, 95, 90, 0.85)',
-    strokeDark: 'rgba(255, 255, 255, 0.45)',
-    strokeLight: 'rgba(42, 42, 38, 0.5)',
+    dot: 'rgba(236, 234, 229, 0.90)',
+    stroke: 'rgba(255, 255, 255, 0.45)',
   },
   outside: {
     label: 'Outside',
     short: 'Outside',
-    dotDark: 'rgba(156, 152, 147, 0.48)',
-    dotLight: 'rgba(140, 137, 131, 0.52)',
-    strokeDark: 'rgba(156, 152, 147, 0.55)',
-    strokeLight: 'rgba(100, 98, 92, 0.55)',
+    dot: 'rgba(156, 152, 147, 0.48)',
+    stroke: 'rgba(156, 152, 147, 0.55)',
   },
 };
 
@@ -61,7 +54,6 @@ function classifyZone(tpsa: number, wlogp: number): EggZone {
 }
 
 function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, fdaData }: EggViewProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const molPositionsRef = useRef<{ x: number; y: number; idx: number; zone: EggZone }[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -184,10 +176,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     }
 
     const cs = getComputedStyle(document.documentElement);
-    const isDark = document.documentElement.classList.contains('dark');
-    const bgColor = cs.getPropertyValue('--bg').trim() || (isDark ? '#141312' : '#FAFAF9');
-    const gridColor = cs.getPropertyValue('--border-5').trim() || (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)');
-    const labelColor = cs.getPropertyValue('--canvas-label').trim() || (isDark ? '#E8E6E3' : '#1A1918');
+    const bgColor = cs.getPropertyValue('--bg').trim() || '#141312';
+    const gridColor = cs.getPropertyValue('--border-5').trim() || 'rgba(255,255,255,0.06)';
+    const labelColor = cs.getPropertyValue('--canvas-label').trim() || '#E8E6E3';
     const sublabelColor = cs.getPropertyValue('--canvas-sublabel').trim() || '#807C76';
     const accentColor = cs.getPropertyValue('--accent2').trim() || '#5F7367';
 
@@ -216,7 +207,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     }
 
     // Subtle plot frame
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(17,17,16,0.10)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
     ctx.strokeRect(padLeft + 0.5, padTop + 0.5, plotW - 1, plotH - 1);
 
     // GI Absorbed (egg white) polygon
@@ -228,9 +219,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.closePath();
-    ctx.fillStyle = isDark ? 'rgba(240, 238, 232, 0.065)' : 'rgba(120, 120, 112, 0.09)';
+    ctx.fillStyle = 'rgba(240, 238, 232, 0.065)';
     ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(220, 218, 210, 0.36)' : 'rgba(120, 118, 110, 0.42)';
+    ctx.strokeStyle = 'rgba(220, 218, 210, 0.36)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.restore();
@@ -244,9 +235,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.closePath();
-    ctx.fillStyle = isDark ? 'rgba(245, 198, 76, 0.11)' : 'rgba(235, 180, 40, 0.18)';
+    ctx.fillStyle = 'rgba(245, 198, 76, 0.11)';
     ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(245, 198, 76, 0.52)' : 'rgba(195, 140, 20, 0.58)';
+    ctx.strokeStyle = 'rgba(245, 198, 76, 0.52)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.restore();
@@ -257,7 +248,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       ctx.font = `500 ${regionFontSize}px Geist, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = isDark ? 'rgba(225,222,214,0.34)' : 'rgba(95,93,86,0.52)';
+      ctx.fillStyle = 'rgba(225,222,214,0.34)';
       const [gx, gy] = toPixel(giaAnchor[0], giaAnchor[1]);
       ctx.fillText(isCompact ? 'GI Abs.' : 'GI Absorbed', gx, gy);
     }
@@ -266,7 +257,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       ctx.font = `500 ${regionFontSize}px Geist, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = isDark ? 'rgba(245,198,76,0.50)' : 'rgba(161,98,7,0.62)';
+      ctx.fillStyle = 'rgba(245,198,76,0.50)';
       const [bx, by] = toPixel(bbbAnchor[0], bbbAnchor[1]);
       ctx.fillText(isCompact ? 'BBB' : 'BBB Penetrant', bx, by);
     }
@@ -275,8 +266,8 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     ctx.save();
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = isDark ? 'rgba(248, 113, 113, 0.30)' : 'rgba(185, 28, 28, 0.28)';
-    ctx.fillStyle = isDark ? 'rgba(248, 113, 113, 0.62)' : 'rgba(185, 28, 28, 0.62)';
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.30)';
+    ctx.fillStyle = 'rgba(248, 113, 113, 0.62)';
     ctx.font = `500 ${refLineFontSize}px 'Geist Mono', monospace`;
     if (140 >= xMin && 140 <= xMax) {
       const [vx, vy1] = toPixel(140, yMax);
@@ -299,7 +290,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
     // FDA reference background dots
     if (fdaData && fdaData.length > 0) {
-      ctx.fillStyle = isDark ? 'rgba(148,152,158,0.22)' : 'rgba(100,104,110,0.20)';
+      ctx.fillStyle = 'rgba(148,152,158,0.22)';
       fdaData.forEach((drug) => {
         const tpsa = drug.tpsa_sp ?? drug.tpsa;
         const wlogp = drug.logp;
@@ -321,7 +312,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         ctx.save();
         ctx.setLineDash([3, 3]);
         ctx.lineWidth = 1;
-        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,16,0.20)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
         ctx.beginPath(); ctx.moveTo(cx, padTop); ctx.lineTo(cx, H - padBottom); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(padLeft, cy); ctx.lineTo(W - padRight, cy); ctx.stroke();
         ctx.setLineDash([]);
@@ -360,18 +351,18 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       if (isSel || isHov) {
         ctx.beginPath();
         ctx.arc(px, py, selectedRadius + 2, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? 'rgba(126, 154, 137, 0.22)' : 'rgba(78, 99, 86, 0.16)';
+        ctx.fillStyle = 'rgba(126, 154, 137, 0.22)';
         ctx.fill();
-        ctx.strokeStyle = isSel ? accentColor : (isDark ? 'rgba(255,255,255,0.45)' : 'rgba(17,17,16,0.40)');
+        ctx.strokeStyle = isSel ? accentColor : 'rgba(255,255,255,0.45)';
         ctx.lineWidth = isSel ? 1.75 : 1.25;
         ctx.stroke();
       }
 
       ctx.beginPath();
       ctx.arc(px, py, isSel || isHov ? dotRadius + 1 : dotRadius, 0, Math.PI * 2);
-      ctx.fillStyle = isDark ? meta.dotDark : meta.dotLight;
+      ctx.fillStyle = meta.dot;
       ctx.fill();
-      ctx.strokeStyle = isDark ? meta.strokeDark : meta.strokeLight;
+      ctx.strokeStyle = meta.stroke;
       ctx.lineWidth = 1.25;
       ctx.stroke();
       ctx.restore();
@@ -449,7 +440,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           ctx.beginPath();
           ctx.moveTo(pos.x, pos.y);
           ctx.lineTo(best.tx, best.ty);
-          ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(17,17,16,0.16)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.18)';
           ctx.lineWidth = 0.85;
           ctx.stroke();
         }
@@ -504,7 +495,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
   useEffect(() => {
     drawCanvas();
-  }, [drawCanvas, containerSize, themeVersion]);
+  }, [drawCanvas, containerSize]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

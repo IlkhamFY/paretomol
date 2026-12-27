@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Download, FileText, MoreHorizontal, ChevronDown, Menu, X, Sun, Moon,
+  Download, FileText, MoreHorizontal, ChevronDown, Menu, X,
   Share2, Check, MessageSquare, Keyboard, Search, ExternalLink,
 } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
 import { VIEW_GROUPS, groupOfView } from '../utils/views';
 
 const GitHubIcon = () => (
@@ -56,7 +55,6 @@ export default function Header({
   const exportRef = useRef<HTMLDivElement>(null);
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastViewByGroupRef = useRef<Record<string, string>>({});
-  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     return () => {
@@ -279,16 +277,6 @@ export default function Header({
 
               <span className="h-3.5 w-px bg-[var(--border-10)] mx-1 lg:mx-1.5" />
 
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className={ICON_GHOST}
-                title={theme === 'dark' ? 'Switch to light mode (d)' : 'Switch to dark mode (d)'}
-                aria-label="Toggle theme"
-              >
-                {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-              </button>
-
               {/* Secondary links inside quiet overflow menu */}
               <div className="relative" ref={moreRef}>
                 <button
@@ -342,7 +330,7 @@ export default function Header({
               </div>
             </div>
 
-            {/* Mobile search + theme + overflow menu */}
+            {/* Mobile search + overflow menu */}
             <div className="flex md:hidden items-center gap-1">
               {onOpenPalette && (
                 <button
@@ -355,15 +343,6 @@ export default function Header({
                   <Search size={15} />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className={ICON_GHOST}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-label="Toggle theme"
-              >
-                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-              </button>
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
@@ -412,15 +391,6 @@ export default function Header({
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className={ICON_GHOST}
-              title={theme === 'dark' ? 'Switch to light mode (d)' : 'Switch to dark mode (d)'}
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
             <a
               href="https://github.com/IlkhamFY/paretomol"
               target="_blank"

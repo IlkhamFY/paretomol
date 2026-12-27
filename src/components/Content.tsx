@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import type { Molecule, FormulaColumn, ParetoObjective } from '../utils/types';
 import { getInitialTabFromUrl } from '../utils/share';
 import { exportViewAsSVG } from '../utils/export';
-import { useTheme } from '../contexts/ThemeContext';
 import { useFDAReference } from '../hooks/useFDAReference';
 import { VIEW_GROUPS, groupOfView, viewsInGroup, resolveViewId } from '../utils/views';
 import { ChartSkeleton, TableSkeleton, CanvasSkeleton, CardSkeleton, DeferredOverlay } from './Skeleton';
@@ -90,7 +89,6 @@ export default function Content({
   const setLocalActiveTab = (tab: string) => startTransition(() => setLocalActiveTabRaw(tab));
   const activeTab = activeTabProp ?? localActiveTab;
   const setActiveTab = setActiveTabProp ?? setLocalActiveTab;
-  const { themeVersion } = useTheme();
   const deferredMolecules = useDeferredValue(molecules);
   const [localShowFDARef, setLocalShowFDARef] = useState(false);
   const showFDARef = showFDARefProp ?? localShowFDARef;
@@ -319,7 +317,7 @@ export default function Content({
       {/* Active view */}
       <div className="view-container relative animate-fade-in" key={activeTab} ref={exportContainerRef}>
         <DeferredOverlay isStale={deferredMolecules !== molecules} />
-        <Suspense key={themeVersion} fallback={<SuspenseFallback tab={activeTab} />}>
+        <Suspense fallback={<SuspenseFallback tab={activeTab} />}>
           {activeTab === 'pareto' && (
             <ParetoView
               molecules={deferredMolecules}

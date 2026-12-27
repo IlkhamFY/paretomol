@@ -16,7 +16,6 @@ import { parseFormula } from './utils/formula';
 import { autoSave, loadAutoSession, clearAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
 import type { SerializedMolecule } from './utils/session';
 import { packFingerprint, parseAndAnalyze, filterBySubstructure, computeParetoAndDominance } from './utils/chem';
-import { useTheme } from './contexts/ThemeContext';
 import { fetchRAScore, getRascoreUrl } from './utils/rascore';
 import { fetchBuyability, fetchBuyabilityBatch } from './utils/cost';
 import { fetchZincPrices } from './utils/zinc';
@@ -106,7 +105,6 @@ export default function App() {
   });
   const setActiveTab = useCallback((tab: string) => startTransition(() => setActiveTabRaw(tab)), []);
   const [showFDARef, setShowFDARef] = useState(false);
-  const { toggleTheme } = useTheme();
   const substructureInputRef = useRef<HTMLInputElement>(null);
 
   // Pre-parse formula columns once (not per-molecule)
@@ -394,13 +392,6 @@ export default function App() {
         return;
       }
 
-      // d — toggle dark/light mode
-      if (e.key === 'd') {
-        e.preventDefault();
-        toggleTheme();
-        return;
-      }
-
       // f — toggle FDA reference overlay
       if (e.key === 'f') {
         e.preventDefault();
@@ -463,7 +454,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, toggleTheme, paretoAdmetOpen, docsOpen, paletteOpen]);
+  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, paretoAdmetOpen, docsOpen, paletteOpen]);
 
   const handleADMETPredictions = (predictions: Map<string, Record<string, number>>) => {
     const admetKeys = new Set<string>();
@@ -831,14 +822,13 @@ export default function App() {
     { id: 'sdf-pareto', label: 'Export Pareto front as SDF', hint: 'Export', run: () => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } } },
     { id: 'figure', label: 'Export figures as PNG', hint: 'Export', run: handleExportFigure },
     { id: 'manifest', label: 'Export reproducibility manifest', hint: 'Export', run: () => { if (molecules.length > 0) { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } } },
-    { id: 'theme', label: 'Toggle light and dark mode', hint: 'd', run: toggleTheme },
     { id: 'fda', label: `${showFDARef ? 'Hide' : 'Show'} the FDA reference overlay`, hint: 'f', run: () => setShowFDARef(v => !v) },
     { id: 'copilot', label: 'Open the copilot', hint: 'c', run: () => setIsCopilotOpen(true) },
     { id: 'pins', label: 'Clear pinned candidates', hint: `${pinned.size} pinned`, run: clearPins },
     { id: 'docs', label: 'Open the documentation', run: () => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); } },
     { id: 'paretoadmet', label: 'Open ParetoADMET', run: () => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); } },
     { id: 'shortcuts', label: 'Show keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
-  ], [handleShareURL, handleExportCSV, handleExportFigure, molecules, rankedMolecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, toggleTheme, showFDARef, pinned.size, clearPins]);
+  ], [handleShareURL, handleExportCSV, handleExportFigure, molecules, rankedMolecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, showFDARef, pinned.size, clearPins]);
 
   return (
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">

@@ -4,43 +4,6 @@
 
 @layer base {
   :root {
-    /* Light theme — warm paper with crisp tonal separation & WCAG AA tokens */
-    --bg: #FAFAF9;
-    --bg-deep: #F4F3F0;
-    --surface: #FFFFFF;
-    --surface2: #F0EFEA;
-    --border: rgba(17, 17, 16, 0.09);
-    --border-5: rgba(17, 17, 16, 0.07);
-    --border-10: rgba(17, 17, 16, 0.11);
-    --border-20: rgba(17, 17, 16, 0.20);
-    --text: #1A1918;
-    --text2: #625F5A;
-    --text-heading: #111110;
-    --accent: #4E6356;
-    --accent2: #5F7367;
-    --accent-fg: #3A5043;
-    --logo-mol: #3a3a3a;
-    --green: #15803D;
-    --red: #B91C1C;
-    --yellow: #A16207;
-    --cyan: #0F766E;
-    --pink: #9D4E70;
-    --orange: #B45309;
-    --status-pass: #15803D;
-    --status-pass-bg: rgba(21, 128, 61, 0.10);
-    --status-warn: #B45309;
-    --status-warn-bg: rgba(180, 83, 9, 0.10);
-    --status-fail: #B91C1C;
-    --status-fail-bg: rgba(185, 28, 28, 0.10);
-    --selection: #0F766E;
-    --selection-bg: rgba(15, 118, 110, 0.10);
-    --overlay: rgba(0, 0, 0, 0.30);
-    --mol-stroke: #1A1918;
-    --canvas-label: #2E2D2B;
-    --canvas-sublabel: #625F5A;
-  }
-
-  .dark {
     --bg: #141312;
     --bg-deep: #0E0D0C;
     --surface: #1B1A18;
@@ -98,9 +61,6 @@
   }
 
   .surface-popover {
-    box-shadow: 0 0 0 1px rgba(17, 17, 16, 0.08), 0 12px 32px -8px rgba(17, 17, 16, 0.14);
-  }
-  .dark .surface-popover {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 36px -8px rgba(0, 0, 0, 0.65);
   }
 

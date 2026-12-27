@@ -25,7 +25,6 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ['c'], desc: 'Open AI Copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
-      { keys: ['d'], desc: 'Toggle dark / light mode' },
       { keys: ['r'], desc: 'Reset / clear all' },
     ],
   },

@@ -1,5 +1,4 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import { Radar } from 'react-chartjs-2';
 import type { Molecule } from '../../utils/types';
 import { PROPERTIES } from '../../utils/types';
@@ -16,7 +15,7 @@ import {
 // Avoid re-registering if already done globally, but we do need RadialScale for this chart
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, ChartTooltip, Legend);
 
-/** Distinct theme-safe series palette so radar polygons stay crisp in Light & Dark modes. */
+/** Distinct dark-safe series palette so radar polygons stay crisp. */
 const SERIES_COLORS = ['#0f766e', '#2563eb', '#b45309', '#9333ea', '#be123c', '#15803d', '#0369a1', '#c2410c'];
 const ACTIVE_COLOR = '#0f766e';
 
@@ -33,7 +32,6 @@ function DownloadIcon({ size = 12 }: { size?: number }) {
 type FilterMode = 'all' | 'pareto' | 'starred';
 
 function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: { molecules: Molecule[], selectedMolIdx: number | null, setSelectedMolIdx?: (idx: number | null) => void, shortlist?: Set<number> }) {
-  useTheme();
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const chartRef = useRef<ChartJS<'radar'> | null>(null);
 

@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 
 interface BoxPlotViewProps {
@@ -70,7 +69,6 @@ interface BoxRowProps {
 }
 
 function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }: BoxRowProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const range = globalMax - globalMin || 1;
 
@@ -155,7 +153,7 @@ function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }
       const color = showAll ? '#5F7367' : '#14b8a6';
       if (stats) drawBox(stats, 2, H - 4, color, 1);
     }
-  }, [allStats, paretoStats, globalMin, globalMax, range, showMode, themeVersion]);
+  }, [allStats, paretoStats, globalMin, globalMax, range, showMode]);
 
   const displayStats = showMode === 'pareto' ? paretoStats : allStats;
 
@@ -194,7 +192,6 @@ function BoxRow({ label, allStats, paretoStats, globalMin, globalMax, showMode }
 }
 
 function BoxPlotView({ molecules, customPropNames = [] }: BoxPlotViewProps) {
-  useTheme(); // subscribe to theme changes
   const [showMode, setShowMode] = useState<'both' | 'all' | 'pareto'>('both');
 
   const allProps = useMemo(() => [...CORE_PROPS, ...customPropNames], [customPropNames]);

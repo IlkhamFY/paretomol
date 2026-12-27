@@ -1,5 +1,4 @@
 import React, { useRef, useEffect } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import { Bar } from 'react-chartjs-2';
 import type { Molecule } from '../../utils/types';
 import { DRUG_FILTERS } from '../../utils/types';
@@ -56,7 +55,6 @@ const VALUE_W = 64;
 const PADDING_V = 6;
 
 const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA, nameB }: PropertyDeltaChartProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const totalH = rows.length * ROW_H + 24 + PADDING_V * 2; // 24 for header
@@ -74,7 +72,6 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
     canvas.style.width = `${totalW}px`;
     canvas.style.height = `${totalH}px`;
     ctx.scale(dpr, dpr);
-    const isDark = document.documentElement.classList.contains('dark');
 
     ctx.clearRect(0, 0, totalW, totalH);
 
@@ -88,7 +85,7 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
     ctx.fillText(nameB, LABEL_W + BAR_AREA + 4, 14);
     // centre label header
     ctx.textAlign = 'center';
-    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)';
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
     ctx.fillText('Property', LABEL_W / 2, 14);
 
     // Centre divider
@@ -100,14 +97,14 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
 
       // Row bg
       if (i % 2 === 0) {
-        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.03)';
+        ctx.fillStyle = 'rgba(255,255,255,0.025)';
         ctx.fillRect(0, y, totalW, ROW_H);
       }
 
       // Property label
       ctx.textAlign = 'center';
       ctx.font = '10px sans-serif';
-      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)';
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.fillText(row.label, LABEL_W / 2, midY + 3.5);
 
       const absA = Math.abs(row.valA);
@@ -156,22 +153,22 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
       };
       ctx.font = '10px monospace';
       ctx.textAlign = 'right';
-      ctx.fillStyle = winnerA ? '#22c55e' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = winnerA ? '#22c55e' : 'rgba(255,255,255,0.5)';
       ctx.fillText(fmt(row.valA) + (row.unit ? ' ' + row.unit : ''), divX - barAW - 6, midY + 3.5);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = winnerB ? '#22c55e' : (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = winnerB ? '#22c55e' : 'rgba(255,255,255,0.5)';
       ctx.fillText(fmt(row.valB) + (row.unit ? ' ' + row.unit : ''), divX + barBW + 6, midY + 3.5);
     });
 
     // Centre line
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(divX, 20);
     ctx.lineTo(divX, totalH);
     ctx.stroke();
-  }, [rows, nameA, nameB, totalH, totalW, themeVersion]);
+  }, [rows, nameA, nameB, totalH, totalW]);
 
   return (
     <canvas
@@ -206,7 +203,6 @@ function getWinner(prop: typeof COMPARE_PROPS[0], v1: number, v2: number) {
 }
 
 function CompareView({ molecules, compareIndices, setCompareIndices }: CompareProps) {
-  useTheme(); // subscribe to theme changes for child canvas redraws
   const cs = getComputedStyle(document.documentElement);
   const chartText2 = cs.getPropertyValue('--text2').trim() || '#888888';
   const chartGrid = cs.getPropertyValue('--border-10').trim() || 'rgba(0,0,0,0.1)';

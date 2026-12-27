@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useMemo } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 
 interface CorrelationViewProps {
@@ -26,15 +25,12 @@ function pearson(xs: number[], ys: number[]): number {
   return den === 0 ? 0 : num / den;
 }
 
-/** Theme-aware diverging correlation color (blue ← surface neutral → red). */
-function correlationColor(
-  r: number,
-  isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-): string {
+/** Diverging dark-mode correlation color (slate neutral → muted red / teal). */
+function correlationColor(r: number): string {
   const clamped = Math.max(-1, Math.min(1, r));
-  const base = isDark ? [40, 39, 37] : [244, 243, 240];
-  const pos = isDark ? [214, 92, 86] : [185, 28, 28];
-  const neg = isDark ? [78, 152, 168] : [15, 118, 110];
+  const base = [40, 39, 37];
+  const pos = [214, 92, 86];
+  const neg = [78, 152, 168];
   const target = clamped >= 0 ? pos : neg;
   const t = Math.abs(clamped);
   const ch = (i: number) => Math.round(base[i] + t * (target[i] - base[i]));
@@ -42,7 +38,6 @@ function correlationColor(
 }
 
 function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -131,9 +126,8 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     ctx.scale(dpr, dpr);
 
     const cs = getComputedStyle(document.documentElement);
-    const isDark = document.documentElement.classList.contains('dark');
-    const bgColor = cs.getPropertyValue('--bg').trim() || (isDark ? '#1A1918' : '#FAFAF9');
-    const textColor = cs.getPropertyValue('--text').trim() || (isDark ? '#E8E6E3' : '#1A1918');
+    const bgColor = cs.getPropertyValue('--bg').trim() || '#141312';
+    const textColor = cs.getPropertyValue('--text').trim() || '#E8E6E3';
     const text2Color = cs.getPropertyValue('--text2').trim() || '#9C9893';
 
     ctx.fillStyle = bgColor;
@@ -158,7 +152,7 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         const r = corrMatrix[i][j];
-        ctx.fillStyle = correlationColor(r, isDark);
+        ctx.fillStyle = correlationColor(r);
         ctx.fillRect(
           PAD_LEFT + j * cellSize,
           PAD_TOP + i * cellSize,
@@ -204,7 +198,7 @@ function CorrelationView({ molecules, customPropNames = [] }: CorrelationViewPro
       }
       ctx.restore();
     }
-  }, [propKeys, corrMatrix, themeVersion]);
+  }, [propKeys, corrMatrix]);
 
   if (molecules.length < 2) {
     return (

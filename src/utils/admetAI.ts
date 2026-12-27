@@ -343,37 +343,31 @@ export function getAtomHeatmapSvg(
       }
     }
     
-    const isDark = document.documentElement.classList.contains('dark');
     const molStroke = getComputedStyle(document.documentElement)
       .getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
-    
+
     const drawOpts = {
       width,
       height,
-      bondLineWidth: isDark ? 1.8 : 1.5,
+      bondLineWidth: 1.8,
       backgroundColour: [0, 0, 0, 0],
       highlightAtoms,
       highlightAtomColors,
       highlightAtomRadii,
       highlightBonds: [] as number[],
     };
-    
+
     let svg = mol.get_svg_with_highlights(JSON.stringify(drawOpts));
-    
-    // Theme-aware color replacement (same as getMolSvg)
     svg = svg
       .replace(/#000000/gi, molStroke)
-      .replace(/#FFFFFF/gi, 'transparent');
-    
-    if (isDark) {
-      svg = svg.replace(/#0000FF/gi, '#809FFF')
-               .replace(/#FF0000/gi, '#FF8A80')
-               .replace(/#00CC00/gi, '#69DB7C')
-               .replace(/#33CCCC/gi, '#66E0E0')
-               .replace(/#B2B200/gi, '#E0D64A')
-               .replace(/#FF8000/gi, '#FFB366')
-               .replace(/#7F7F7F/gi, '#B0B0B0');
-    }
+      .replace(/#FFFFFF/gi, 'transparent')
+      .replace(/#0000FF/gi, '#809FFF')
+      .replace(/#FF0000/gi, '#FF8A80')
+      .replace(/#00CC00/gi, '#69DB7C')
+      .replace(/#33CCCC/gi, '#66E0E0')
+      .replace(/#B2B200/gi, '#E0D64A')
+      .replace(/#FF8000/gi, '#FFB366')
+      .replace(/#7F7F7F/gi, '#B0B0B0');
     
     mol.delete();
     return svg;

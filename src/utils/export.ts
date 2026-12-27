@@ -473,7 +473,7 @@ function svgIntrinsicSize(svg: SVGSVGElement): { w: number; h: number } {
  */
 export function exportViewAsSVG(container: HTMLElement, filename = 'paretomol_figure.svg'): boolean {
   const NS = 'http://www.w3.org/2000/svg';
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff';
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#141312';
 
   // Only export figure-sized SVGs (2D depictions/heatmaps), skipping UI-chrome
   // icons (chevrons, info/download glyphs, which live inside buttons or are tiny).

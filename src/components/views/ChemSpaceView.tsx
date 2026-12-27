@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { useTheme } from '../../contexts/ThemeContext';
 import { UMAP } from 'umap-js';
 import type { Molecule } from '../../utils/types';
 import { PROPERTIES } from '../../utils/types';
@@ -73,7 +72,6 @@ function ChemSpaceView({
   selectedMolIdx,
   setSelectedMolIdx,
 }: ChemSpaceViewProps) {
-  const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const molPositionsRef = useRef<{ x: number; y: number; idx: number }[]>([]);
@@ -226,7 +224,6 @@ function ChemSpaceView({
     ctx.translate(offset.x, offset.y);
     ctx.scale(zoom, zoom);
 
-    const isDark = document.documentElement.classList.contains('dark');
     const basePositions: { x: number; y: number; idx: number }[] = [];
 
     // Draw points in base space (transform is on ctx)
@@ -243,7 +240,7 @@ function ChemSpaceView({
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
@@ -263,7 +260,7 @@ function ChemSpaceView({
         ctx.save();
         ctx.beginPath();
         ctx.arc(px, py, r + 3, 0, Math.PI * 2);
-        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.4)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.restore();
@@ -275,7 +272,7 @@ function ChemSpaceView({
     // Store base positions (hit-test converts mouse coords to base space)
     basePositionsRef.current = basePositions;
     molPositionsRef.current = basePositions; // kept for backwards compat
-  }, [embedding, molecules, selectedMolIdx, hoveredIdx, getColor, themeVersion, zoom, offset]);
+  }, [embedding, molecules, selectedMolIdx, hoveredIdx, getColor, zoom, offset]);
 
   // ── Mouse handlers ──────────────────────────────────────────────────────────
   // Convert screen coords → base (pre-transform) coords

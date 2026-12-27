@@ -6,11 +6,9 @@ import { computeSelfiesTEDMatrix } from '../../utils/selfies';
 const MATRIX_LIMIT = 50;
 
 function lerpColor(t: number): string {
-  // On-theme neutral paper/slate → deep sage-teal sequential palette (WCAG-safe)
   const clamped = Math.max(0, Math.min(1, t));
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  const low = isDark ? [38, 37, 35] : [242, 241, 238];
-  const high = isDark ? [45, 138, 126] : [47, 94, 78];
+  const low = [38, 37, 35];
+  const high = [45, 138, 126];
   const r = Math.round(low[0] + (high[0] - low[0]) * clamped);
   const g = Math.round(low[1] + (high[1] - low[1]) * clamped);
   const b = Math.round(low[2] + (high[2] - low[2]) * clamped);
@@ -18,9 +16,7 @@ function lerpColor(t: number): string {
 }
 
 function contrastText(t: number): string {
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  if (isDark) return t > 0.45 ? '#FFFFFF' : '#E8E6E3';
-  return t > 0.5 ? '#FFFFFF' : '#1A1918';
+  return t > 0.45 ? '#FFFFFF' : '#E8E6E3';
 }
 
 /** Top similar pairs list for large datasets */
@@ -115,7 +111,6 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
                   const t = matrix[i][j];
                   const isDiag = i === j;
                   const isHover = hover?.i === i && hover?.j === j;
-                  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
                   return (
                     <td
                       key={j}
@@ -124,7 +119,7 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
                         width: cellSize, height: cellSize,
                         minWidth: cellSize, maxWidth: cellSize,
                         fontSize: fontSize,
-                        backgroundColor: isDiag ? (isDark ? 'rgb(34, 96, 88)' : 'rgb(31, 69, 58)') : lerpColor(t),
+                        backgroundColor: isDiag ? 'rgb(34, 96, 88)' : lerpColor(t),
                         color: isDiag ? '#FFFFFF' : contrastText(t),
                         fontWeight: isDiag ? 600 : 400,
                         opacity: isHover ? 1 : 0.92,

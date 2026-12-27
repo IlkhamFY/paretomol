@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Sun, Moon, X } from 'lucide-react';
-import { useTheme } from '../contexts/ThemeContext';
-import logoLight from '../assets/paretoadmet_logo_light.svg';
+import { X } from 'lucide-react';
 import logoDark from '../assets/paretoadmet_logo_dark.svg';
 import { ADMET_GROUPS, PARETOADMET_BENCHMARK, type AdmetGroup } from '../data/paretoadmetBenchmark';
 
@@ -13,7 +11,6 @@ const CODE_URL = 'https://github.com/IlkhamFY/paretomol/tree/main/paretoadmet';
 const HF_URL = 'https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions';
 
 export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
-  const { theme, toggleTheme } = useTheme();
   const [group, setGroup] = useState<AdmetGroup | 'All'>('All');
   const rows = useMemo(
     () => (group === 'All' ? PARETOADMET_BENCHMARK : PARETOADMET_BENCHMARK.filter((r) => r.group === group)),
@@ -34,18 +31,11 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
             <X size={16} />
           </button>
           <img
-            src={theme === 'dark' ? logoDark : logoLight}
+            src={logoDark}
             alt="ParetoADMET"
             className="h-6 md:h-7 w-auto"
           />
         </div>
-        <button
-          onClick={toggleTheme}
-          className="flex items-center justify-center w-8 h-8 text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)] rounded-md hover:border-[var(--border-20)] transition-colors"
-          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">

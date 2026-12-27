@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { Molecule, ParetoObjective } from '../../utils/types';
 import { initRDKitCache, getMolSvg } from '../../utils/chem';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { RDKitModule } from '../../utils/rdkitTypes';
 import { mannWhitneyU, sigStars } from '../../utils/stats';
 import { PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META, formatAdmetAIValue, getAdmetAICategoryColor } from '../../utils/admetAI';
@@ -107,8 +106,7 @@ const HEATMAP_SHORT: Record<string, string> = {
 function themeSvg(svg: string): string {
   const cs = getComputedStyle(document.documentElement);
   const stroke = cs.getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
-  const isDark = document.documentElement.classList.contains('dark');
-  let s = svg
+  return svg
     .replace(/fill:#FFFFFF/g, 'fill:transparent')
     .replace(/fill:#ffffff/g, 'fill:transparent')
     .replace(/fill:white/gi, 'fill:transparent')
@@ -116,15 +114,12 @@ function themeSvg(svg: string): string {
     .replace(/stroke:#000000/g, `stroke:${stroke}`)
     .replace(/<rect[^>]*style=['"][^'"]*fill:\s*(white|#FFFFFF)[^'"]*['"][^>]*>/gi, (m) =>
       m.replace(/fill:\s*(white|#FFFFFF)/i, 'fill:transparent')
-    );
-  if (isDark) {
-    s = s.replace(/fill:#0000FF/gi, 'fill:#809FFF')
-      .replace(/fill:#FF0000/gi, 'fill:#FF8A80')
-      .replace(/fill:#00CC00/gi, 'fill:#69DB7C')
-      .replace(/fill:#33CCCC/gi, 'fill:#66E0E0')
-      .replace(/fill:#B2B200/gi, 'fill:#E0D64A');
-  }
-  return s;
+    )
+    .replace(/fill:#0000FF/gi, 'fill:#809FFF')
+    .replace(/fill:#FF0000/gi, 'fill:#FF8A80')
+    .replace(/fill:#00CC00/gi, 'fill:#69DB7C')
+    .replace(/fill:#33CCCC/gi, 'fill:#66E0E0')
+    .replace(/fill:#B2B200/gi, 'fill:#E0D64A');
 }
 
 function scalableSvg(svg: string): string {
@@ -335,7 +330,6 @@ function ScaffoldView({
   onSetSubstructureFilter,
   onComparePair,
 }: Props) {
-  const { themeVersion } = useTheme();
   const [scaffoldState, setScaffoldState] = useState<{ forMolecules: Molecule[]; infos: ScaffoldInfo[] }>({
     forMolecules: [],
     infos: [],
@@ -424,7 +418,7 @@ function ScaffoldView({
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [molecules, themeVersion]);
+  }, [molecules]);
 
   const activeScaffold = scaffolds.find(s => s.smiles === selectedScaffold) ?? null;
 

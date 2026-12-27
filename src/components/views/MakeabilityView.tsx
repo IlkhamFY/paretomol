@@ -3,7 +3,6 @@ import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, getDifficultyHighlight } from '../../utils/chem';
 import { getMolportKey, getPriceUrl, hasLivePriceConfig, setMolportKey, setPriceUrl } from '../../utils/prices';
 import { formatMoleculePrice } from '../../utils/pricingDisplay';
-import { useTheme } from '../../contexts/ThemeContext';
 
 /* ─── Make-ability & cost ──────────────────────────────────────────
    One home for the "can I make or buy this, and how cheaply?" decision.
@@ -47,7 +46,6 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
   onFetchLivePrices?: () => Promise<{ priced: number; total: number }>;
   onExportScores?: () => void;
 }) {
-  useTheme(); // re-render SVGs on theme change
   const [sort, setSort] = useState<Sort>('make');
   const [computing, setComputing] = useState(false);
   const [checkingBuy, setCheckingBuy] = useState(false);
@@ -355,7 +353,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             onChange={(e) => setPriceUrlDraft(e.target.value)}
             placeholder="Price Space URL (https://your-space.hf.space)"
             aria-label="Price Space URL"
-            className="flex-1 min-w-[200px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[160px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
           />
           <span className="text-[10px] text-[var(--text2)]/70">or</span>
           <input
@@ -364,7 +362,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             onChange={(e) => setMolportKeyDraft(e.target.value)}
             placeholder="MolPort API Key (BYOK, stored locally)"
             aria-label="MolPort API Key"
-            className="flex-1 min-w-[180px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[150px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="button"
