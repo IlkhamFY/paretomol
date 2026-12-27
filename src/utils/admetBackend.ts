@@ -25,6 +25,63 @@ export const ADMET_BACKEND_STORAGE_KEY = 'admet_backend';
 export const KERMT_ENDPOINT_STORAGE_KEY = 'kermt_endpoint';
 export const ADMET_CACHE_BACKEND_KEY = 'admet_cache_backend';
 export const ADMET_CACHE_SOURCES_KEY = 'admet_cache_sources';
+export const ADMET_CACHE_PERCENTILES_KEY = 'admet_cache_percentiles';
+
+export type PercentileMap = Record<string, number>;
+export type CachePercentiles = Record<string, PercentileMap>;
+export type PercentileTone = 'pass' | 'warn' | 'fail' | 'neutral';
+
+export interface PercentileSummary {
+  pill: string;
+  sentence: string;
+  tone: PercentileTone;
+}
+
+const PRIMARY_ADMET_SET = new Set<string>(PRIMARY_ADMET_KEYS);
+const PERCENTILE_SUFFIXES = ['_drugbank_approved_percentile', '_pct'] as const;
+
+export function extractDrugBankPercentiles(row: Record<string, unknown>): PercentileMap {
+  const out: PercentileMap = {};
+  for (const [rawKey, rawVal] of Object.entries(row)) {
+    const suffix = PERCENTILE_SUFFIXES.find((s) => rawKey.endsWith(s));
+    if (!suffix) continue;
+    if (typeof rawVal !== 'number' || !Number.isFinite(rawVal)) continue;
+    const baseKey = rawKey.slice(0, -suffix.length);
+    if (!PRIMARY_ADMET_SET.has(baseKey)) continue;
+    const clamped = Math.min(100, Math.max(0, Math.round(rawVal * 10) / 10));
+    out[baseKey] = clamped;
+  }
+  return out;
+}
+
+function ordinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
+export function formatPercentileSummary(
+  pct: number,
+  safeDir: 'low' | 'high' | null,
+): PercentileSummary {
+  const p = Math.round(Math.min(100, Math.max(0, pct)));
+  const pill = `P${p}`;
+  if (safeDir === 'low') {
+    const tone: PercentileTone = p >= 75 ? 'fail' : p >= 50 ? 'warn' : 'pass';
+    return { pill, sentence: `Higher risk than ${p}% of approved drugs`, tone };
+  }
+  if (safeDir === 'high') {
+    const tone: PercentileTone = p <= 25 ? 'fail' : p <= 50 ? 'warn' : 'pass';
+    const sentence = p >= 50
+      ? `Higher than ${p}% of approved drugs`
+      : `Lower than ${100 - p}% of approved drugs`;
+    return { pill, sentence, tone };
+  }
+  return { pill, sentence: `${ordinal(p)} percentile of approved drugs`, tone: 'neutral' };
+}
 
 /** Live oral-profile Space. Used when `kermt_endpoint` is unset. Never the ADMET-AI URL. */
 export const KERMT_DEFAULT_ENDPOINT = 'https://ilkhamfy-peppareto-api.hf.space';
@@ -535,10 +592,31 @@ export function readCacheSources(): CacheSources | null {
   }
 }
 
-export function writePredictionCache(backend: AdmetBackendId, sourcesBySmiles: CacheSources): void {
+export function readCachePercentiles(): CachePercentiles | null {
+  try {
+    const raw = localStorage.getItem(ADMET_CACHE_PERCENTILES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as CachePercentiles;
+  } catch {
+    return null;
+  }
+}
+
+export function writePredictionCache(
+  backend: AdmetBackendId,
+  sourcesBySmiles: CacheSources,
+  percentilesBySmiles?: CachePercentiles,
+): void {
   try {
     localStorage.setItem(ADMET_CACHE_BACKEND_KEY, backend);
     localStorage.setItem(ADMET_CACHE_SOURCES_KEY, JSON.stringify(sourcesBySmiles));
+    if (percentilesBySmiles) {
+      localStorage.setItem(ADMET_CACHE_PERCENTILES_KEY, JSON.stringify(percentilesBySmiles));
+    } else {
+      localStorage.removeItem(ADMET_CACHE_PERCENTILES_KEY);
+    }
   } catch { /* storage unavailable */ }
 }
 
@@ -546,6 +624,7 @@ export function clearPredictionCache(): void {
   try {
     localStorage.removeItem(ADMET_CACHE_BACKEND_KEY);
     localStorage.removeItem(ADMET_CACHE_SOURCES_KEY);
+    localStorage.removeItem(ADMET_CACHE_PERCENTILES_KEY);
   } catch { /* storage unavailable */ }
 }
 
@@ -565,11 +644,17 @@ const RESTORABLE_KEYS = new Set<string>([
 export function restoreCachedPredictions(
   molecules: Array<{ smiles: string; customProps: Record<string, number> }>,
   backend: AdmetBackendId,
-): { predictions: Map<string, Record<string, number>>; sources: Map<string, SourceMap> } | null {
+): {
+  predictions: Map<string, Record<string, number>>;
+  sources: Map<string, SourceMap>;
+  percentiles: Map<string, PercentileMap>;
+} | null {
   if (!cacheMatchesBackend(backend)) return null;
   const storedSources = readCacheSources();
+  const storedPercentiles = readCachePercentiles();
   const predictions = new Map<string, Record<string, number>>();
   const sources = new Map<string, SourceMap>();
+  const percentiles = new Map<string, PercentileMap>();
 
   for (const mol of molecules) {
     const vals: Record<string, number> = {};
@@ -594,8 +679,12 @@ export function restoreCachedPredictions(
     if (hasAny) {
       predictions.set(mol.smiles, vals);
       sources.set(mol.smiles, src);
+      const molPct = storedPercentiles?.[mol.smiles];
+      if (molPct && Object.keys(molPct).length > 0) {
+        percentiles.set(mol.smiles, molPct);
+      }
     }
   }
 
-  return predictions.size > 0 ? { predictions, sources } : null;
+  return predictions.size > 0 ? { predictions, sources, percentiles } : null;
 }

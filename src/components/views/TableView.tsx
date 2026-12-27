@@ -1,7 +1,28 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import type { Molecule, FormulaColumn, ParetoObjective } from '../../utils/types';
 import { PROPERTIES, DRUG_FILTERS } from '../../utils/types';
 import { validateFormula, parseFormula } from '../../utils/formula';
+import {
+  computeMpoScores,
+  MPO_PROFILE_META,
+  type MpoBand,
+  type MpoProfileId,
+} from '../../utils/mpoScore';
+
+const MPO_BAND_COLORS: Record<MpoBand, string> = {
+  pass: 'var(--status-pass)',
+  warn: 'var(--status-warn)',
+  fail: 'var(--status-fail)',
+  missing: 'var(--text2)',
+};
+
+const MPO_BAND_BG: Record<MpoBand, string> = {
+  pass: 'var(--status-pass-bg)',
+  warn: 'var(--status-warn-bg)',
+  fail: 'var(--status-fail-bg)',
+  missing: 'transparent',
+};
 
 const PAGE_SIZE = 100; // rows per page — keeps DOM small
 
@@ -28,6 +49,18 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
   const [formulaName, setFormulaName] = useState('');
   const [formulaExpr, setFormulaExpr] = useState('');
   const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [mpoProfile, setMpoProfile] = useState<MpoProfileId>('oral');
+  const [mpoHover, setMpoHover] = useState<{ idx: number; rect: { left: number; top: number; bottom: number; width: number } } | null>(null);
+
+  const mpoScores = useMemo(
+    () => computeMpoScores(molecules, mpoProfile, paretoObjectives),
+    [molecules, mpoProfile, paretoObjectives],
+  );
+  const mpoIndexByMol = useMemo(() => {
+    const map = new Map<Molecule, number>();
+    molecules.forEach((m, i) => map.set(m, i));
+    return map;
+  }, [molecules]);
 
   const toggleFilter = (name: string) => {
     setActiveFilters(prev => {
@@ -69,11 +102,21 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
         const rB = b.paretoRank ?? Number.MAX_SAFE_INTEGER;
         return (rA - rB) * dir;
       }
+      if (key === 'mpo') {
+        const idxA = mpoIndexByMol.get(a) ?? -1;
+        const idxB = mpoIndexByMol.get(b) ?? -1;
+        const sA = idxA >= 0 ? mpoScores[idxA]?.score : null;
+        const sB = idxB >= 0 ? mpoScores[idxB]?.score : null;
+        if (sA === null && sB === null) return 0;
+        if (sA === null) return 1;
+        if (sB === null) return -1;
+        return (sA - sB) * dir;
+      }
       const vA = isCustom ? (a.customProps[key] ?? 0) : (a.props[key as keyof Molecule['props']] as number);
       const vB = isCustom ? (b.customProps[key] ?? 0) : (b.props[key as keyof Molecule['props']] as number);
       return (vA - vB) * dir;
     });
-  }, [molecules, sort, customPropNames, searchLower]);
+  }, [molecules, sort, customPropNames, searchLower, mpoIndexByMol, mpoScores]);
 
   const pageCount = Math.ceil(sortedMolecules.length / PAGE_SIZE);
   const visibleRows = sortedMolecules.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -85,23 +128,59 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
 
   return (
     <div className="space-y-6">
-      {/* Filters row */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[11px] text-[var(--text2)] py-1">Show filters:</span>
-        {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => (
-          <button
-            key={fname}
-            onClick={() => toggleFilter(fname)}
-            style={activeFilters.has(fname) ? { backgroundColor: `${FILTER_COLORS[fname] ?? '#22c55e'}15`, borderColor: FILTER_COLORS[fname] ?? '#22c55e', color: FILTER_COLORS[fname] ?? '#22c55e' } : {}}
-            className={`px-3 py-1 text-[11px] rounded-full border transition-colors ${
-              activeFilters.has(fname)
-                ? ''
-                : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
-            }`}
-          >
-            {(fdef as { label: string }).label}
-          </button>
-        ))}
+      {/* Filters & MPO profile row */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] text-[var(--text2)] py-1">Show filters:</span>
+          {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => (
+            <button
+              key={fname}
+              onClick={() => toggleFilter(fname)}
+              style={activeFilters.has(fname) ? { backgroundColor: `${FILTER_COLORS[fname] ?? '#22c55e'}15`, borderColor: FILTER_COLORS[fname] ?? '#22c55e', color: FILTER_COLORS[fname] ?? '#22c55e' } : {}}
+              className={`px-3 py-1 text-[11px] rounded-full border transition-colors ${
+                activeFilters.has(fname)
+                  ? ''
+                  : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
+              }`}
+            >
+              {(fdef as { label: string }).label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-[var(--text2)]">MPO:</span>
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border-5)]" role="group" aria-label="MPO desirability profile">
+            {([
+              ['off', 'Off'],
+              ['oral', 'Oral'],
+              ['cns', 'CNS'],
+              ['objectives', 'Active'],
+            ] as const).map(([id, label]) => {
+              const active = mpoProfile === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setMpoProfile(id);
+                    setMpoHover(null);
+                    if (id === 'off' && sort?.key === 'mpo') setSort(null);
+                  }}
+                  title={id === 'off' ? 'Hide MPO score column' : MPO_PROFILE_META[id].desc}
+                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
@@ -248,6 +327,15 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 {filterCols.map(fn => (
                   <th key={fn} className="p-3 font-medium whitespace-nowrap">{(DRUG_FILTERS as Record<string, { label: string }>)[fn]?.label}</th>
                 ))}
+                {mpoProfile !== 'off' && (
+                  <th
+                    className={thClass('mpo')}
+                    onClick={() => handleSort('mpo')}
+                    title={MPO_PROFILE_META[mpoProfile].desc}
+                  >
+                    MPO<SortIndicator active={sort?.key === 'mpo'} dir={sort?.dir ?? 1} />
+                  </th>
+                )}
                 <th className="p-3 font-medium cursor-pointer select-none hover:text-[var(--text-heading)] whitespace-nowrap" onClick={() => handleSort('paretoRank')}>
                   Pareto<SortIndicator active={sort?.key === 'paretoRank'} dir={sort?.dir ?? 1} />
                 </th>
@@ -256,7 +344,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             <tbody>
               {visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7 + customPropNames.length + filterCols.length + 1} className="p-6 text-center text-[var(--text2)] text-[12px]">
+                  <td colSpan={7 + customPropNames.length + filterCols.length + (mpoProfile !== 'off' ? 2 : 1)} className="p-6 text-center text-[var(--text2)] text-[12px]">
                     No molecules match "{nameSearch}"
                   </td>
                 </tr>
@@ -306,6 +394,48 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                         </td>
                       );
                     })}
+
+                    {mpoProfile !== 'off' && (() => {
+                      const mpo = mpoScores[originalIdx];
+                      const openHover = (el: HTMLElement) => {
+                        const r = el.getBoundingClientRect();
+                        setMpoHover({ idx: originalIdx, rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } });
+                      };
+                      return (
+                        <td
+                          className="p-2.5 whitespace-nowrap"
+                          onMouseEnter={(e) => openHover(e.currentTarget)}
+                          onMouseLeave={() => setMpoHover((prev) => (prev?.idx === originalIdx ? null : prev))}
+                          onFocus={(e) => openHover(e.currentTarget)}
+                          onBlur={() => setMpoHover((prev) => (prev?.idx === originalIdx ? null : prev))}
+                          tabIndex={0}
+                        >
+                          {mpo && mpo.score !== null ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                className="inline-flex items-center justify-center min-w-[36px] px-1.5 py-0.5 rounded font-mono text-[11px] font-semibold tabular-nums"
+                                style={{
+                                  color: MPO_BAND_COLORS[mpo.band],
+                                  backgroundColor: MPO_BAND_BG[mpo.band],
+                                }}
+                              >
+                                {Math.round(mpo.score)}
+                              </span>
+                              {mpo.partial && (
+                                <span
+                                  className="text-[10px] font-mono text-[var(--text2)]/80"
+                                  title={`Computed from ${mpo.present} of ${mpo.total} components`}
+                                >
+                                  ({mpo.present}/{mpo.total})
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--text2)]/50 font-mono text-[11px]">—</span>
+                          )}
+                        </td>
+                      );
+                    })()}
 
                     <td
                       className={`p-3 font-medium ${m.paretoRank === 1 ? 'text-[#22c55e]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[#ef4444]'}`}
@@ -362,6 +492,62 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
       )}
 
       <DominanceMatrix molecules={molecules} objectives={paretoObjectives} />
+
+      {mpoProfile !== 'off' && mpoHover && mpoScores[mpoHover.idx] && molecules[mpoHover.idx] && (() => {
+        const mpo = mpoScores[mpoHover.idx];
+        const mol = molecules[mpoHover.idx];
+        const meta = MPO_PROFILE_META[mpoProfile];
+        const estHeight = 96 + mpo.components.length * 22;
+        const flipUp = mpoHover.rect.bottom + estHeight + 12 > window.innerHeight;
+        const top = flipUp
+          ? Math.max(8, mpoHover.rect.top - estHeight - 6)
+          : Math.min(window.innerHeight - estHeight - 8, mpoHover.rect.bottom + 6);
+        const left = Math.min(window.innerWidth - 268, Math.max(8, mpoHover.rect.left - 180 + mpoHover.rect.width));
+        return createPortal(
+          <div
+            className="fixed z-[90] w-[260px] p-3 rounded-xl bg-[var(--surface)] surface-popover pointer-events-none animate-fade-in"
+            style={{ top, left }}
+          >
+            <div className="flex items-baseline justify-between gap-2 mb-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[var(--text-heading)] truncate">{mol.name}</div>
+                <div className="text-[10px] text-[var(--text2)]">{meta.label}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="text-[14px] font-mono font-semibold tabular-nums" style={{ color: MPO_BAND_COLORS[mpo.band] }}>
+                  {mpo.score !== null ? Math.round(mpo.score) : '—'}
+                </span>
+                <span className="text-[10px] text-[var(--text2)] ml-0.5">/100</span>
+                {mpo.partial && (
+                  <div className="text-[9px] font-mono text-[var(--text2)]">({mpo.present}/{mpo.total} present)</div>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              {mpo.components.map((c) => {
+                const pct = c.desirability !== null ? Math.round(c.desirability * 100) : null;
+                return (
+                  <div key={c.key} className="grid grid-cols-[72px_1fr_44px] items-center gap-2 text-[10px]">
+                    <span className="text-[var(--text2)] truncate" title={c.label}>{c.label}</span>
+                    <div className="h-1.5 rounded-full bg-[var(--surface2)] overflow-hidden">
+                      {pct !== null && (
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${pct}%`, backgroundColor: MPO_BAND_COLORS[c.band] }}
+                        />
+                      )}
+                    </div>
+                    <span className="text-right font-mono tabular-nums text-[var(--text)]">
+                      {c.value !== null ? (Math.abs(c.value) >= 100 ? c.value.toFixed(0) : c.value.toFixed(2)) : 'n/a'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>,
+          document.body,
+        );
+      })()}
     </div>
   );
 }

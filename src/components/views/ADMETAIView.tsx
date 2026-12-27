@@ -24,6 +24,8 @@ import { getTierState, clearPersonalSpace, setLocalDetected, getActiveEndpoint, 
 import {
   ADMET_AI_NOTE,
   categoriesForKeys,
+  extractDrugBankPercentiles,
+  formatPercentileSummary,
   getAdmetBackend,
   getKermtEndpoint,
   heatmapEndpointsForSources,
@@ -41,9 +43,18 @@ import {
   usesAdmetAI,
   writePredictionCache,
   type AdmetBackendId,
+  type PercentileMap,
+  type PercentileTone,
   type PredictionSource,
   type SourceMap,
 } from '../../utils/admetBackend';
+
+const PCT_TONE_COLOR: Record<PercentileTone, string> = {
+  pass: 'var(--status-pass)',
+  warn: 'var(--status-warn)',
+  fail: 'var(--status-fail)',
+  neutral: 'var(--text2)',
+};
 import { checkHybridHealth, checkKermtHealth, predictHybrid, predictWithKermt } from '../../utils/kermt';
 
 type Category = 'all' | 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity';
@@ -84,12 +95,18 @@ function normaliseRadar(key: string, value: number): number {
 
 interface RadarChartProps {
   pred: Record<string, number>;
+  percentiles?: PercentileMap;
+  mode?: 'raw' | 'percentile';
 }
 
-const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChartProps) {
+const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles, mode = 'raw' }: RadarChartProps) {
   const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const radarKeys = presentRadarKeys(pred);
+  const usePct = mode === 'percentile' && !!percentiles && presentRadarKeys(percentiles).length >= 3;
+  const radarKeys = useMemo(
+    () => (usePct && percentiles ? presentRadarKeys(percentiles) : presentRadarKeys(pred)),
+    [usePct, percentiles, pred],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -144,12 +161,27 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
     }
 
     // Compute normalised values
-    const vals = radarKeys.map(k => normaliseRadar(k, pred[k] as number));
+    const vals = radarKeys.map(k => (
+      usePct && percentiles
+        ? Math.max(0, Math.min(1, (percentiles[k] ?? 0) / 100))
+        : normaliseRadar(k, pred[k] as number)
+    ));
 
     // Safety-aware fill: for each point, determine if it's "concerning"
-    // Safety keys (safeDir === 'low'): higher value = more concern
-    // HIA_Hou (safeDir === 'high'): lower value = more concern
     const safetyKeys = new Set(['hERG', 'AMES', 'DILI', 'ClinTox']);
+    const isConcernAt = (key: string, v: number): boolean => {
+      if (usePct && percentiles) {
+        const pct = percentiles[key];
+        if (pct === undefined) return false;
+        const dir = ADMET_AI_PROPERTY_META[key]?.safeDir ?? null;
+        if (dir === 'low') return pct >= 75;
+        if (dir === 'high') return pct <= 25;
+        return false;
+      }
+      if (safetyKeys.has(key)) return v > 0.5;
+      if (key === 'HIA_Hou') return v < 0.5;
+      return false;
+    };
 
     // Build polygon points
     const pts = vals.map((v, i) => {
@@ -167,33 +199,18 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Red overlay for concerning values (safety endpoints > 0.5)
+    // Red overlay for concerning values
     const concernPts = vals.map((v, i) => {
-      const key = radarKeys[i];
-      let isConcern: boolean;
-      if (safetyKeys.has(key)) {
-        isConcern = v > 0.5;
-      } else if (key === 'HIA_Hou') {
-        isConcern = v < 0.5;
-      } else {
-        isConcern = false;
-      }
+      const isConcern = isConcernAt(radarKeys[i], v);
       const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
       const r = isConcern ? R * v : 0;
       return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
     });
 
-    // Only draw red overlay if at least one concern point is non-zero
-    if (concernPts.some((_p, i) => {
-      const key = radarKeys[i];
-      if (safetyKeys.has(key)) return vals[i] > 0.5;
-      if (key === 'HIA_Hou') return vals[i] < 0.5;
-      return false;
-    })) {
+    if (vals.some((v, i) => isConcernAt(radarKeys[i], v))) {
       ctx.beginPath();
       concernPts.forEach((p, i) => {
-        const key = radarKeys[i];
-        const isConcern = safetyKeys.has(key) ? vals[i] > 0.5 : key === 'HIA_Hou' ? vals[i] < 0.5 : false;
+        const isConcern = isConcernAt(radarKeys[i], vals[i]);
         if (i === 0) {
           ctx.moveTo(isConcern ? p.x : pts[i].x, isConcern ? p.y : pts[i].y);
         } else {
@@ -210,9 +227,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
 
     // Dots at each vertex
     pts.forEach((p, i) => {
-      const key = radarKeys[i];
-      const v = vals[i];
-      const isConcern = safetyKeys.has(key) ? v > 0.5 : key === 'HIA_Hou' ? v < 0.5 : false;
+      const isConcern = isConcernAt(radarKeys[i], vals[i]);
       ctx.beginPath();
       ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
       ctx.fillStyle = isConcern ? '#ef4444' : '#5F7367';
@@ -232,7 +247,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
       ctx.fillStyle = isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.65)';
       ctx.fillText(label, lx, ly);
     });
-  }, [pred, radarKeys, themeVersion]);
+  }, [pred, percentiles, usePct, radarKeys, themeVersion]);
 
   return (
     <canvas
@@ -683,6 +698,10 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   const [sources, setSources] = useState<Map<string, SourceMap>>(
     () => restoredCache?.sources ?? new Map(),
   );
+  const [percentiles, setPercentiles] = useState<Map<string, PercentileMap>>(
+    () => restoredCache?.percentiles ?? new Map(),
+  );
+  const [radarMode, setRadarMode] = useState<'raw' | 'percentile'>('raw');
 
   // Check health on mount; refresh tier state after to pick up detectLocalServer() result from App.tsx
   useEffect(() => {
@@ -775,13 +794,16 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       }
       const predMap = new Map<string, Record<string, number>>();
       const sourceMap = new Map<string, SourceMap>();
+      const pctMap = new Map<string, PercentileMap>();
       const cacheSources: Record<string, SourceMap> = {};
+      const cachePercentiles: Record<string, PercentileMap> = {};
       const acceptedKeys = backend === 'paretoadmet'
         ? null
         : new Set<string>(PRIMARY_ADMET_KEYS);
       results.forEach((r, i) => {
         const vals: Record<string, number> = {};
         const src: SourceMap = { ...(sourceRows[i] ?? {}) };
+        const pcts = extractDrugBankPercentiles(r);
         for (const [key, v] of Object.entries(r)) {
           if (key === 'name' || key === 'smiles') continue;
           if (acceptedKeys && !acceptedKeys.has(key) && !(ALERT_KEYS as readonly string[]).includes(key)) continue;
@@ -801,10 +823,19 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         predMap.set(r.smiles, vals);
         sourceMap.set(r.smiles, src);
         cacheSources[r.smiles] = src;
+        if (Object.keys(pcts).length > 0) {
+          pctMap.set(r.smiles, pcts);
+          cachePercentiles[r.smiles] = pcts;
+        }
       });
       setPredictions(predMap);
       setSources(sourceMap);
-      writePredictionCache(backend, cacheSources);
+      setPercentiles(pctMap);
+      writePredictionCache(
+        backend,
+        cacheSources,
+        Object.keys(cachePercentiles).length > 0 ? cachePercentiles : undefined,
+      );
       onPredictionsReady?.(predMap);
       setApiStatus('connected'); // mark as connected after successful prediction (e.g. Space woke up)
     } catch (e) {
@@ -822,6 +853,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     setParetoEndpoint(getKermtEndpoint());
     setPredictions(new Map());
     setSources(new Map());
+    setPercentiles(new Map());
     setWarnings([]);
     predictedForRef.current = null;
   }, []);
@@ -1245,9 +1277,23 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                         return <td key={key} className="px-2 py-1.5 text-center text-[11px] text-[var(--text2)]/40 border-b border-[var(--border-5)]">--</td>;
                       }
                       const fmt = formatAdmetAIValue(key, v);
+                      const pct = percentiles.get(mol.smiles)?.[key];
+                      const pctInfo = pct !== undefined
+                        ? formatPercentileSummary(pct, ADMET_AI_PROPERTY_META[key]?.safeDir ?? null)
+                        : null;
                       return (
-                        <td key={key} className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]" style={{ color: fmt.color }}>
+                        <td
+                          key={key}
+                          title={pctInfo ? `DrugBank approved: ${pctInfo.sentence}` : undefined}
+                          className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]"
+                          style={{ color: fmt.color }}
+                        >
                           <div>{fmt.text}</div>
+                          {pctInfo && (
+                            <div className="text-[9px] leading-none mt-0.5 tabular-nums opacity-75" style={{ color: PCT_TONE_COLOR[pctInfo.tone] }}>
+                              {pctInfo.pill}
+                            </div>
+                          )}
                         </td>
                       );
                     })}
@@ -1308,6 +1354,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       {/* Selected molecule detail — slide-over drawer from right */}
       {selectedMol && selectedPred && (() => {
         const selectedSources = sources.get(selectedMol.smiles);
+        const selectedPercentiles = percentiles.get(selectedMol.smiles);
+        const hasRadarPercentiles = !!selectedPercentiles && presentRadarKeys(selectedPercentiles).length >= 3;
         const risk = summarizeRisk(selectedPred);
         const safetyMsgs: Record<string, string> = {
           hERG: 'high cardiotoxicity risk',
@@ -1387,8 +1435,33 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
 
               {showRadar && (
               <div className="flex flex-col items-center gap-2">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium">ADMET Safety Radar</div>
-                <ADMETRadarChart pred={selectedPred} />
+                <div className="flex items-center gap-2">
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium">ADMET Safety Radar</div>
+                  {hasRadarPercentiles && (
+                    <div className="inline-flex items-center p-0.5 rounded bg-[var(--surface)] border border-[var(--border-5)]" role="group" aria-label="Radar scale">
+                      {(['raw', 'percentile'] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          aria-pressed={radarMode === m}
+                          onClick={() => setRadarMode(m)}
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-medium transition-colors ${
+                            radarMode === m
+                              ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                              : 'text-[var(--text2)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          {m === 'raw' ? 'Raw' : 'DrugBank %'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <ADMETRadarChart
+                  pred={selectedPred}
+                  percentiles={selectedPercentiles}
+                  mode={hasRadarPercentiles ? radarMode : 'raw'}
+                />
               </div>
               )}
             </div>
@@ -1444,6 +1517,10 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       const v = selectedPred[key];
                       const meta = ADMET_AI_PROPERTY_META[key];
                       const fmt = formatAdmetAIValue(key, v);
+                      const pct = selectedPercentiles?.[key];
+                      const pctInfo = pct !== undefined
+                        ? formatPercentileSummary(pct, meta?.safeDir ?? null)
+                        : null;
                       return (
                         <div key={key} className="p-2 bg-[var(--bg)] border border-[var(--border-5)] rounded min-w-0">
                           <div className="mb-1 min-w-0">
@@ -1454,7 +1531,18 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                               </div>
                             )}
                           </div>
-                          <div className="text-[13px] font-mono font-semibold" style={{ color: fmt.color }}>{fmt.text}</div>
+                          <div className="flex items-baseline justify-between gap-1">
+                            <div className="text-[13px] font-mono font-semibold" style={{ color: fmt.color }}>{fmt.text}</div>
+                            {pctInfo && (
+                              <span
+                                className="text-[9px] font-mono font-medium tabular-nums shrink-0"
+                                style={{ color: PCT_TONE_COLOR[pctInfo.tone] }}
+                                title={pctInfo.sentence}
+                              >
+                                {pctInfo.pill}
+                              </span>
+                            )}
+                          </div>
                           {meta?.type === 'classification' && (
                             <div className="mt-1 h-1 bg-[var(--surface2)] rounded-full overflow-hidden">
                               <div
@@ -1464,6 +1552,22 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                                   backgroundColor: fmt.color,
                                 }}
                               />
+                            </div>
+                          )}
+                          {pctInfo && pct !== undefined && (
+                            <div className="mt-1.5" title={`DrugBank approved: ${pctInfo.sentence}`}>
+                              <div className="relative h-1 rounded-full bg-[var(--surface2)]">
+                                <span
+                                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full border border-[var(--bg)]"
+                                  style={{
+                                    left: `${Math.min(100, Math.max(0, pct))}%`,
+                                    backgroundColor: PCT_TONE_COLOR[pctInfo.tone],
+                                  }}
+                                />
+                              </div>
+                              <div className="text-[8.5px] text-[var(--text2)] mt-1 leading-tight truncate">
+                                {pctInfo.sentence}
+                              </div>
                             </div>
                           )}
                           {meta?.unit && <div className="text-[9px] text-[var(--text2)]/50 mt-0.5">{meta.unit}</div>}

@@ -5,6 +5,8 @@ import {
   ADMET_CACHE_BACKEND_KEY,
   buildAdmetPredictBody,
   cacheMatchesBackend,
+  extractDrugBankPercentiles,
+  formatPercentileSummary,
   getAdmetBackend,
   getKermtEndpoint,
   heatmapEndpointsForSources,
@@ -406,5 +408,64 @@ describe('cache backend isolation', () => {
     expect(restored?.predictions.get('CCO')).toEqual({ HIA_Hou: 0.91, hERG: 0.2 });
     expect(restored?.sources.get('CCO')).toEqual({ HIA_Hou: 'paretoadmet', hERG: 'admet-ai' });
     expect(PRIMARY_ADMET_KEYS.includes('HIA_Hou')).toBe(true);
+  });
+
+  it('round-trips DrugBank percentiles in backend-isolated cache', () => {
+    installStorage();
+    writePredictionCache(
+      'hybrid',
+      { CCO: { HIA_Hou: 'paretoadmet', hERG: 'admet-ai' } },
+      { CCO: { hERG: 76.1, DILI: 83.4 } },
+    );
+    const restored = restoreCachedPredictions(
+      [{ smiles: 'CCO', customProps: { HIA_Hou: 0.91, hERG: 0.2 } }],
+      'hybrid',
+    );
+    expect(restored?.percentiles?.get('CCO')).toEqual({ hERG: 76.1, DILI: 83.4 });
+    expect(restoreCachedPredictions([{ smiles: 'CCO', customProps: { hERG: 0.2 } }], 'admet-ai')).toBeNull();
+  });
+});
+
+describe('DrugBank percentiles', () => {
+  it('extracts both _pct and _drugbank_approved_percentile suffixes and ignores invalid entries', () => {
+    const pct = extractDrugBankPercentiles({
+      hERG_pct: 76.14,
+      DILI_drugbank_approved_percentile: 83.1,
+      AMES_pct: 120,
+      HIA_Hou_pct: -5,
+      ClinTox_pct: Number.NaN,
+      unknown_endpoint_pct: 55,
+      name: 'erlotinib',
+    });
+    expect(pct).toEqual({
+      hERG: 76.1,
+      DILI: 83.1,
+      AMES: 100,
+      HIA_Hou: 0,
+    });
+  });
+
+  it('formats directional percentile summaries clearly', () => {
+    const highRisk = formatPercentileSummary(82, 'low');
+    expect(highRisk.pill).toBe('P82');
+    expect(highRisk.sentence).toMatch(/82%/);
+    expect(highRisk.tone).toBe('fail');
+
+    const lowAbsorption = formatPercentileSummary(20, 'high');
+    expect(lowAbsorption.pill).toBe('P20');
+    expect(lowAbsorption.sentence).toMatch(/80%/);
+    expect(lowAbsorption.tone).toBe('fail');
+
+    const strongAbsorption = formatPercentileSummary(84, 'high');
+    expect(strongAbsorption.pill).toBe('P84');
+    expect(strongAbsorption.tone).toBe('pass');
+
+    const neutral = formatPercentileSummary(62, null);
+    expect(neutral.pill).toBe('P62');
+    expect(neutral.sentence).toBe('62nd percentile of approved drugs');
+    expect(neutral.tone).toBe('neutral');
+    expect(formatPercentileSummary(83, null).sentence).toBe('83rd percentile of approved drugs');
+    expect(formatPercentileSummary(11, null).sentence).toBe('11th percentile of approved drugs');
+    expect(formatPercentileSummary(21, null).sentence).toBe('21st percentile of approved drugs');
   });
 });
