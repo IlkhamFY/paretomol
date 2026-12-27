@@ -1,17 +1,17 @@
-import { useState, useEffect, useRef, useCallback, startTransition, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, startTransition, useMemo, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Content from './components/Content';
-import DocsPage from './components/DocsPage';
-import ParetoADMETPage from './components/ParetoADMETPage';
-import CopilotPanel from './components/CopilotPanel';
-import KeyboardShortcuts from './components/KeyboardShortcuts';
-import CommandPalette from './components/CommandPalette';
 import type { PaletteCommand } from './components/CommandPalette';
 import { MAX_PINS } from './components/PinnedCandidates';
 import type { Molecule, ParetoObjective, FormulaColumn } from './utils/types';
 import { DEFAULT_PARETO_OBJECTIVES, EXAMPLES } from './utils/types';
-import { FLAGSHIP_EGFR_DATA, FLAGSHIP_CUSTOM_PROPS, FLAGSHIP_OBJECTIVES } from './data/flagship_egfr';
+
+const DocsPage = lazy(() => import('./components/DocsPage'));
+const ParetoADMETPage = lazy(() => import('./components/ParetoADMETPage'));
+const CopilotPanel = lazy(() => import('./components/CopilotPanel'));
+const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
+const CommandPalette = lazy(() => import('./components/CommandPalette'));
 import { parseFormula } from './utils/formula';
 import { autoSave, loadAutoSession, clearAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
 import type { SerializedMolecule } from './utils/session';
@@ -54,7 +54,7 @@ export default function App() {
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [initialPayloadFromUrl, setInitialPayloadFromUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(() => Boolean(getInitialPayloadFromUrl()));
   const [customPropNames, setCustomPropNames] = useState<string[]>([]);
   const [paretoObjectives, setParetoObjectives] = useState<ParetoObjective[]>(DEFAULT_PARETO_OBJECTIVES);
   const [admetPropNames, setAdmetPropNames] = useState<string[]>([]);
@@ -239,8 +239,9 @@ export default function App() {
   }, []);
 
   const handleLoadFlagship = useCallback(async () => {
-    const lines = FLAGSHIP_EGFR_DATA.map((e) => `${e.smiles} ${e.name}`).join('\n');
     try {
+      const { FLAGSHIP_EGFR_DATA, FLAGSHIP_CUSTOM_PROPS, FLAGSHIP_OBJECTIVES } = await import('./data/flagship_egfr');
+      const lines = FLAGSHIP_EGFR_DATA.map((e) => `${e.smiles} ${e.name}`).join('\n');
       const { molecules: newMols } = await parseAndAnalyze(lines, { allowExternalLookups: false });
       if (newMols.length === 0) return;
       const byName = new Map(FLAGSHIP_EGFR_DATA.map((e) => [e.name, e.customProps]));
@@ -736,16 +737,20 @@ export default function App() {
           </button>
         </div>
       )}
-      <CommandPalette
-        isOpen={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        commands={paletteCommands}
-        onSelectView={setActiveTab}
-        molecules={rankedMolecules}
-        onSelectMolecule={idx => { setSelectedMolIdx(idx); if (window.innerWidth < 768) setSidebarOpen(false); }}
-        onLoadExample={handleLoadExample}
-        hasMolecules={molecules.length > 0}
-      />
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            commands={paletteCommands}
+            onSelectView={setActiveTab}
+            molecules={rankedMolecules}
+            onSelectMolecule={idx => { setSelectedMolIdx(idx); if (window.innerWidth < 768) setSidebarOpen(false); }}
+            onLoadExample={handleLoadExample}
+            hasMolecules={molecules.length > 0}
+          />
+        </Suspense>
+      )}
       <Header
         moleculeCount={filteredMolecules.length}
         activeTab={activeTab}
@@ -887,17 +892,33 @@ export default function App() {
         </div>
       </main>
 
-      <KeyboardShortcuts isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      {docsOpen && <DocsPage onClose={() => setDocsOpen(false)} />}
-      {paretoAdmetOpen && <ParetoADMETPage onClose={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); }} />}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcuts isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <DocsPage onClose={() => setDocsOpen(false)} />
+        </Suspense>
+      )}
+      {paretoAdmetOpen && (
+        <Suspense fallback={null}>
+          <ParetoADMETPage onClose={() => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); }} />
+        </Suspense>
+      )}
 
-      <CopilotPanel
-        isOpen={isCopilotOpen}
-        onClose={() => setIsCopilotOpen(false)}
-        molecules={rankedMolecules}
-        selectedMolIdx={selectedMolIdx}
-        paretoObjectives={paretoObjectives}
-      />
+      {isCopilotOpen && (
+        <Suspense fallback={null}>
+          <CopilotPanel
+            isOpen={isCopilotOpen}
+            onClose={() => setIsCopilotOpen(false)}
+            molecules={rankedMolecules}
+            selectedMolIdx={selectedMolIdx}
+            paretoObjectives={paretoObjectives}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

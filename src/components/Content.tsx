@@ -14,7 +14,7 @@ import type { Constraints } from '../utils/decisionModel';
 const CHART_TABS = new Set(['pareto', 'egg', 'radar', 'parallel', 'chemspace', 'statistics', 'mpo', 'scaffolds']);
 const FDA_REF_TABS = new Set(['pareto', 'egg']);
 
-const LandingPage = lazy(() => import('./LandingPage'));
+import LandingPage from './LandingPage';
 const ParetoView = lazy(() => import('./views/ParetoView'));
 const ScoringView = lazy(() => import('./views/ScoringView'));
 const ParallelView = lazy(() => import('./views/ParallelView'));
@@ -121,14 +121,12 @@ export default function Content({
       );
     }
     return (
-      <Suspense fallback={<div className="flex items-center justify-center h-full"><div className="w-5 h-5 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" /></div>}>
-        <LandingPage
-          onLoadExample={onLoadExample}
-          onLoadFlagship={onLoadFlagship}
-          onFocusInput={onFocusInput}
-          onOpenParetoADMET={onOpenParetoADMET}
-        />
-      </Suspense>
+      <LandingPage
+        onLoadExample={onLoadExample}
+        onLoadFlagship={onLoadFlagship}
+        onFocusInput={onFocusInput}
+        onOpenParetoADMET={onOpenParetoADMET}
+      />
     );
   }
 

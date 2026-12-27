@@ -1,7 +1,7 @@
 import React, { useState, lazy, Suspense } from 'react';
 import type { Molecule } from '../../utils/types';
+import HistogramView from './HistogramView';
 
-const HistogramView = lazy(() => import('./HistogramView'));
 const BoxPlotView = lazy(() => import('./BoxPlotView'));
 const CorrelationView = lazy(() => import('./CorrelationView'));
 

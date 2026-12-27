@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { ChevronDown, GitCompareArrows, Star } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
@@ -1261,7 +1261,32 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }) {
   const { themeVersion } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
+  const selectedMolIdxRef = useRef<number | null>(selectedMolIdx);
   const [visibleRange, setVisibleRange] = useState({ start: 0, end: 30 });
+
+  useEffect(() => {
+    selectedMolIdxRef.current = selectedMolIdx;
+  }, [selectedMolIdx]);
+
+  const handleSelectIdx = useCallback((idx: number) => {
+    setSelectedMolIdx(selectedMolIdxRef.current === idx ? null : idx);
+  }, [setSelectedMolIdx]);
+
+  const handleHoverIdx = useCallback((idx: number | null) => {
+    setHoveredMolIdx?.(idx);
+  }, [setHoveredMolIdx]);
+
+  const handleToggleCompareIdx = useCallback((idx: number) => {
+    setCompareIndices((prev: number[]) => {
+      if (prev.includes(idx)) return prev.filter((x: number) => x !== idx);
+      if (prev.length >= 2) return [prev[1], idx];
+      return [...prev, idx];
+    });
+  }, [setCompareIndices]);
+
+  const handleToggleShortlistIdx = useCallback((idx: number) => {
+    toggleShortlist?.(idx);
+  }, [toggleShortlist]);
 
   const handleScroll = useCallback(() => {
     const el = containerRef.current;
@@ -1304,25 +1329,20 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
         <div className="flex flex-col gap-2">
           {molecules.slice(visibleRange.start, visibleRange.end).map((m, offsetIdx) => {
             const i = visibleRange.start + offsetIdx;
-            const toggleCompare = () => {
-              setCompareIndices((prev: number[]) => {
-                if (prev.includes(i)) return prev.filter((x: number) => x !== i);
-                if (prev.length >= 2) return [prev[1], i];
-                return [...prev, i];
-              });
-            };
             return (
               <MoleculeCard
-                key={`${i}-${themeVersion}`}
+                key={i}
+                index={i}
                 molecule={m}
+                themeVersion={themeVersion}
                 isSelected={selectedMolIdx === i}
                 isHovered={hoveredMolIdx === i}
                 isCompared={compareIndices.includes(i)}
                 isShortlisted={shortlist?.has(i) ?? false}
-                onSelect={() => setSelectedMolIdx(selectedMolIdx === i ? null : i)}
-                onHover={(enter) => setHoveredMolIdx?.(enter ? i : null)}
-                onToggleCompare={toggleCompare}
-                onToggleShortlist={toggleShortlist ? () => toggleShortlist(i) : undefined}
+                onSelectIdx={handleSelectIdx}
+                onHoverIdx={setHoveredMolIdx ? handleHoverIdx : undefined}
+                onToggleCompareIdx={handleToggleCompareIdx}
+                onToggleShortlistIdx={toggleShortlist ? handleToggleShortlistIdx : undefined}
                 onToast={onToast}
               />
             );
@@ -1334,16 +1354,18 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelect, onHover, onToggleCompare, onToggleShortlist, onToast }: {
+const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, themeVersion, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast }: {
+  index: number;
   molecule: Molecule;
+  themeVersion: number;
   isSelected: boolean;
   isHovered?: boolean;
   isCompared: boolean;
   isShortlisted: boolean;
-  onSelect: () => void;
-  onHover?: (enter: boolean) => void;
-  onToggleCompare: () => void;
-  onToggleShortlist?: () => void;
+  onSelectIdx: (idx: number) => void;
+  onHoverIdx?: (idx: number | null) => void;
+  onToggleCompareIdx: (idx: number) => void;
+  onToggleShortlistIdx?: (idx: number) => void;
   onToast?: (msg: string) => void;
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
@@ -1354,12 +1376,17 @@ function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, 
     }
   }, [isSelected, fdaDrugs]);
 
+  const molSvg = useMemo(() => {
+    void themeVersion;
+    return getMolSvg(m.smiles);
+  }, [m.smiles, themeVersion]);
+
   return (
     <div
-      onClick={onSelect}
-      onMouseEnter={() => onHover?.(true)}
-      onMouseLeave={() => onHover?.(false)}
-      onContextMenu={(e) => { e.preventDefault(); onToggleCompare(); }}
+      onClick={() => onSelectIdx(index)}
+      onMouseEnter={() => onHoverIdx?.(index)}
+      onMouseLeave={() => onHoverIdx?.(null)}
+      onContextMenu={(e) => { e.preventDefault(); onToggleCompareIdx(index); }}
       className={`p-3 border rounded-xl transition-all duration-150 cursor-pointer ${
         isCompared
           ? 'bg-[var(--selection-bg)] border-[var(--selection)]/60'
@@ -1375,14 +1402,14 @@ function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, 
       <div className="flex gap-3">
         <div
           className="w-[96px] h-[72px] rounded-lg shrink-0 flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full"
-          dangerouslySetInnerHTML={{ __html: getMolSvg(m.smiles) }}
+          dangerouslySetInnerHTML={{ __html: molSvg }}
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-0.5">
             <div className="text-[13px] font-medium text-[var(--text-heading)] truncate flex-1" title={m.name}>{m.name.replace(/_/g, ' ')}</div>
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onToggleCompare(); }}
+              onClick={(e) => { e.stopPropagation(); onToggleCompareIdx(index); }}
               title={isCompared ? 'Remove from comparison' : 'Select to compare (up to 2)'}
               className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
                 isCompared
@@ -1392,10 +1419,10 @@ function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, 
             >
               <GitCompareArrows size={12} />
             </button>
-            {onToggleShortlist && (
+            {onToggleShortlistIdx && (
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onToggleShortlist(); }}
+                onClick={(e) => { e.stopPropagation(); onToggleShortlistIdx(index); }}
                 title={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
                 className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
                   isShortlisted
@@ -1564,6 +1591,6 @@ function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, 
       )}
     </div>
   );
-}
+});
 
 

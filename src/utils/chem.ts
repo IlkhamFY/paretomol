@@ -11,17 +11,43 @@ import {
 } from '@paretomol/core';
 import { getAllowExternalLookups } from './privacy';
 import type { RDKitMol, RDKitModule } from './rdkitTypes';
+import { waitForRDKitInit } from './cdnReady';
+
+let rdkitInitPromise: Promise<RDKitModule> | null = null;
 
 export async function initRDKitCache(): Promise<RDKitModule> {
   const g = globalThis as { RDKitModule?: RDKitModule; initRDKitModule?: () => Promise<RDKitModule> };
   if (g.RDKitModule) return g.RDKitModule;
-  if (!g.initRDKitModule) throw new Error("RDKit minimal JS not loaded via CDN");
-  g.RDKitModule = await g.initRDKitModule();
-  return g.RDKitModule;
+  if (!rdkitInitPromise) {
+    rdkitInitPromise = (async () => {
+      const init = typeof g.initRDKitModule === 'function'
+        ? g.initRDKitModule
+        : await waitForRDKitInit();
+      const mod = await init();
+      g.RDKitModule = mod;
+      if (typeof window !== 'undefined') warmQEDAlertQueries(mod);
+      return mod;
+    })().catch((err) => {
+      rdkitInitPromise = null;
+      throw err;
+    });
+  }
+  return rdkitInitPromise;
 }
 
-// ─── Lazy SVG cache ──────────────────────────────────────────────────────────
+// ─── Lazy SVG & stroke caches ────────────────────────────────────────────────
 const svgCache = new Map<string, string>();
+const molStrokeCache: { dark?: string; light?: string } = {};
+
+function getMolStroke(isDark: boolean): string {
+  const key = isDark ? 'dark' : 'light';
+  const cached = molStrokeCache[key];
+  if (cached) return cached;
+  const fallback = isDark ? '#E8E6E3' : '#1A1918';
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || fallback;
+  molStrokeCache[key] = value;
+  return value;
+}
 
 /** Generate SVG lazily — only on first render. Caches by SMILES + theme. */
 export function getMolSvg(smiles: string): string {
@@ -39,8 +65,7 @@ export function getMolSvg(smiles: string): string {
       bondLineWidth: isDark ? 1.8 : 1.5,
       backgroundColour: [0, 0, 0, 0],
     }));
-    // Replace default black (#000000) atom labels/bonds with theme-aware color
-    const molStroke = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
+    const molStroke = getMolStroke(isDark);
     // Replace atom label background (#FFFFFF) with transparent so labels sit cleanly on any bg
     let svg = drawOpts
       .replace(/#000000/gi, molStroke)
@@ -64,14 +89,17 @@ export function getMolSvg(smiles: string): string {
   }
 }
 
-/** Clear SVG cache (e.g. on reset). */
+/** Clear SVG and alert caches (e.g. on reset). */
 export function clearSvgCache(): void {
   svgCache.clear();
+  structuralAlertsCache.clear();
+  delete molStrokeCache.dark;
+  delete molStrokeCache.light;
 }
 
 /** Re-color RDKit SVG output to be theme-aware (atoms/bonds + heteroatom hues). */
 function themeRecolorSvg(svgRaw: string, isDark: boolean): string {
-  const molStroke = getComputedStyle(document.documentElement).getPropertyValue('--mol-stroke').trim() || '#E8E6E3';
+  const molStroke = getMolStroke(isDark);
   let svg = svgRaw.replace(/#000000/gi, molStroke).replace(/#FFFFFF/gi, 'transparent');
   if (isDark) {
     svg = svg.replace(/#0000FF/gi, '#809FFF').replace(/#FF0000/gi, '#FF8A80')
@@ -210,7 +238,8 @@ const SP_TPSA_RULES: ReadonlyArray<readonly [string, number]> = [
 const spQmolCache = new WeakMap<RDKitMinimal, Map<string, RDKitMol | null>>();
 
 /** Compute the S/P TPSA increment (Å²) to add to RDKit.js default TPSA. */
-export function computeSandPTpsaDelta(mol: RDKitMol, RDKit: RDKitMinimal): number {
+export function computeSandPTpsaDelta(mol: RDKitMol, RDKit: RDKitMinimal, smiles?: string): number {
+  if (smiles !== undefined && !/[SsPp]/.test(smiles)) return 0;
   let cache = spQmolCache.get(RDKit);
   if (!cache) {
     cache = new Map();
@@ -296,6 +325,47 @@ function getMolCountsFromMolblock(mol: RDKitMol): { nAtoms: number; nBonds: numb
 type AlertCatalog = Record<string, { name: string; smarts: string }[]>;
 let alertCatalogPromise: Promise<AlertCatalog> | null = null;
 const qmolCache = new Map<string, RDKitMol | null>();
+const warmedRDKitInstances = new WeakSet<RDKitMinimal>();
+
+function compileCachedQmol(smarts: string, RDKit: RDKitMinimal): RDKitMol | null {
+  const existing = qmolCache.get(smarts);
+  if (existing !== undefined) return existing;
+  let q: RDKitMol | null = null;
+  try {
+    q = RDKit.get_qmol(smarts);
+    if (q && !q.is_valid()) { q.delete(); q = null; }
+  } catch { q = null; }
+  qmolCache.set(smarts, q);
+  return q;
+}
+
+export function warmQEDAlertQueries(RDKit: RDKitMinimal): void {
+  if (warmedRDKitInstances.has(RDKit)) return;
+  warmedRDKitInstances.add(RDKit);
+  let idx = 0;
+  const SLICE = 8;
+
+  const scheduleNext = () => {
+    const win = typeof window !== 'undefined' ? window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    } : null;
+    if (win && typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(runSlice, { timeout: 1000 });
+      return;
+    }
+    setTimeout(runSlice, 16);
+  };
+
+  const runSlice = () => {
+    const end = Math.min(idx + SLICE, QED_ALERT_SMARTS.length);
+    for (; idx < end; idx++) {
+      compileCachedQmol(QED_ALERT_SMARTS[idx], RDKit);
+    }
+    if (idx < QED_ALERT_SMARTS.length) scheduleNext();
+  };
+
+  scheduleNext();
+}
 
 /** Number of canonical-QED structural alerts a molecule matches.
  *
@@ -308,14 +378,7 @@ const qmolCache = new Map<string, RDKitMol | null>();
 function countQEDAlerts(mol: RDKitMol, RDKit: RDKitMinimal): number {
   let n = 0;
   for (const smarts of QED_ALERT_SMARTS) {
-    let q = qmolCache.get(smarts);
-    if (q === undefined) {
-      try {
-        q = RDKit.get_qmol(smarts);
-        if (q && !q.is_valid()) { q.delete(); q = null; }
-      } catch { q = null; }
-      qmolCache.set(smarts, q);
-    }
+    const q = compileCachedQmol(smarts, RDKit);
     if (!q) continue;
     try {
       // Existence is all QED needs, so stop at the first match rather than
@@ -336,9 +399,14 @@ function loadAlertCatalog(): Promise<AlertCatalog> {
   return alertCatalogPromise;
 }
 
+const MAX_ALERTS_CACHE = 500;
+const structuralAlertsCache = new Map<string, AlertHit[]>();
+
 /** Detect PAINS/Brenk/NIH structural alerts in a molecule and return the matched
  *  fragment atom/bond indices so the offending substructure can be highlighted. */
 export async function detectStructuralAlerts(smiles: string): Promise<AlertHit[]> {
+  const cached = structuralAlertsCache.get(smiles);
+  if (cached !== undefined) return [...cached];
   const RDKit = (globalThis as { RDKitModule?: RDKitMinimal }).RDKitModule;
   if (!RDKit) return [];
   const catalog = await loadAlertCatalog();
@@ -388,7 +456,12 @@ export async function detectStructuralAlerts(smiles: string): Promise<AlertHit[]
     molWithH?.delete();
     mol.delete();
   }
-  return hits;
+  if (structuralAlertsCache.size >= MAX_ALERTS_CACHE) {
+    const oldest = structuralAlertsCache.keys().next().value;
+    if (oldest !== undefined) structuralAlertsCache.delete(oldest);
+  }
+  structuralAlertsCache.set(smiles, hits);
+  return [...hits];
 }
 
 // ─── Packed fingerprint utilities ────────────────────────────────────────────
@@ -1145,7 +1218,7 @@ function parseMolecule(
 
     // Counted while the molecule is still alive — QED and BOILED-Egg S/P TPSA need it below.
     const nAlerts = countQEDAlerts(mol, RDKit);
-    const spDelta = computeSandPTpsaDelta(mol, RDKit);
+    const spDelta = computeSandPTpsaDelta(mol, RDKit, smiles);
 
     mol.delete();
 

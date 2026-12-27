@@ -47,12 +47,31 @@ export default function LandingPage({
   onLoadFlagship,
   onOpenParetoADMET,
 }: LandingPageProps) {
+  const preloadWorkspace = () => {
+    void import('../data/flagship_egfr');
+    void import('./views/ParetoView');
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(preloadWorkspace, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
   const [heroIdx, setHeroIdx] = useState(0);
   const [fading, setFading] = useState(false);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    HERO_SMILES.forEach((s) => { void fetchConformer(s); });
+    let cancelled = false;
+    async function prefetch() {
+      await fetchConformer(HERO_SMILES[0]);
+      for (const smi of HERO_SMILES.slice(1)) {
+        if (cancelled) return;
+        await fetchConformer(smi);
+      }
+    }
+    void prefetch();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -104,6 +123,8 @@ export default function LandingPage({
         <div className="flex items-center justify-center mt-5">
           <button
             type="button"
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
             onClick={() => (onLoadFlagship ? onLoadFlagship() : onLoadExample?.('kinase'))}
             className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-lg bg-[var(--text-heading)] text-[var(--bg)] hover:opacity-90 text-[13px] font-medium transition-opacity"
           >

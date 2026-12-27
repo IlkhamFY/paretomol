@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Pause, Play, Layers } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { isStrictOfflineMode } from '../utils/privacy';
-import type { Mol3DViewerHandle } from '../utils/rdkitTypes';
+import type { Mol3DNamespace, Mol3DViewerHandle } from '../utils/rdkitTypes';
 import { fetchConformer, peekConformer } from '../utils/conformerCache';
+import { waitFor3Dmol } from '../utils/cdnReady';
 
 type StyleMode = 'ballstick' | 'stick' | 'sphere';
 
@@ -103,40 +104,46 @@ export default function Mol3DViewer({
   }, []);
 
   useEffect(() => {
-    if (!containerRef.current || !smiles || !allowFetch) return;
+    const el = containerRef.current;
+    return () => {
+      if (viewerRef.current) {
+        try { viewerRef.current.clear(); } catch { /* viewer already disposed */ }
+        viewerRef.current = null;
+      }
+      if (el) el.innerHTML = '';
+    };
+  }, [frameless]);
 
-    const dm = window.$3Dmol;
-    if (!dm) {
-      Promise.resolve().then(() => {
-        setStatus('error');
-        setErrorMsg('3Dmol not loaded');
-      });
-      return;
-    }
+  useEffect(() => {
+    if (!containerRef.current || !smiles || !allowFetch) return;
 
     let cancelled = false;
 
-    function render(sdfData: string, mol3d: Mol3DViewerHandle['addModel'] extends never ? never : typeof dm) {
-      if (!containerRef.current || !mol3d) return;
-      if (viewerRef.current) {
-        try { viewerRef.current.clear(); } catch { /* viewer already disposed */ }
-      }
-      containerRef.current.innerHTML = '';
+    function render(sdfData: string, mol3d: Mol3DNamespace) {
+      if (!containerRef.current) return;
 
       try {
         const bgVar = frameless ? '--bg' : '--bg-deep';
-        const viewer = mol3d.createViewer(containerRef.current, {
-          backgroundColor: getComputedStyle(document.documentElement).getPropertyValue(bgVar).trim(),
-          backgroundAlpha: frameless ? 0 : 1,
-          antialias: true,
-        });
+        const bgColor = getComputedStyle(document.documentElement).getPropertyValue(bgVar).trim();
+        let viewer = viewerRef.current;
+        if (viewer) {
+          viewer.clear();
+          viewer.setBackgroundColor(bgColor, frameless ? 0 : 1);
+        } else {
+          containerRef.current.innerHTML = '';
+          viewer = mol3d.createViewer(containerRef.current, {
+            backgroundColor: bgColor,
+            backgroundAlpha: frameless ? 0 : 1,
+            antialias: true,
+          });
+          viewerRef.current = viewer;
+        }
         viewer.addModel(sdfData, 'sdf');
         applyMolStyle(viewer, styleModeRef.current);
         viewer.zoomTo();
         viewer.spin('y', 1);
         viewer.render();
 
-        viewerRef.current = viewer;
         setSpinning(true);
         setStatus('ready');
       } catch {
@@ -152,6 +159,17 @@ export default function Mol3DViewer({
       setErrorMsg('');
       if (!cached) setStatus('loading');
 
+      let mol3d: Mol3DNamespace;
+      try {
+        mol3d = window.$3Dmol ?? (await waitFor3Dmol());
+      } catch {
+        if (cancelled) return;
+        setStatus('error');
+        setErrorMsg('3Dmol not loaded');
+        return;
+      }
+      if (cancelled) return;
+
       const conformer = cached ?? (await fetchConformer(smiles));
       if (cancelled) return;
       if (!conformer) {
@@ -160,17 +178,13 @@ export default function Mol3DViewer({
         return;
       }
       setIs3D(conformer.is3D);
-      render(conformer.sdf, dm);
+      render(conformer.sdf, mol3d);
     }
 
     void load();
 
     return () => {
       cancelled = true;
-      if (viewerRef.current) {
-        try { viewerRef.current.clear(); } catch { /* viewer already disposed */ }
-        viewerRef.current = null;
-      }
     };
   }, [smiles, allowFetch, frameless]);
 
