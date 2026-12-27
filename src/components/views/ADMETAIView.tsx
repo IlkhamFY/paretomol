@@ -21,16 +21,29 @@ import {
 import AdmetTierModal from '../AdmetTierModal';
 import { getTierState, clearPersonalSpace, setLocalDetected, getActiveEndpoint, type TierState } from '../../utils/admetTiers';
 import {
+  ADMET_AI_NOTE,
+  categoriesForKeys,
   getAdmetBackend,
   getKermtEndpoint,
-  KERMT_BACKBONE_MESSAGE,
-  KERMT_BACKBONE_REPO,
+  heatmapEndpointsForSources,
+  PARETOADMET_HYBRID_NOTE,
+  PARETOADMET_ORAL_NOTE,
+  presentRadarKeys,
   propertyKeysForDisplay,
+  restoreCachedPredictions,
   setAdmetBackend,
   setKermtEndpoint,
+  shouldShowRadar,
+  sourceLabel,
+  sourcesForSingleBackend,
+  summarizeRisk,
+  usesAdmetAI,
+  writePredictionCache,
   type AdmetBackendId,
+  type PredictionSource,
+  type SourceMap,
 } from '../../utils/admetBackend';
-import { checkKermtHealth, predictWithKermt } from '../../utils/kermt';
+import { checkHybridHealth, checkKermtHealth, predictHybrid, predictWithKermt } from '../../utils/kermt';
 
 type Category = 'all' | 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity';
 type ApiStatus = 'idle' | 'checking' | 'connected' | 'error';
@@ -39,8 +52,16 @@ type ApiStatus = 'idle' | 'checking' | 'connected' | 'error';
 // Radar chart — 8 key ADMET endpoints
 // ---------------------------------------------------------------------------
 
-const RADAR_KEYS = ['hERG', 'AMES', 'DILI', 'ClinTox', 'HIA_Hou', 'BBB_Martins', 'Lipophilicity_AstraZeneca', 'Solubility_AqSolDB'] as const;
-const RADAR_LABELS = ['hERG', 'Ames', 'DILI', 'ClinTox', 'HIA', 'BBB', 'Lipo', 'Solub'];
+const RADAR_LABELS: Record<string, string> = {
+  hERG: 'hERG',
+  AMES: 'Ames',
+  DILI: 'DILI',
+  ClinTox: 'ClinTox',
+  HIA_Hou: 'HIA',
+  BBB_Martins: 'BBB',
+  Lipophilicity_AstraZeneca: 'Lipo',
+  Solubility_AqSolDB: 'Solub',
+};
 
 /**
  * Normalise a radar value to [0, 1].
@@ -67,6 +88,7 @@ interface RadarChartProps {
 const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChartProps) {
   const { themeVersion } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const radarKeys = presentRadarKeys(pred);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -79,7 +101,8 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
     const cx = W / 2;
     const cy = H / 2;
     const R = Math.min(cx, cy) - 36;
-    const n = RADAR_KEYS.length;
+    const n = radarKeys.length;
+    if (n < 3) return;
 
     ctx.clearRect(0, 0, W, H);
     const isDark = document.documentElement.classList.contains('dark');
@@ -120,10 +143,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
     }
 
     // Compute normalised values
-    const vals = RADAR_KEYS.map(k => {
-      const raw = pred[k];
-      return raw !== undefined ? normaliseRadar(k, raw) : 0;
-    });
+    const vals = radarKeys.map(k => normaliseRadar(k, pred[k] as number));
 
     // Safety-aware fill: for each point, determine if it's "concerning"
     // Safety keys (safeDir === 'low'): higher value = more concern
@@ -148,7 +168,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
 
     // Red overlay for concerning values (safety endpoints > 0.5)
     const concernPts = vals.map((v, i) => {
-      const key = RADAR_KEYS[i];
+      const key = radarKeys[i];
       let isConcern: boolean;
       if (safetyKeys.has(key)) {
         isConcern = v > 0.5;
@@ -164,14 +184,14 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
 
     // Only draw red overlay if at least one concern point is non-zero
     if (concernPts.some((_p, i) => {
-      const key = RADAR_KEYS[i];
+      const key = radarKeys[i];
       if (safetyKeys.has(key)) return vals[i] > 0.5;
       if (key === 'HIA_Hou') return vals[i] < 0.5;
       return false;
     })) {
       ctx.beginPath();
       concernPts.forEach((p, i) => {
-        const key = RADAR_KEYS[i];
+        const key = radarKeys[i];
         const isConcern = safetyKeys.has(key) ? vals[i] > 0.5 : key === 'HIA_Hou' ? vals[i] < 0.5 : false;
         if (i === 0) {
           ctx.moveTo(isConcern ? p.x : pts[i].x, isConcern ? p.y : pts[i].y);
@@ -189,7 +209,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
 
     // Dots at each vertex
     pts.forEach((p, i) => {
-      const key = RADAR_KEYS[i];
+      const key = radarKeys[i];
       const v = vals[i];
       const isConcern = safetyKeys.has(key) ? v > 0.5 : key === 'HIA_Hou' ? v < 0.5 : false;
       ctx.beginPath();
@@ -202,7 +222,8 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    RADAR_LABELS.forEach((label, i) => {
+    radarKeys.forEach((key, i) => {
+      const label = RADAR_LABELS[key] ?? key;
       const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
       const labelR = R + 22;
       const lx = cx + labelR * Math.cos(angle);
@@ -210,7 +231,7 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred }: RadarChart
       ctx.fillStyle = isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.65)';
       ctx.fillText(label, lx, ly);
     });
-  }, [pred, themeVersion]);
+  }, [pred, radarKeys, themeVersion]);
 
   return (
     <canvas
@@ -234,7 +255,6 @@ const RISK_THRESHOLD = 0.5;
 
 /** Structural alert flag keys returned by the ADMET-AI API (boolean 0/1) */
 const ALERT_KEYS = ['PAINS_alert', 'BRENK_alert', 'NIH_alert'] as const;
-type AlertKey = typeof ALERT_KEYS[number];
 
 const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -263,8 +283,23 @@ const HEATMAP_ENDPOINTS = [
   { key: 'Pgp_Broccatelli', label: 'Pgp Inhibitor' },
 ] as const;
 
-function AtomHeatmapPanel({ smiles, pred }: { smiles: string; pred: Record<string, number> }) {
-  const [selectedEndpoint, setSelectedEndpoint] = useState<string>('hERG');
+function SourceBadge({ source }: { source: PredictionSource }) {
+  const pareto = source === 'paretoadmet';
+  return (
+    <span
+      className={`inline-flex items-center px-1 py-px rounded text-[8px] font-medium tracking-wide ${
+        pareto
+          ? 'text-[#9DB8A5] bg-[#5F7367]/15 border border-[#5F7367]/25'
+          : 'text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)]'
+      }`}
+    >
+      {sourceLabel(source)}
+    </span>
+  );
+}
+
+function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: Record<string, number>; endpoints: readonly { key: string; label: string }[] }) {
+  const [selectedEndpoint, setSelectedEndpoint] = useState<string>(endpoints[0]?.key ?? 'hERG');
   const [attribution, setAttribution] = useState<AtomAttribution | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -275,7 +310,10 @@ function AtomHeatmapPanel({ smiles, pred }: { smiles: string; pred: Record<strin
     setAttribution(null);
     setError(null);
     setLoading(false);
-  }, [smiles]);
+    if (endpoints.length > 0 && !endpoints.some(ep => ep.key === selectedEndpoint)) {
+      setSelectedEndpoint(endpoints[0].key);
+    }
+  }, [smiles, endpoints, selectedEndpoint]);
 
   const handleFetch = useCallback(async () => {
     setLoading(true);
@@ -305,7 +343,7 @@ function AtomHeatmapPanel({ smiles, pred }: { smiles: string; pred: Record<strin
         className="w-full flex items-center justify-between px-3 py-2 hover:bg-[var(--surface)] transition-colors text-left"
       >
         <span className="text-[11px] font-medium text-[var(--text2)]">
-          Atom Attribution Heatmap
+          Atom attribution · ADMET-AI
         </span>
         <svg
           width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -324,7 +362,7 @@ function AtomHeatmapPanel({ smiles, pred }: { smiles: string; pred: Record<strin
               onChange={e => { setSelectedEndpoint(e.target.value); setAttribution(null); }}
               className="flex-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 py-1.5 text-[11px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             >
-              {HEATMAP_ENDPOINTS.map(ep => (
+              {endpoints.map(ep => (
                 <option key={ep.key} value={ep.key}>{ep.label}</option>
               ))}
             </select>
@@ -378,7 +416,7 @@ function AtomHeatmapPanel({ smiles, pred }: { smiles: string; pred: Record<strin
                 </div>
               </div>
               <p className="text-[10px] text-[var(--text2)]/60 text-center">
-                Atom masking perturbation. Shows which atoms drive the {endpointMeta?.label ?? selectedEndpoint} prediction.
+                ADMET-AI atom-masking perturbation. Shows which atoms drive the {endpointMeta?.label ?? selectedEndpoint} ADMET-AI prediction.
               </p>
             </div>
           )}
@@ -421,45 +459,40 @@ function distinctAlerts(hits: AlertHit[]): { ruleSet: string; name: string; atom
   return Array.from(map.values()).map(e => ({ ruleSet: e.ruleSet, name: e.name, atoms: [...e.atoms], bonds: [...e.bonds] }));
 }
 
-function StructuralAlertsPanel({ molecules, structuralAlerts }: {
-  molecules: Molecule[];
-  structuralAlerts: Map<string, Record<AlertKey, boolean>>;
-}) {
+function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
   useTheme(); // re-render depictions on theme change
   const [expanded, setExpanded] = useState(false); // collapsed by default
   const [hits, setHits] = useState<Map<string, AlertHit[]>>(new Map());
-  const [completedAlertKey, setCompletedAlertKey] = useState('');
+  const [completedScanKey, setCompletedScanKey] = useState('');
   const [zoom, setZoom] = useState<{ mol: Molecule; hits: AlertHit[] } | null>(null);
   const [zoomAlert, setZoomAlert] = useState<number | null>(null); // index into distinct alerts; null = all
   const closeZoom = useCallback(() => { setZoom(null); setZoomAlert(null); }, []);
 
+  const scanKey = molecules.map(m => m.smiles).join('|');
+  const detecting = scanKey !== '' && completedScanKey !== scanKey;
+  const scanned = scanKey !== '' && completedScanKey === scanKey;
+
   const flagged = useMemo(() =>
-    molecules.filter(mol => {
-      const a = structuralAlerts.get(mol.smiles);
-      return a && (a.PAINS_alert || a.BRENK_alert || a.NIH_alert);
-    }),
-    [molecules, structuralAlerts]
+    molecules.filter(mol => (hits.get(mol.smiles) ?? []).length > 0),
+    [molecules, hits]
   );
 
-  const alertRunKey = expanded && flagged.length > 0 ? flagged.map((m) => m.smiles).join('|') : '';
-  const detecting = alertRunKey !== '' && completedAlertKey !== alertRunKey;
-
-  // Localize the offending fragments client-side (RDKit SMARTS) when expanded.
+  // Scan every molecule with RDKit SMARTS. Independent of the prediction backend.
   useEffect(() => {
-    if (!alertRunKey) return;
+    if (!scanKey) return;
     let cancelled = false;
     (async () => {
       const map = new Map<string, AlertHit[]>();
-      for (const mol of flagged) {
+      for (const mol of molecules) {
         if (cancelled) return;
         try { map.set(mol.smiles, await detectStructuralAlerts(mol.smiles)); }
         catch { map.set(mol.smiles, []); }
-        if (!cancelled) setHits(new Map(map)); // progressive reveal
+        if (!cancelled) setHits(new Map(map));
       }
-      if (!cancelled) setCompletedAlertKey(alertRunKey);
+      if (!cancelled) setCompletedScanKey(scanKey);
     })();
     return () => { cancelled = true; };
-  }, [alertRunKey, flagged]);
+  }, [scanKey, molecules]);
 
   // Close the zoom overlay on Escape.
   useEffect(() => {
@@ -469,10 +502,18 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [zoom, closeZoom]);
 
+  if (!scanned) {
+    return (
+      <div className="flex items-center gap-2 px-3 py-2 bg-[var(--surface)] border border-[var(--border-5)] rounded text-[12px] text-[var(--text2)]">
+        Scanning RDKit structural alerts…
+      </div>
+    );
+  }
+
   if (flagged.length === 0) {
     return (
       <div className="flex items-center gap-2 px-3 py-2 bg-[#22c55e]/5 border border-[#22c55e]/20 rounded text-[12px] text-[#22c55e]">
-        No structural alerts (PAINS / Brenk / NIH) detected.
+        No RDKit structural alerts (PAINS / Brenk / NIH) detected.
       </div>
     );
   }
@@ -492,7 +533,7 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
           className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--surface)] transition-colors text-left"
         >
           <span className="text-[11px] font-medium text-[var(--text2)]">
-            Structural alerts · {flagged.length} molecule{flagged.length !== 1 ? 's' : ''} flagged
+            RDKit structural alerts · {flagged.length} molecule{flagged.length !== 1 ? 's' : ''} flagged
             {expanded && detecting && <span className="text-[var(--text2)]/50"> · localizing fragments…</span>}
           </span>
           <svg
@@ -554,7 +595,7 @@ function StructuralAlertsPanel({ molecules, structuralAlerts }: {
               })}
             </div>
             <p className="text-[10px] text-[var(--text2)]/50 leading-relaxed">
-              Highlighted atoms mark the matched substructure — click a molecule to enlarge it and isolate each alert. PAINS: pan-assay interference; Brenk: reactive/undesirable groups; NIH: assay-interference / reactivity. Alert SMARTS from RDKit's FilterCatalog, matched client-side.
+              RDKit FilterCatalog alerts matched client-side. Highlighted atoms mark the matched substructure — click a molecule to enlarge it and isolate each alert. PAINS: pan-assay interference; Brenk: reactive/undesirable groups; NIH: assay-interference / reactivity.
             </p>
           </div>
         )}
@@ -622,63 +663,68 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   const [showTierModal, setShowTierModal] = useState(false);
   const [backend, setBackend] = useState<AdmetBackendId>(getAdmetBackend);
   const [endpoint, setEndpoint] = useState(() => (
-    getAdmetBackend() === 'kermt' ? getKermtEndpoint() : getAdmetAIEndpoint()
+    getAdmetBackend() === 'paretoadmet' ? getKermtEndpoint() : getAdmetAIEndpoint()
   ));
+  const [paretoEndpoint, setParetoEndpoint] = useState(() => getKermtEndpoint());
   const [showConfig, setShowConfig] = useState(false);
   const [category, setCategory] = useState<Category>('all');
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
 
-  // Restore predictions from customProps if they already exist (survives tab switches)
-  const [predictions, setPredictions] = useState<Map<string, Record<string, number>>>(() => {
-    const restored = new Map<string, Record<string, number>>();
-    for (const mol of molecules) {
-      const vals: Record<string, number> = {};
-      let hasAny = false;
-      for (const key of PRIMARY_ADMET_KEYS) {
-        const v = mol.customProps[key];
-        if (typeof v === 'number') { vals[key] = v; hasAny = true; }
-      }
-      // Also restore structural alert keys
-      for (const ak of ALERT_KEYS) {
-        const v = mol.customProps[ak];
-        if (typeof v === 'number') vals[ak] = v;
-      }
-      if (hasAny) restored.set(mol.smiles, vals);
-    }
-    return restored;
-  });
+  const restoredCache = restoreCachedPredictions(molecules, getAdmetBackend());
 
-  const [structuralAlerts, setStructuralAlerts] = useState<Map<string, Record<AlertKey, boolean>>>(() => {
-    const restored = new Map<string, Record<AlertKey, boolean>>();
-    for (const mol of molecules) {
-      const alertVals = {} as Record<AlertKey, boolean>;
-      let hasAny = false;
-      for (const ak of ALERT_KEYS) {
-        const v = mol.customProps[ak];
-        if (typeof v === 'number') { alertVals[ak] = v === 1; hasAny = true; }
-      }
-      if (hasAny) restored.set(mol.smiles, alertVals);
-    }
-    return restored;
-  });
+  // Restore predictions only when the cached backend matches the current model.
+  const [predictions, setPredictions] = useState<Map<string, Record<string, number>>>(
+    () => restoredCache?.predictions ?? new Map(),
+  );
+  const [sources, setSources] = useState<Map<string, SourceMap>>(
+    () => restoredCache?.sources ?? new Map(),
+  );
 
   // Check health on mount; refresh tier state after to pick up detectLocalServer() result from App.tsx
   useEffect(() => {
-    if (backend === 'kermt' && !getKermtEndpoint()) {
+    if (backend === 'paretoadmet' && !getKermtEndpoint()) {
       setApiStatus('idle');
       return;
     }
     setApiStatus('checking');
-    const check = backend === 'kermt' ? checkKermtHealth : checkAdmetAIHealth;
+    if (backend === 'hybrid') {
+      checkHybridHealth().then(({ pareto, admet }) => {
+        setApiStatus(pareto || admet ? 'connected' : 'error');
+        setTierState(getTierState());
+        const next: string[] = [];
+        if (!pareto) next.push('ParetoADMET health check failed. Hybrid mode will show ADMET-AI values if that service responds.');
+        if (!admet) next.push('ADMET-AI health check failed. Hybrid mode will show ParetoADMET oral endpoints if that service responds.');
+        setWarnings(pareto && admet ? [] : next);
+      });
+      return;
+    }
+    const check = backend === 'paretoadmet' ? checkKermtHealth : checkAdmetAIHealth;
     check().then(ok => {
       setApiStatus(ok ? 'connected' : 'error');
       setTierState(getTierState());
     });
   }, [backend]);
 
-  // Filtered property keys. KERMT lists whatever the fine-tune returned.
+  const allKeys = useMemo(() => {
+    const rows = Array.from(predictions.values());
+    return propertyKeysForDisplay(backend, rows, 'all', PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META);
+  }, [backend, predictions]);
+
+  const visibleCategories = useMemo(() => {
+    const present = new Set(categoriesForKeys(allKeys, ADMET_AI_PROPERTY_META));
+    return CATEGORIES.filter(c => c.id === 'all' || present.has(c.id));
+  }, [allKeys]);
+
+  useEffect(() => {
+    if (category !== 'all' && !visibleCategories.some(c => c.id === category)) {
+      setCategory('all');
+    }
+  }, [category, visibleCategories]);
+
+  // Filtered property keys. ParetoADMET 4-oral lists whatever the fine-tune returned.
   const filteredKeys = useMemo(() => {
     const rows = Array.from(predictions.values());
     return propertyKeysForDisplay(backend, rows, category, PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META);
@@ -710,37 +756,54 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     try {
       const inputs = molecules.map(m => ({ name: m.name, smiles: m.smiles }));
       const onBatch = (done: number, total: number) => setProgress({ done, total });
-      const results = backend === 'kermt'
-        ? await predictWithKermt(inputs, onBatch)
-        : await predictWithAdmetAI(inputs, onBatch);
+      let results: Array<Record<string, number | string> & { name: string; smiles: string }>;
+      let sourceRows: SourceMap[];
+      if (backend === 'hybrid') {
+        const merged = await predictHybrid(inputs, onBatch);
+        results = merged.results;
+        sourceRows = merged.sources;
+        setWarnings(merged.warnings);
+      } else if (backend === 'paretoadmet') {
+        results = await predictWithKermt(inputs, onBatch);
+        sourceRows = sourcesForSingleBackend(results, 'paretoadmet');
+        setWarnings([]);
+      } else {
+        results = await predictWithAdmetAI(inputs, onBatch);
+        sourceRows = sourcesForSingleBackend(results, 'admet-ai');
+        setWarnings([]);
+      }
       const predMap = new Map<string, Record<string, number>>();
-      const alertMap = new Map<string, Record<AlertKey, boolean>>();
-      const acceptedKeys = backend === 'kermt'
+      const sourceMap = new Map<string, SourceMap>();
+      const cacheSources: Record<string, SourceMap> = {};
+      const acceptedKeys = backend === 'paretoadmet'
         ? null
         : new Set<string>(PRIMARY_ADMET_KEYS);
-      for (const r of results) {
+      results.forEach((r, i) => {
         const vals: Record<string, number> = {};
+        const src: SourceMap = { ...(sourceRows[i] ?? {}) };
         for (const [key, v] of Object.entries(r)) {
           if (key === 'name' || key === 'smiles') continue;
           if (acceptedKeys && !acceptedKeys.has(key) && !(ALERT_KEYS as readonly string[]).includes(key)) continue;
           if (typeof v === 'number') vals[key] = v;
         }
-        // ADMET-AI also returns structural-alert flags. KERMT fine-tunes do not,
+        // ADMET-AI also returns structural-alert flags. ParetoADMET fine-tunes do not,
         // and a missing flag must not become a stored 0.
-        if (backend !== 'kermt') {
-          const alertVals = {} as Record<AlertKey, boolean>;
+        if (usesAdmetAI(backend) && sourceRows[i]) {
           for (const ak of ALERT_KEYS) {
             const raw = r[ak];
+            if (raw === undefined) continue;
             const isAlert = raw === 1 || raw === '1' || raw === 'true';
-            alertVals[ak] = isAlert;
             vals[ak] = typeof raw === 'number' ? raw : (isAlert ? 1 : 0);
+            src[ak] = 'admet-ai';
           }
-          alertMap.set(r.smiles, alertVals);
         }
         predMap.set(r.smiles, vals);
-      }
+        sourceMap.set(r.smiles, src);
+        cacheSources[r.smiles] = src;
+      });
       setPredictions(predMap);
-      setStructuralAlerts(alertMap);
+      setSources(sourceMap);
+      writePredictionCache(backend, cacheSources);
       onPredictionsReady?.(predMap);
       setApiStatus('connected'); // mark as connected after successful prediction (e.g. Space woke up)
     } catch (e) {
@@ -754,17 +817,20 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     setAdmetBackend(id);
     setBackend(id);
     setError(null);
-    setEndpoint(id === 'kermt' ? getKermtEndpoint() : getAdmetAIEndpoint());
+    setEndpoint(id === 'paretoadmet' ? getKermtEndpoint() : getAdmetAIEndpoint());
+    setParetoEndpoint(getKermtEndpoint());
     setPredictions(new Map());
-    setStructuralAlerts(new Map());
+    setSources(new Map());
+    setWarnings([]);
     predictedForRef.current = null;
   }, []);
 
   const handleEndpointSave = useCallback((url: string) => {
     setEndpoint(url);
-    if (backend === 'kermt') {
-      // KERMT URL is stored on its own and must not clear the ADMET-AI tier or override.
+    if (backend === 'paretoadmet') {
+      // ParetoADMET URL is stored on its own and must not clear the ADMET-AI tier or override.
       setKermtEndpoint(url);
+      setParetoEndpoint(url);
       if (!url.trim()) {
         setApiStatus('idle');
         return;
@@ -877,10 +943,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             value={backend}
             onChange={e => handleBackendChange(e.target.value as AdmetBackendId)}
             className="px-2 py-1 bg-[var(--bg)] border border-[var(--border-10)] rounded text-[11px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
-            aria-label="ADMET model"
+            aria-label="ParetoADMET model"
           >
-            <option value="admet-ai">ADMET-AI (default)</option>
-            <option value="kermt">KERMT fine-tune</option>
+            <option value="hybrid">ParetoADMET (default)</option>
+            <option value="paretoadmet">ParetoADMET (4 oral)</option>
+            <option value="admet-ai">ADMET-AI</option>
           </select>
         </label>
         {statusBadge}
@@ -890,7 +957,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         >
           Configure endpoint
         </button>
-        {backend === 'admet-ai' && tierState.tier === 'shared' && (
+        {usesAdmetAI(backend) && tierState.tier === 'shared' && (
           <button
             onClick={() => setShowTierModal(true)}
             className="px-2 py-1 text-[10px] text-[#5F7367] border border-[#5F7367]/40 rounded hover:bg-[#5F7367]/10 transition-colors"
@@ -954,13 +1021,18 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {backend === 'kermt' && (
-        <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)] leading-relaxed space-y-1">
-          <p>
-            KERMT uses <span className="font-mono text-[11px] text-[var(--text)]">{KERMT_BACKBONE_REPO}</span>, a pretrained backbone.
-            ADMET-AI stays the default. KERMT calls the hosted Space by default. The URL field is an optional override for your own Space.
-          </p>
-          <p>{KERMT_BACKBONE_MESSAGE} The oral-profile fine-tune in <span className="font-mono text-[11px]">training/kermt-admet</span> attaches heads for HIA, BBB, Pgp, and bioavailability. When that checkpoint is mounted, the Space returns those four probabilities and they are folded into Pareto under those names.</p>
+      <div className="flex flex-wrap items-start gap-2 px-3 py-2 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)] leading-relaxed">
+        <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium tracking-wide uppercase bg-[#5F7367]/15 text-[#9DB8A5] border border-[#5F7367]/30">
+          {backend === 'admet-ai' ? 'ADMET-AI' : 'ParetoADMET'}
+        </span>
+        <p>
+          {backend === 'hybrid' ? PARETOADMET_HYBRID_NOTE : backend === 'paretoadmet' ? PARETOADMET_ORAL_NOTE : ADMET_AI_NOTE}
+        </p>
+      </div>
+
+      {warnings.length > 0 && (
+        <div className="px-3 py-2 bg-[#f59e0b]/5 border border-[#f59e0b]/20 rounded text-[11px] text-[#f59e0b] space-y-1">
+          {warnings.map(w => <p key={w}>{w}</p>)}
         </div>
       )}
 
@@ -968,15 +1040,40 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       {showConfig && (
         <div className="p-4 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg space-y-3">
           <div className="text-[11px] text-[var(--text2)] uppercase tracking-wider font-medium">Endpoint</div>
+          {backend === 'hybrid' && (
+            <div className="space-y-2">
+              <label className="block text-[11px] text-[var(--text2)]">
+                ParetoADMET Space
+                <div className="flex gap-2 mt-1">
+                  <input
+                    type="text"
+                    value={paretoEndpoint}
+                    onChange={e => setParetoEndpoint(e.target.value)}
+                    className="flex-1 px-3 py-1.5 bg-[var(--bg)] border border-[var(--border-10)] rounded text-[12px] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--accent)]"
+                  />
+                  <button
+                    onClick={() => {
+                      setKermtEndpoint(paretoEndpoint);
+                      setApiStatus('checking');
+                      checkHybridHealth().then(({ pareto, admet }) => setApiStatus(pareto || admet ? 'connected' : 'error'));
+                    }}
+                    className="px-3 py-1.5 bg-[#5F7367] text-white text-[11px] font-medium rounded hover:bg-[#6d8475]"
+                  >
+                    Save
+                  </button>
+                </div>
+              </label>
+            </div>
+          )}
           <div className="flex gap-2">
             <input
               type="text"
-              value={endpoint}
-              onChange={e => setEndpoint(e.target.value)}
+              value={backend === 'paretoadmet' ? paretoEndpoint : endpoint}
+              onChange={e => backend === 'paretoadmet' ? setParetoEndpoint(e.target.value) : setEndpoint(e.target.value)}
               className="flex-1 px-3 py-1.5 bg-[var(--bg)] border border-[var(--border-10)] rounded text-[12px] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--accent)]"
             />
             <button
-              onClick={() => handleEndpointSave(endpoint)}
+              onClick={() => handleEndpointSave(backend === 'paretoadmet' ? paretoEndpoint : endpoint)}
               className="px-3 py-1.5 bg-[#5F7367] text-white text-[11px] font-medium rounded hover:bg-[#6d8475]"
             >
               Save
@@ -984,11 +1081,13 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           </div>
           <div className="flex items-center justify-between">
             <p className="text-[11px] text-[var(--text2)] leading-relaxed">
-              {backend === 'kermt'
-                ? 'URL of a Space serving a fine-tuned KERMT checkpoint (POST /predict). Leave empty to make no request. This does not change the ADMET-AI endpoint.'
-                : 'Self-hosted ADMET-AI FastAPI service (Chemprop D-MPNN, TDC #1 benchmark).'}
+              {backend === 'paretoadmet'
+                ? 'URL of the ParetoADMET Space serving the fine-tuned oral checkpoint (POST /predict). Leave empty to make no request. This does not change the ADMET-AI endpoint.'
+                : backend === 'hybrid'
+                  ? 'ADMET-AI FastAPI service used to fill the remaining hybrid endpoints. The ParetoADMET URL above stays independent.'
+                  : 'Self-hosted ADMET-AI FastAPI service (Chemprop D-MPNN, TDC #1 benchmark).'}
             </p>
-            {backend === 'admet-ai' && tierState.tier !== 'shared' && (
+            {usesAdmetAI(backend) && tierState.tier !== 'shared' && (
               <button
                 onClick={handleResetToShared}
                 className="ml-3 shrink-0 text-[10px] text-[var(--text2)] hover:text-[#ef4444] transition-colors whitespace-nowrap"
@@ -1017,9 +1116,9 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {/* Category filter. KERMT oral-profile columns use the same TDC names, so the same categories apply. */}
+      {/* Category filter. Hide pills whose columns are absent for the current model. */}
       <div className="flex gap-1.5 flex-wrap">
-        {CATEGORIES.map(c => (
+        {visibleCategories.map(c => (
           <button
             key={c.id}
             onClick={() => setCategory(c.id)}
@@ -1034,8 +1133,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         ))}
       </div>
 
-      {/* Applicability domain — ADMET-AI training-range cue, not a KERMT domain */}
-      {backend === 'admet-ai' && predictions.size > 0 && <ApplicabilityDomain molecules={molecules} />}
+      {predictions.size > 0 && <ApplicabilityDomain molecules={molecules} />}
 
       {/* Risk summary — only the TDC safety endpoints this table actually contains */}
       {predictions.size > 0 && RISK_KEYS.some(rk => filteredKeys.includes(rk)) && (
@@ -1063,13 +1161,13 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       )}
 
       {/* Structural Alerts section — collapsible */}
-      {structuralAlerts.size > 0 && <StructuralAlertsPanel molecules={molecules} structuralAlerts={structuralAlerts} />}
+      {predictions.size > 0 && <StructuralAlertsPanel molecules={molecules} />}
 
       {/* Main table */}
       {predictions.size > 0 && (
         <div>
         {/* Color legend */}
-        {backend === 'admet-ai' && (
+        {(
         <div className="flex items-center gap-4 mb-2 text-[10px] text-[var(--text2)]">
           <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" /> Safe</span>
           <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#f59e0b]" /> Moderate risk</span>
@@ -1086,6 +1184,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 </th>
                 {filteredKeys.map(key => {
                   const meta = ADMET_AI_PROPERTY_META[key];
+                  const colSources = new Set<PredictionSource>();
+                  for (const src of sources.values()) {
+                    if (src[key]) colSources.add(src[key]);
+                  }
+                  const colSource = colSources.size === 1 ? [...colSources][0] : null;
                   return (
                     <th
                       key={key}
@@ -1093,7 +1196,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       style={{ color: meta ? getAdmetAICategoryColor(meta.category) : 'var(--text2)' }}
                       title={meta?.description}
                     >
-                      {meta?.label ?? key}
+                      <div>{meta?.label ?? key}</div>
+                      {colSource && (
+                        <div className="mt-0.5 flex justify-center normal-case tracking-normal">
+                          <SourceBadge source={colSource} />
+                        </div>
+                      )}
                     </th>
                   );
                 })}
@@ -1120,7 +1228,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                     <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-[var(--border-5)] whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5">
                         {mol.name}
-                        {backend === 'admet-ai' && !adDomain.inDomain && (
+                        {!adDomain.inDomain && (
                           <span
                             className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#f59e0b]/20 text-[#f59e0b] cursor-help"
                             title={`Outside applicability domain:\n${adDomain.warnings.join('\n')}`}
@@ -1138,7 +1246,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       const fmt = formatAdmetAIValue(key, v);
                       return (
                         <td key={key} className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]" style={{ color: fmt.color }}>
-                          {fmt.text}
+                          <div>{fmt.text}</div>
                         </td>
                       );
                     })}
@@ -1162,12 +1270,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           ) : apiStatus === 'checking' ? (
             <>
               <div className="w-4 h-4 border-2 border-[var(--text2)]/20 border-t-[var(--text2)]/60 rounded-full animate-spin" />
-              <span>Connecting to {backend === 'kermt' ? 'KERMT' : 'ADMET-AI'} endpoint...</span>
+              <span>Connecting to {backend === 'hybrid' ? 'ParetoADMET and ADMET-AI' : backend === 'paretoadmet' ? 'ParetoADMET' : 'ADMET-AI'}...</span>
             </>
-          ) : backend === 'kermt' && apiStatus === 'idle' ? (
-            <span>No KERMT endpoint is configured. Predictions stay on ADMET-AI until you save a fine-tuned Space URL.</span>
-          ) : backend === 'kermt' && apiStatus === 'error' ? (
-            <span>That KERMT URL did not report a healthy fine-tuned model. Embeddings are not shown as ADMET scores.</span>
+          ) : backend === 'paretoadmet' && apiStatus === 'idle' ? (
+            <span>No ParetoADMET endpoint is configured. Save a fine-tuned Space URL to run the four oral endpoints.</span>
+          ) : backend === 'paretoadmet' && apiStatus === 'error' ? (
+            <span>That ParetoADMET URL did not report a healthy fine-tuned model. Embeddings are not shown as ADMET scores.</span>
           ) : apiStatus === 'error' && tierState.tier === 'personal' ? (
             <>
               <span>Your Space is sleeping. Click to wake it up.</span>
@@ -1198,31 +1306,35 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
 
       {/* Selected molecule detail — slide-over drawer from right */}
       {selectedMol && selectedPred && (() => {
-        // Safety summary for radar
-        const safetyEndpoints: Array<{ key: string; label: string; value: number; concern: string }> = [];
-        const safetyRadarKeys = ['hERG', 'AMES', 'DILI', 'ClinTox'] as const;
+        const selectedSources = sources.get(selectedMol.smiles);
+        const risk = summarizeRisk(selectedPred);
         const safetyMsgs: Record<string, string> = {
           hERG: 'high cardiotoxicity risk',
           AMES: 'mutagenic',
           DILI: 'liver injury risk',
           ClinTox: 'clinical trial toxicity risk',
+          HIA_Hou: 'poor intestinal absorption',
         };
-        for (const k of safetyRadarKeys) {
-          const v = selectedPred[k];
-          if (v !== undefined && v > RISK_THRESHOLD) {
-            safetyEndpoints.push({ key: k, label: ADMET_AI_PROPERTY_META[k]?.label ?? k, value: v, concern: safetyMsgs[k] });
-          }
-        }
-        // HIA low absorption also a concern
-        const hiaV = selectedPred['HIA_Hou'];
-        if (hiaV !== undefined && hiaV < RISK_THRESHOLD) {
-          safetyEndpoints.push({ key: 'HIA_Hou', label: 'HIA', value: hiaV, concern: 'poor intestinal absorption' });
-        }
-        const riskLevel = safetyEndpoints.length === 0 ? 'Low risk' : safetyEndpoints.length <= 2 ? 'Moderate risk' : 'High risk';
-        const riskColor = safetyEndpoints.length === 0 ? '#22c55e' : safetyEndpoints.length <= 2 ? '#f59e0b' : '#ef4444';
+        const safetyEndpoints = risk.concerns.map(({ key, value }) => ({
+          key,
+          label: ADMET_AI_PROPERTY_META[key]?.label ?? key,
+          value,
+          concern: safetyMsgs[key] ?? 'flagged',
+        }));
+        const riskLevel = !risk.evaluatedToxicity
+          ? 'Toxicity not evaluated'
+          : risk.level === 'low' ? 'Low risk' : risk.level === 'moderate' ? 'Moderate risk' : 'High risk';
+        const riskColor = !risk.evaluatedToxicity
+          ? 'var(--text2)'
+          : risk.level === 'low' ? '#22c55e' : risk.level === 'moderate' ? '#f59e0b' : '#ef4444';
 
         const adDomain = checkApplicabilityDomain(selectedMol);
         const hasTdc = (PRIMARY_ADMET_KEYS as readonly string[]).some(k => selectedPred[k] !== undefined);
+        const showRadar = shouldShowRadar(selectedPred);
+        const heatmapKeys = usesAdmetAI(backend)
+          ? heatmapEndpointsForSources(selectedPred, selectedSources, HEATMAP_ENDPOINTS.map(ep => ep.key))
+          : [];
+        const heatmapEndpoints = HEATMAP_ENDPOINTS.filter(ep => heatmapKeys.includes(ep.key));
 
         return (
           <>
@@ -1238,7 +1350,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="text-[14px] font-semibold text-[var(--text)]">{selectedMol.name}</div>
-                {hasTdc && !adDomain.inDomain && (
+                {!adDomain.inDomain && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
                     Outside AD
                   </span>
@@ -1253,7 +1365,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             </div>
 
             {/* OOD warnings */}
-            {hasTdc && !adDomain.inDomain && (
+            {!adDomain.inDomain && (
               <div className="p-2.5 bg-[#f59e0b]/5 border border-[#f59e0b]/20 rounded text-[11px] text-[#f59e0b] space-y-1">
                 {adDomain.warnings.map(w => (
                   <div key={w} className="flex items-center gap-1.5"><span>•</span><span>{w}</span></div>
@@ -1272,7 +1384,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 <div className="text-[10px] font-mono text-[var(--text2)] text-center max-w-[180px] break-all leading-tight">{selectedMol.smiles.slice(0, 60)}{selectedMol.smiles.length > 60 ? '…' : ''}</div>
               </div>
 
-              {hasTdc && (
+              {showRadar && (
               <div className="flex flex-col items-center gap-2">
                 <div className="text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium">ADMET Safety Radar</div>
                 <ADMETRadarChart pred={selectedPred} />
@@ -1280,14 +1392,18 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
               )}
             </div>
 
-            {hasTdc && <AtomHeatmapPanel smiles={selectedMol.smiles} pred={selectedPred} />}
+            {heatmapEndpoints.length > 0 && (
+              <AtomHeatmapPanel smiles={selectedMol.smiles} pred={selectedPred} endpoints={heatmapEndpoints} />
+            )}
 
-            {hasTdc && (
+            {(
             <div className="p-3 bg-[var(--bg)] border border-[var(--border-5)] rounded-lg space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-[12px] font-semibold" style={{ color: riskColor }}>{riskLevel}</span>
                 <span className="text-[11px] text-[var(--text2)]">
-                  {safetyEndpoints.length === 0
+                  {!risk.evaluatedToxicity
+                    ? '— toxicity endpoints were not evaluated for this model'
+                    : safetyEndpoints.length === 0
                     ? '— no safety concerns flagged'
                     : `— ${safetyEndpoints.length} concern${safetyEndpoints.length > 1 ? 's' : ''} flagged`}
                 </span>
@@ -1329,7 +1445,10 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       const fmt = formatAdmetAIValue(key, v);
                       return (
                         <div key={key} className="p-2 bg-[var(--bg)] border border-[var(--border-5)] rounded">
-                          <div className="text-[10px] text-[var(--text2)] mb-1" title={meta?.description}>{meta?.label ?? key}</div>
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <div className="text-[10px] text-[var(--text2)]" title={meta?.description}>{meta?.label ?? key}</div>
+                            {selectedSources?.[key] && <SourceBadge source={selectedSources[key]} />}
+                          </div>
                           <div className="text-[13px] font-mono font-semibold" style={{ color: fmt.color }}>{fmt.text}</div>
                           {meta?.type === 'classification' && (
                             <div className="mt-1 h-1 bg-[var(--surface2)] rounded-full overflow-hidden">

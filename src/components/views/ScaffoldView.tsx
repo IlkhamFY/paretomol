@@ -743,7 +743,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" /> Safe</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#f59e0b]" /> Moderate</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#ef4444]" /> High risk</span>
-                <span className="text-[var(--text2)]/50 ml-1">Mean per scaffold. Computational (ADMET-AI D-MPNN).</span>
+                <span className="text-[var(--text2)]/50 ml-1">Mean per scaffold. Computational predictions.</span>
               </div>
             </div>
           )}
@@ -956,7 +956,7 @@ function ScaffoldView({ molecules, selectedMolIdx, setSelectedMolIdx }: Props) {
             ? `Two-tailed Mann-Whitney U, Bonferroni correction (${reports.length * availableEndpoints.length} tests). Liability: ≥80% above 0.5 AND corrected p < 0.05 (n≥3 only).`
             : hasAdmet ? 'Statistical tests require n≥3 per scaffold.' : ''
           }{' '}
-          {hasAdmet && 'All predictions computational (ADMET-AI D-MPNN).'}
+          {hasAdmet && 'All predictions are computational.'}
         </span>
       </div>
     </div>

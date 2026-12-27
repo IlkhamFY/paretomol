@@ -478,6 +478,11 @@ export default function App() {
       const pred = predictions.get(m.smiles) || predictions.get(m.name);
       if (!pred) return m;
       const newCustom = { ...m.customProps };
+      // Drop columns from a previous backend so a switch cannot leave stale scores.
+      for (const prev of admetPropNames) {
+        if (userSupplied.has(prev)) continue;
+        if (!(prev in pred)) delete newCustom[prev];
+      }
       for (const [k, v] of Object.entries(pred)) {
         if (BUILTIN_PROP_KEYS.has(k)) continue; // don't shadow built-in computed properties
         const key = userSupplied.has(k) ? `${k} (pred)` : k;
@@ -490,11 +495,11 @@ export default function App() {
     setAdmetPropNames(admetArr);
     // Merge ADMET keys into customPropNames (avoid duplicates)
     setCustomPropNames(prev => {
-      const merged = [...prev];
+      const kept = prev.filter(k => !admetPropNames.includes(k) || admetArr.includes(k) || userSupplied.has(k));
       for (const k of admetArr) {
-        if (!merged.includes(k)) merged.push(k);
+        if (!kept.includes(k)) kept.push(k);
       }
-      return merged;
+      return kept;
     });
     setMolecules(updated);
   };

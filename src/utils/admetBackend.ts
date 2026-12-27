@@ -1,21 +1,30 @@
 /**
  * ADMET prediction backends.
  *
- * `admet-ai` is the existing Chemprop D-MPNN Space (41 TDC endpoints) and
- * stays the default. `kermt` is opt-in and talks to a user-supplied Space
- * that serves a *fine-tuned* KERMT checkpoint.
+ * `hybrid` is the default: ParetoADMET (full fine-tune of NV-KERMT-70M-v2-1)
+ * leads on four oral endpoints, and ADMET-AI fills the remaining panel.
+ * `paretoadmet` queries only the oral-profile Space. `admet-ai` queries only
+ * the Chemprop D-MPNN Space.
  *
  * NVIDIA's released Contrastive KERMT weights (nvidia/NV-KERMT-70M-v2-1,
  * checkpoint kermt_contrastive_v2.1.pt) are a pretrained graph-transformer
  * backbone. The model card and the upstream `kermt-infer` skill both refuse
  * property prediction until task heads exist. This module never invents
  * endpoint numbers from embeddings.
+ *
+ * The live ParetoADMET Space currently serves four oral endpoints. The
+ * 22-endpoint ParetoADMET engine is not deployed on that Space.
  */
 
-export type AdmetBackendId = 'admet-ai' | 'kermt';
+import { PRIMARY_ADMET_KEYS } from './admetAI';
+
+export type AdmetBackendId = 'hybrid' | 'paretoadmet' | 'admet-ai';
+export type PredictionSource = 'paretoadmet' | 'admet-ai';
 
 export const ADMET_BACKEND_STORAGE_KEY = 'admet_backend';
 export const KERMT_ENDPOINT_STORAGE_KEY = 'kermt_endpoint';
+export const ADMET_CACHE_BACKEND_KEY = 'admet_cache_backend';
+export const ADMET_CACHE_SOURCES_KEY = 'admet_cache_sources';
 
 /** Live oral-profile Space. Used when `kermt_endpoint` is unset. Never the ADMET-AI URL. */
 export const KERMT_DEFAULT_ENDPOINT = 'https://ilkhamfy-peppareto-api.hf.space';
@@ -29,7 +38,7 @@ export const KERMT_BACKBONE_MESSAGE =
   'on a labeled dataset. ParetoMol does not turn embeddings into property scores.';
 
 /**
- * Oral Profile columns the `training/kermt-admet` pipeline fine-tunes.
+ * Oral Profile columns the live ParetoADMET Space fine-tunes.
  * Classification scores from that checkpoint are probabilities in [0, 1].
  * The mapper still accepts any other finite columns a checkpoint returns.
  */
@@ -40,10 +49,36 @@ export const KERMT_ORAL_PROFILE_TASKS = [
   'Bioavailability_Ma',
 ] as const;
 
+export const PARETOADMET_ORAL_TASKS = KERMT_ORAL_PROFILE_TASKS;
+
+const PARETOADMET_ORAL_SET = new Set<string>(PARETOADMET_ORAL_TASKS);
+
+/** ADMET-AI panel columns excluding make-ability scores added later. */
+export const ADMET_AI_PANEL_KEYS = PRIMARY_ADMET_KEYS.filter(
+  (k) => k !== 'RAScore' && k !== 'SCScore',
+);
+
+/** Hybrid fill count: ADMET-AI panel minus the four ParetoADMET oral tasks. */
+export const HYBRID_ADMET_AI_FILL_COUNT = ADMET_AI_PANEL_KEYS.filter(
+  (k) => !PARETOADMET_ORAL_SET.has(k),
+).length;
+
 export const KERMT_NO_ENDPOINT_MESSAGE =
-  'KERMT has no shared prediction endpoint. ' +
+  'ParetoADMET has no shared prediction endpoint. ' +
   KERMT_BACKBONE_MESSAGE +
-  ' Point the KERMT backend at a Space you fine-tuned yourself.';
+  ' Point the ParetoADMET backend at a Space that serves a fine-tuned checkpoint.';
+
+export const PARETOADMET_HYBRID_NOTE =
+  `ParetoADMET runs a full fine-tune of ${KERMT_BACKBONE_REPO} on four oral endpoints ` +
+  `(HIA, BBB, Pgp, bioavailability). Hybrid mode uses those scores and fills the other ` +
+  `${HYBRID_ADMET_AI_FILL_COUNT} endpoints from ADMET-AI until the 22-endpoint ParetoADMET Space launches.`;
+
+export const PARETOADMET_ORAL_NOTE =
+  `ParetoADMET runs a full fine-tune of ${KERMT_BACKBONE_REPO} on four oral endpoints ` +
+  `(HIA, BBB, Pgp, bioavailability). Other ADMET categories are not queried in this mode.`;
+
+export const ADMET_AI_NOTE =
+  'ADMET-AI (Chemprop D-MPNN) predicts the full TDC panel. Switch to ParetoADMET to use the fine-tuned oral endpoints.';
 
 const RESERVED_KEYS = new Set([
   'name',
@@ -57,6 +92,8 @@ const RESERVED_KEYS = new Set([
   'bond_from_bond',
 ]);
 
+const ALERT_KEYS = ['PAINS_alert', 'BRENK_alert', 'NIH_alert'] as const;
+
 export class KermtNoPropertyError extends Error {
   constructor(message: string) {
     super(message);
@@ -64,11 +101,34 @@ export class KermtNoPropertyError extends Error {
   }
 }
 
+export function isParetoAdmetOralKey(key: string): boolean {
+  return PARETOADMET_ORAL_SET.has(key);
+}
+
+export function usesParetoAdmet(backend: AdmetBackendId): boolean {
+  return backend === 'hybrid' || backend === 'paretoadmet';
+}
+
+export function usesAdmetAI(backend: AdmetBackendId): boolean {
+  return backend === 'hybrid' || backend === 'admet-ai';
+}
+
+export function sourceLabel(source: PredictionSource): string {
+  return source === 'paretoadmet' ? 'ParetoADMET' : 'ADMET-AI';
+}
+
+function normalizeBackend(raw: string | null): AdmetBackendId {
+  if (raw === 'admet-ai') return 'admet-ai';
+  if (raw === 'paretoadmet' || raw === 'kermt') return 'paretoadmet';
+  if (raw === 'hybrid') return 'hybrid';
+  return 'hybrid';
+}
+
 export function getAdmetBackend(): AdmetBackendId {
   try {
-    return localStorage.getItem(ADMET_BACKEND_STORAGE_KEY) === 'kermt' ? 'kermt' : 'admet-ai';
+    return normalizeBackend(localStorage.getItem(ADMET_BACKEND_STORAGE_KEY));
   } catch {
-    return 'admet-ai';
+    return 'hybrid';
   }
 }
 
@@ -79,7 +139,7 @@ export function setAdmetBackend(id: AdmetBackendId): void {
 }
 
 /**
- * Fine-tuned KERMT Space. A stored override wins, including an empty string
+ * Fine-tuned ParetoADMET Space. A stored override wins, including an empty string
  * (no request). Unset storage uses the live Space. Never the ADMET-AI URL.
  */
 export function getKermtEndpoint(): string {
@@ -106,7 +166,7 @@ export function clearKermtEndpoint(): void {
 
 /**
  * Body posted to either backend. Same shape as the existing ADMET-AI client
- * (`POST /predict` with `{ smiles, names }`) so a KERMT Space can be a sibling.
+ * (`POST /predict` with `{ smiles, names }`) so a ParetoADMET Space can be a sibling.
  */
 export function buildAdmetPredictBody(
   smiles: string[],
@@ -121,6 +181,16 @@ export interface MappedAdmetRow {
   [key: string]: number | string;
 }
 
+export type SourceMap = Record<string, PredictionSource>;
+
+export interface HybridMergeResult {
+  results: MappedAdmetRow[];
+  sources: SourceMap[];
+  paretoOk: boolean;
+  admetOk: boolean;
+  warnings: string[];
+}
+
 /**
  * Keep finite scalar endpoint columns. Drop embedding vectors and any
  * non-numeric field. Throw when the payload has no property columns, including
@@ -131,7 +201,7 @@ export function mapKermtPredictResponse(data: unknown): {
   properties: string[];
 } {
   if (!data || typeof data !== 'object') {
-    throw new KermtNoPropertyError('KERMT response was not a JSON object.');
+    throw new KermtNoPropertyError('ParetoADMET response was not a JSON object.');
   }
   const body = data as Record<string, unknown>;
   if (body.task_heads === false) {
@@ -141,7 +211,7 @@ export function mapKermtPredictResponse(data: unknown): {
     throw new KermtNoPropertyError(body.error);
   }
   if (!Array.isArray(body.results)) {
-    throw new KermtNoPropertyError('KERMT response is missing a results array.');
+    throw new KermtNoPropertyError('ParetoADMET response is missing a results array.');
   }
 
   const properties: string[] = [];
@@ -179,13 +249,119 @@ export function mapKermtPredictResponse(data: unknown): {
     throw new KermtNoPropertyError(
       sawEmbedding
         ? KERMT_BACKBONE_MESSAGE
-        : 'KERMT response contained no numeric endpoints.',
+        : 'ParetoADMET response contained no numeric endpoints.',
     );
   }
   return { results, properties };
 }
 
-/** Column order for the ADMET table. KERMT shows only keys the response actually returned. */
+function indexRows(rows: MappedAdmetRow[] | null | undefined): {
+  bySmiles: Map<string, MappedAdmetRow>;
+  list: MappedAdmetRow[];
+} {
+  const bySmiles = new Map<string, MappedAdmetRow>();
+  const list = rows ?? [];
+  for (const row of list) {
+    if (row.smiles) bySmiles.set(row.smiles, row);
+  }
+  return { bySmiles, list };
+}
+
+function rowFor(
+  mol: { name: string; smiles: string },
+  index: number,
+  indexed: { bySmiles: Map<string, MappedAdmetRow>; list: MappedAdmetRow[] },
+): MappedAdmetRow | undefined {
+  return indexed.bySmiles.get(mol.smiles) ?? indexed.list[index];
+}
+
+function numericEntries(row: MappedAdmetRow | undefined): Array<[string, number]> {
+  if (!row) return [];
+  const out: Array<[string, number]> = [];
+  for (const [key, value] of Object.entries(row)) {
+    if (key === 'name' || key === 'smiles') continue;
+    if (typeof value === 'number' && Number.isFinite(value)) out.push([key, value]);
+  }
+  return out;
+}
+
+/**
+ * Merge parallel ParetoADMET and ADMET-AI payloads.
+ * ParetoADMET leads on its four oral endpoints. ADMET-AI fills every other
+ * numeric column. A failed backend is omitted rather than invented.
+ */
+export function mergeHybridPredictions(
+  molecules: { name: string; smiles: string }[],
+  paretoRows: MappedAdmetRow[] | null,
+  admetRows: MappedAdmetRow[] | null,
+  errors: { pareto?: string | null; admet?: string | null } = {},
+): HybridMergeResult {
+  const paretoOk = Array.isArray(paretoRows) && paretoRows.length > 0;
+  const admetOk = Array.isArray(admetRows) && admetRows.length > 0;
+  const warnings: string[] = [];
+  if (!paretoOk) {
+    warnings.push(
+      errors.pareto
+        ? `ParetoADMET was unavailable (${errors.pareto}). Oral endpoints fall back to ADMET-AI when that service returned them.`
+        : 'ParetoADMET was unavailable. Oral endpoints fall back to ADMET-AI when that service returned them.',
+    );
+  }
+  if (!admetOk) {
+    warnings.push(
+      errors.admet
+        ? `ADMET-AI was unavailable (${errors.admet}). Only ParetoADMET oral endpoints are shown.`
+        : 'ADMET-AI was unavailable. Only ParetoADMET oral endpoints are shown.',
+    );
+  }
+  if (!paretoOk && !admetOk) {
+    throw new Error(warnings.join(' '));
+  }
+
+  const pareto = indexRows(paretoOk ? paretoRows : null);
+  const admet = indexRows(admetOk ? admetRows : null);
+  const results: MappedAdmetRow[] = [];
+  const sources: SourceMap[] = [];
+
+  molecules.forEach((mol, index) => {
+    const out: MappedAdmetRow = { name: mol.name, smiles: mol.smiles };
+    const src: SourceMap = {};
+    const admetRow = rowFor(mol, index, admet);
+    const paretoRow = rowFor(mol, index, pareto);
+
+    for (const [key, value] of numericEntries(admetRow)) {
+      out[key] = value;
+      src[key] = 'admet-ai';
+    }
+    for (const [key, value] of numericEntries(paretoRow)) {
+      if (!PARETOADMET_ORAL_SET.has(key) && paretoOk && admetOk) {
+        // Hybrid keeps ParetoADMET on the four oral tasks only.
+        continue;
+      }
+      out[key] = value;
+      src[key] = 'paretoadmet';
+    }
+    results.push(out);
+    sources.push(src);
+  });
+
+  return { results, sources, paretoOk, admetOk, warnings };
+}
+
+export function sourcesForSingleBackend(
+  rows: MappedAdmetRow[],
+  source: PredictionSource,
+): SourceMap[] {
+  return rows.map((row) => {
+    const src: SourceMap = {};
+    for (const [key, value] of Object.entries(row)) {
+      if (key === 'name' || key === 'smiles') continue;
+      if (typeof value === 'number' && Number.isFinite(value)) src[key] = source;
+    }
+    return src;
+  });
+}
+
+/** Column order for the ADMET table. Hybrid leads with ParetoADMET oral keys. */
 export function propertyKeysForDisplay(
   backend: AdmetBackendId,
   rows: Array<Record<string, number>>,
@@ -193,22 +369,227 @@ export function propertyKeysForDisplay(
   admetKeys: readonly string[],
   meta: Record<string, { category: string } | undefined>,
 ): string[] {
-  if (backend !== 'kermt') {
-    if (category === 'all') return [...admetKeys];
-    return admetKeys.filter(k => meta[k]?.category === category);
-  }
-  const keys: string[] = [];
-  const seen = new Set<string>();
+  const present = new Set<string>();
   for (const row of rows) {
     for (const key of Object.keys(row)) {
-      if (seen.has(key)) continue;
-      const entry = meta[key];
-      if (category !== 'all') {
-        if (!entry || entry.category !== category) continue;
-      }
-      seen.add(key);
-      keys.push(key);
+      if ((ALERT_KEYS as readonly string[]).includes(key)) continue;
+      present.add(key);
     }
   }
+
+  let keys: string[];
+  if (backend === 'admet-ai') {
+    keys = category === 'all'
+      ? [...admetKeys]
+      : admetKeys.filter((k) => meta[k]?.category === category);
+  } else if (backend === 'hybrid') {
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    for (const key of PARETOADMET_ORAL_TASKS) {
+      if (!present.has(key)) continue;
+      ordered.push(key);
+      seen.add(key);
+    }
+    for (const key of admetKeys) {
+      if (!present.has(key) || seen.has(key)) continue;
+      ordered.push(key);
+      seen.add(key);
+    }
+    for (const key of present) {
+      if (seen.has(key)) continue;
+      ordered.push(key);
+      seen.add(key);
+    }
+    keys = category === 'all'
+      ? ordered
+      : ordered.filter((k) => meta[k]?.category === category);
+  } else {
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    for (const key of PARETOADMET_ORAL_TASKS) {
+      if (!present.has(key)) continue;
+      ordered.push(key);
+      seen.add(key);
+    }
+    for (const row of rows) {
+      for (const key of Object.keys(row)) {
+        if (seen.has(key) || (ALERT_KEYS as readonly string[]).includes(key)) continue;
+        seen.add(key);
+        ordered.push(key);
+      }
+    }
+    keys = category === 'all'
+      ? ordered
+      : ordered.filter((k) => {
+          const entry = meta[k];
+          return !!entry && entry.category === category;
+        });
+  }
   return keys;
+}
+
+export function categoriesForKeys(
+  keys: readonly string[],
+  meta: Record<string, { category: string } | undefined>,
+): string[] {
+  const cats = new Set<string>();
+  for (const key of keys) {
+    const category = meta[key]?.category;
+    if (category && category !== 'physicochemical') cats.add(category);
+  }
+  return ['absorption', 'distribution', 'metabolism', 'excretion', 'toxicity'].filter((c) => cats.has(c));
+}
+
+export const RADAR_ENDPOINT_KEYS = [
+  'hERG',
+  'AMES',
+  'DILI',
+  'ClinTox',
+  'HIA_Hou',
+  'BBB_Martins',
+  'Lipophilicity_AstraZeneca',
+  'Solubility_AqSolDB',
+] as const;
+
+export function presentRadarKeys(pred: Record<string, number | undefined>): string[] {
+  return RADAR_ENDPOINT_KEYS.filter((key) => {
+    const value = pred[key];
+    return typeof value === 'number' && Number.isFinite(value);
+  });
+}
+
+export function shouldShowRadar(pred: Record<string, number | undefined>): boolean {
+  return presentRadarKeys(pred).length >= 3;
+}
+
+export const RISK_ENDPOINT_KEYS = ['hERG', 'AMES', 'DILI', 'ClinTox'] as const;
+export const RISK_THRESHOLD = 0.5;
+
+export interface RiskReadout {
+  evaluatedToxicity: boolean;
+  concerns: Array<{ key: string; value: number }>;
+  level: 'unevaluated' | 'low' | 'moderate' | 'high';
+}
+
+/** Risk is computed only from endpoints that were actually predicted. */
+export function summarizeRisk(pred: Record<string, number | undefined>): RiskReadout {
+  const evaluated = RISK_ENDPOINT_KEYS.filter((key) => {
+    const value = pred[key];
+    return typeof value === 'number' && Number.isFinite(value);
+  });
+  const concerns: Array<{ key: string; value: number }> = [];
+  for (const key of evaluated) {
+    const value = pred[key] as number;
+    if (value > RISK_THRESHOLD) concerns.push({ key, value });
+  }
+  const hia = pred.HIA_Hou;
+  if (typeof hia === 'number' && Number.isFinite(hia) && hia < RISK_THRESHOLD) {
+    concerns.push({ key: 'HIA_Hou', value: hia });
+  }
+  if (evaluated.length === 0) {
+    return { evaluatedToxicity: false, concerns, level: 'unevaluated' };
+  }
+  const level = concerns.length === 0 ? 'low' : concerns.length <= 2 ? 'moderate' : 'high';
+  return { evaluatedToxicity: true, concerns, level };
+}
+
+export function heatmapEndpointsForSources(
+  pred: Record<string, number | undefined>,
+  sources: SourceMap | undefined,
+  candidates: readonly string[],
+): string[] {
+  return candidates.filter((key) => {
+    if (typeof pred[key] !== 'number') return false;
+    if (!sources) return true;
+    return sources[key] === 'admet-ai';
+  });
+}
+
+type CacheSources = Record<string, SourceMap>;
+
+export function readCacheBackend(): AdmetBackendId | null {
+  try {
+    const raw = localStorage.getItem(ADMET_CACHE_BACKEND_KEY);
+    if (!raw) return null;
+    return normalizeBackend(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function readCacheSources(): CacheSources | null {
+  try {
+    const raw = localStorage.getItem(ADMET_CACHE_SOURCES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as CacheSources;
+  } catch {
+    return null;
+  }
+}
+
+export function writePredictionCache(backend: AdmetBackendId, sourcesBySmiles: CacheSources): void {
+  try {
+    localStorage.setItem(ADMET_CACHE_BACKEND_KEY, backend);
+    localStorage.setItem(ADMET_CACHE_SOURCES_KEY, JSON.stringify(sourcesBySmiles));
+  } catch { /* storage unavailable */ }
+}
+
+export function clearPredictionCache(): void {
+  try {
+    localStorage.removeItem(ADMET_CACHE_BACKEND_KEY);
+    localStorage.removeItem(ADMET_CACHE_SOURCES_KEY);
+  } catch { /* storage unavailable */ }
+}
+
+export function cacheMatchesBackend(backend: AdmetBackendId): boolean {
+  return readCacheBackend() === backend;
+}
+
+const RESTORABLE_KEYS = new Set<string>([
+  ...PRIMARY_ADMET_KEYS,
+  ...ALERT_KEYS,
+]);
+
+/**
+ * Restore cached customProps only when they were written by the same backend.
+ * A backend switch followed by reload must not replay the previous model's scores.
+ */
+export function restoreCachedPredictions(
+  molecules: Array<{ smiles: string; customProps: Record<string, number> }>,
+  backend: AdmetBackendId,
+): { predictions: Map<string, Record<string, number>>; sources: Map<string, SourceMap> } | null {
+  if (!cacheMatchesBackend(backend)) return null;
+  const storedSources = readCacheSources();
+  const predictions = new Map<string, Record<string, number>>();
+  const sources = new Map<string, SourceMap>();
+
+  for (const mol of molecules) {
+    const vals: Record<string, number> = {};
+    const src: SourceMap = {};
+    const molSources = storedSources?.[mol.smiles];
+    let hasAny = false;
+    const keys = molSources ? Object.keys(molSources) : Object.keys(mol.customProps);
+    for (const key of keys) {
+      if (!RESTORABLE_KEYS.has(key) && !(molSources && key in molSources)) continue;
+      const value = mol.customProps[key];
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      if (backend === 'paretoadmet' && !molSources && !PARETOADMET_ORAL_SET.has(key) && !(ALERT_KEYS as readonly string[]).includes(key)) {
+        continue;
+      }
+      vals[key] = value;
+      if (molSources?.[key]) src[key] = molSources[key];
+      else if (backend === 'paretoadmet') src[key] = 'paretoadmet';
+      else if (backend === 'admet-ai') src[key] = 'admet-ai';
+      else src[key] = PARETOADMET_ORAL_SET.has(key) ? 'paretoadmet' : 'admet-ai';
+      if (!(ALERT_KEYS as readonly string[]).includes(key)) hasAny = true;
+    }
+    if (hasAny) {
+      predictions.set(mol.smiles, vals);
+      sources.set(mol.smiles, src);
+    }
+  }
+
+  return predictions.size > 0 ? { predictions, sources } : null;
 }

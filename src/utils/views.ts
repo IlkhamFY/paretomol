@@ -13,7 +13,7 @@ export interface ViewDef {
 
 export const VIEW_GROUPS: { id: ViewGroupId; label: string; defaultView: string }[] = [
   { id: 'explore', label: 'Explore', defaultView: 'pareto' },
-  { id: 'admet', label: 'ADMET', defaultView: 'admet-ai' },
+  { id: 'admet', label: 'ParetoADMET', defaultView: 'admet-ai' },
   { id: 'properties', label: 'Properties', defaultView: 'mpo' },
   { id: 'structure', label: 'Structure', defaultView: 'scaffolds' },
   { id: 'stats', label: 'Stats', defaultView: 'statistics' },
@@ -22,7 +22,7 @@ export const VIEW_GROUPS: { id: ViewGroupId; label: string; defaultView: string 
 /** Canonical view order (used by number keys and URL resolution). */
 export const VIEWS: ViewDef[] = [
   { id: 'pareto', label: 'Pareto', group: 'explore', hint: 'Trade-off scatter plots and the non-dominated front' },
-  { id: 'admet-ai', label: 'ADMET', group: 'admet', hint: '41 predicted endpoints across five categories' },
+  { id: 'admet-ai', label: 'ParetoADMET', group: 'admet', hint: 'Fine-tuned oral endpoints, with ADMET-AI filling the remaining panel in hybrid mode' },
   { id: 'egg', label: 'BOILED-Egg', group: 'admet', hint: 'Passive gut absorption and brain penetration' },
   { id: 'table', label: 'Table', group: 'explore', hint: 'Every descriptor, sortable, with formula columns' },
   { id: 'makeability', label: 'Make-ability', group: 'admet', hint: 'Synthetic difficulty, vendors and make-or-buy' },

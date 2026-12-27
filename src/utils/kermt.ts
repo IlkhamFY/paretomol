@@ -4,11 +4,14 @@ import {
   KERMT_NO_ENDPOINT_MESSAGE,
   KermtNoPropertyError,
   mapKermtPredictResponse,
+  mergeHybridPredictions,
+  type HybridMergeResult,
   type MappedAdmetRow,
 } from './admetBackend';
+import { checkAdmetAIHealth, predictWithAdmetAI, type AdmetAIResult } from './admetAI';
 
 /**
- * Optional KERMT client. Defaults to the live oral-profile Space. A stored
+ * ParetoADMET client. Defaults to the live oral-profile Space. A stored
  * override replaces it. The public NVIDIA checkpoint is not queried.
  */
 
@@ -24,6 +27,11 @@ export async function checkKermtHealth(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function checkHybridHealth(): Promise<{ pareto: boolean; admet: boolean }> {
+  const [pareto, admet] = await Promise.all([checkKermtHealth(), checkAdmetAIHealth()]);
+  return { pareto, admet };
 }
 
 export async function predictWithKermt(
@@ -54,7 +62,7 @@ export async function predictWithKermt(
 
     if (!res.ok) {
       const err = await res.text().catch(() => res.statusText);
-      let message = `KERMT API error ${res.status}: ${err.slice(0, 300)}`;
+      let message = `ParetoADMET API error ${res.status}: ${err.slice(0, 300)}`;
       try {
         const body = JSON.parse(err) as { error?: unknown };
         if (body && typeof body.error === 'string' && body.error.length > 0) {
@@ -78,4 +86,30 @@ export async function predictWithKermt(
   }
 
   return all;
+}
+
+function errorMessage(reason: unknown): string {
+  if (reason instanceof Error && reason.message) return reason.message;
+  return String(reason);
+}
+
+/** Query ParetoADMET and ADMET-AI together. One failed backend still yields a partial table. */
+export async function predictHybrid(
+  molecules: { name: string; smiles: string }[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<HybridMergeResult> {
+  const [paretoSettled, admetSettled] = await Promise.allSettled([
+    predictWithKermt(molecules, onProgress),
+    predictWithAdmetAI(molecules, onProgress),
+  ]);
+
+  const paretoRows = paretoSettled.status === 'fulfilled' ? paretoSettled.value : null;
+  const admetRows: MappedAdmetRow[] | null = admetSettled.status === 'fulfilled'
+    ? (admetSettled.value as AdmetAIResult[])
+    : null;
+
+  return mergeHybridPredictions(molecules, paretoRows, admetRows, {
+    pareto: paretoSettled.status === 'rejected' ? errorMessage(paretoSettled.reason) : null,
+    admet: admetSettled.status === 'rejected' ? errorMessage(admetSettled.reason) : null,
+  });
 }

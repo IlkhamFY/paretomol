@@ -61,7 +61,7 @@ Source: `results/summary_all22.csv` (ParetoADMET = `clean_3stream_meta`, Stream 
 ## Data
 
 - Predictions on Hugging Face: [ilkhamfy/paretoadmet-predictions](https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions)
-- Live app: [paretomol.com](https://paretomol.com). ParetoADMET is not yet deployed there; ADMET-AI remains the default backend.
+- Live app: [paretomol.com](https://paretomol.com). The workspace default is ParetoADMET hybrid mode: the live oral-profile Space serves four fine-tuned endpoints, and ADMET-AI fills the remaining panel. The 22-endpoint ParetoADMET engine is not served by that Space.
 - TDC ADMET benchmark data: [tdcommons.ai](https://tdcommons.ai)
 - Backbone: [nvidia/NV-KERMT-70M-v2-1](https://huggingface.co/nvidia/NV-KERMT-70M-v2-1)
 
