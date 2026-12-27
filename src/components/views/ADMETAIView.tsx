@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, detectStructuralAlerts, type AlertHit } from '../../utils/chem';
@@ -287,7 +288,7 @@ function SourceBadge({ source }: { source: PredictionSource }) {
   const pareto = source === 'paretoadmet';
   return (
     <span
-      className={`inline-flex items-center px-1 py-px rounded text-[8px] font-medium tracking-wide ${
+      className={`inline-flex items-center shrink-0 whitespace-nowrap px-1 py-px rounded text-[8px] font-medium tracking-wide ${
         pareto
           ? 'text-[#9DB8A5] bg-[#5F7367]/15 border border-[#5F7367]/25'
           : 'text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)]'
@@ -1336,15 +1337,15 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           : [];
         const heatmapEndpoints = HEATMAP_ENDPOINTS.filter(ep => heatmapKeys.includes(ep.key));
 
-        return (
+        return createPortal(
           <>
-          {/* Backdrop */}
+          {/* Backdrop covers the full viewport so Content overflow cannot leave an undimmed strip. */}
           <div
-            className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-[1px] z-40"
+            className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-[1px] z-[80]"
             onClick={() => setDrawerMolIdx(null)}
           />
           {/* Drawer */}
-          <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-50 bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl overflow-y-auto custom-scrollbar">
+          <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-[81] bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl overflow-y-auto custom-scrollbar">
           <div className="p-5 space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between">
@@ -1438,16 +1439,20 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                   >
                     {cat}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {catEntries.map(key => {
                       const v = selectedPred[key];
                       const meta = ADMET_AI_PROPERTY_META[key];
                       const fmt = formatAdmetAIValue(key, v);
                       return (
-                        <div key={key} className="p-2 bg-[var(--bg)] border border-[var(--border-5)] rounded">
-                          <div className="flex items-center justify-between gap-1 mb-1">
-                            <div className="text-[10px] text-[var(--text2)]" title={meta?.description}>{meta?.label ?? key}</div>
-                            {selectedSources?.[key] && <SourceBadge source={selectedSources[key]} />}
+                        <div key={key} className="p-2 bg-[var(--bg)] border border-[var(--border-5)] rounded min-w-0">
+                          <div className="mb-1 min-w-0">
+                            <div className="text-[10px] text-[var(--text2)] truncate" title={meta?.description}>{meta?.label ?? key}</div>
+                            {selectedSources?.[key] && (
+                              <div className="mt-0.5">
+                                <SourceBadge source={selectedSources[key]} />
+                              </div>
+                            )}
                           </div>
                           <div className="text-[13px] font-mono font-semibold" style={{ color: fmt.color }}>{fmt.text}</div>
                           {meta?.type === 'classification' && (
@@ -1473,7 +1478,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 <div className="text-[10px] uppercase tracking-wider font-medium mb-2 text-[var(--text2)]">
                   Fine-tune endpoints
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {Object.entries(selectedPred)
                     .filter(([key]) => !(ALERT_KEYS as readonly string[]).includes(key))
                     .map(([key, v]) => (
@@ -1487,7 +1492,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             )}
           </div>
           </div>
-          </>
+          </>,
+          document.body,
         );
       })()}
       {showTierModal && (

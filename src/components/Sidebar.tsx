@@ -1362,9 +1362,9 @@ function MoleculeCard({ molecule: m, isSelected, isHovered = false, isCompared, 
       onContextMenu={(e) => { e.preventDefault(); onToggleCompare(); }}
       className={`p-3 border rounded-xl transition-all duration-150 cursor-pointer ${
         isCompared
-          ? 'bg-[var(--selection-bg)] border-[var(--selection)]/45 border-l-2 border-l-[var(--selection)]'
+          ? 'bg-[var(--selection-bg)] border-[var(--selection)]/60'
           : isSelected
-            ? 'bg-[var(--surface2)]/75 border-[var(--border-20)] border-l-2 border-l-[var(--accent2)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_-6px_rgba(0,0,0,0.3)]'
+            ? 'bg-[var(--surface2)] border-[var(--accent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_-6px_rgba(0,0,0,0.3)]'
             : isHovered
               ? 'bg-[var(--surface2)]/50 border-[var(--border-10)]'
               : m.paretoRank === 1
