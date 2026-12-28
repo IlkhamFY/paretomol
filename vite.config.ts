@@ -47,6 +47,43 @@ export default defineConfig({
         }
       },
     },
+    {
+      name: 'self-host-rdkit',
+      configureServer(server) {
+        const rdkitDist = [
+          path.resolve(__dirname, 'node_modules/@rdkit/rdkit/dist'),
+          path.resolve(__dirname, 'packages/core/node_modules/@rdkit/rdkit/dist'),
+        ].find((dir) => fs.existsSync(path.join(dir, 'RDKit_minimal.wasm')))
+        if (!rdkitDist) return
+        server.middlewares.use('/rdkit', (req, res, next) => {
+          const reqPath = (req.url || '').split('?')[0]
+          if (reqPath !== '/RDKit_minimal.js' && reqPath !== '/RDKit_minimal.wasm') {
+            next()
+            return
+          }
+          const filePath = path.join(rdkitDist, reqPath.slice(1))
+          res.setHeader(
+            'Content-Type',
+            reqPath.endsWith('.wasm') ? 'application/wasm' : 'application/javascript; charset=utf-8',
+          )
+          fs.createReadStream(filePath).pipe(res)
+        })
+      },
+      closeBundle() {
+        const rdkitDist = [
+          path.resolve(__dirname, 'node_modules/@rdkit/rdkit/dist'),
+          path.resolve(__dirname, 'packages/core/node_modules/@rdkit/rdkit/dist'),
+        ].find((dir) => fs.existsSync(path.join(dir, 'RDKit_minimal.wasm')))
+        if (!rdkitDist) {
+          throw new Error('Could not locate @rdkit/rdkit/dist (RDKit_minimal.wasm). Run npm ci.')
+        }
+        const outRdkit = path.resolve(__dirname, 'dist/rdkit')
+        fs.mkdirSync(outRdkit, { recursive: true })
+        for (const file of ['RDKit_minimal.js', 'RDKit_minimal.wasm']) {
+          fs.writeFileSync(path.join(outRdkit, file), fs.readFileSync(path.join(rdkitDist, file)))
+        }
+      },
+    },
   ],
   base: '/',
   css: {

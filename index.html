@@ -44,16 +44,14 @@
       body { margin: 0; background-color: #141312; color: #E8E6E3; }
     </style>
     <!-- Preconnect to CDN and conformer origins -->
-    <link rel="preconnect" href="https://unpkg.com" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link rel="preconnect" href="https://pubchem.ncbi.nlm.nih.gov" crossorigin />
-    <!-- RDKit WASM -->
+    <!-- RDKit WASM (self-hosted from @rdkit/rdkit@2025.3.4-1.0.0) -->
     <script
       async
       id="rdkit-cdn-script"
-      src="https://unpkg.com/@rdkit/rdkit@2025.3.4-1.0.0/dist/RDKit_minimal.js"
+      src="/rdkit/RDKit_minimal.js"
       integrity="sha384-TH78XRTbtgxTRilQF/3YpyA5cjKY3LCy7PffYS7Za7DJe1mTGmb70BWYa6K03bH1"
-      crossorigin="anonymous"
     ></script>
     <!-- 3Dmol.js for interactive 3D molecular visualization -->
     <script
