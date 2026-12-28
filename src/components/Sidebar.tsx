@@ -662,11 +662,7 @@ export default function Sidebar({
           </button>
         </div>
       )}
-      <div className={`min-h-0 overflow-y-auto custom-scrollbar ${
-        molecules.length === 0
-          ? 'flex-1'
-          : `shrink-0 ${openTool || !inputCollapsed ? 'max-h-[46%]' : ''}`
-      }`}>
+      <div className="min-h-0 overflow-y-auto custom-scrollbar">
       {molecules.length > 0 && inputCollapsed ? (
         <button
           type="button"
@@ -1402,7 +1398,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
   return (
     <div
       ref={containerRef}
-      className="mt-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-4"
+      className="mt-3 flex-1 min-h-[180px] overflow-y-auto custom-scrollbar pb-4"
       onScroll={handleScroll}
     >
       <div style={{ paddingTop: topPad, paddingBottom: bottomPad }}>
