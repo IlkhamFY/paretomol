@@ -2,7 +2,7 @@
   "name": "@paretomol/cli",
   "version": "0.1.0",
   "description": "ParetoMol command line: rank molecules offline with RDKit.js and write a decision record.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "bin": { "paretomol": "./bin/paretomol.js" },
   "main": "./dist/rank.js",

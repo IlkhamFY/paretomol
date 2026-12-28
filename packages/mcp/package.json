@@ -2,7 +2,7 @@
   "name": "@paretomol/mcp",
   "version": "0.1.0",
   "description": "ParetoMol MCP server (stdio): score molecules, Pareto fronts, scoring profiles, trade-off readings, review links and claim checks for chemistry agents.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "mcpName": "io.github.IlkhamFY/paretomol",
   "bin": {

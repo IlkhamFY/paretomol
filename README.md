@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Multi-objective Pareto analysis of drug-like molecules. Local-first in your browser.</strong></p>
 
-<p align="center"><a href="https://paretomol.com"><img src="https://img.shields.io/badge/Live-paretomol.com-798F81?style=flat-square" alt="Live"></a>&nbsp;&nbsp;<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7E9A89?style=flat-square" alt="MIT"></a></p>
+<p align="center"><a href="https://paretomol.com"><img src="https://img.shields.io/badge/Live-paretomol.com-798F81?style=flat-square" alt="Live"></a>&nbsp;&nbsp;<a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-7E9A89?style=flat-square" alt="AGPL-3.0"></a></p>
 
 ---
 
@@ -25,7 +25,7 @@ All chemistry, descriptors, Pareto ranking, MPO scoring, MMP analysis, and analo
 
 Tested to 2,000 molecules. Full mobile support. Workspace packages live in `packages/@paretomol/{core,cli,mcp}`. Press `?` in the app for keyboard shortcuts.
 
-ParetoADMET v0.1 is the 22-endpoint TDC ADMET ensemble in [`paretoadmet/`](paretoadmet/). Training code, Slurm templates, and five-seed test predictions live there; the 81,895 test predictions are also on [Hugging Face](https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions).
+ParetoADMET v0.1 is the 22-endpoint TDC ADMET ensemble. The 81,895 five-seed test predictions are on [Hugging Face](https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions).
 
 ## Development
 
@@ -56,3 +56,12 @@ If you use ParetoMol, please cite:
 ```
 
 Paper: [Yabbarov & Vargas-Hernández, Digital Discovery 2026, 5, 4231-4247](https://doi.org/10.1039/d6dd00366d).
+
+## License
+
+ParetoMol on `main` is dual-licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only) and a separate [commercial license](COMMERCIAL_LICENSE.md).
+
+- Academic, personal, and open-source use is free under AGPL-3.0.
+- A commercial / enterprise license is available for private VPC, internal corporate, proprietary SaaS, or OEM use without AGPL-3.0 source-disclosure obligations. Contact ilkhamfy@gmail.com.
+
+The published *Digital Discovery* snapshot remains available under the MIT License at tag [`v1.0-paper-mit`](https://github.com/IlkhamFY/paretomol/tree/v1.0-paper-mit) (DOI [10.1039/d6dd00366d](https://doi.org/10.1039/d6dd00366d)).

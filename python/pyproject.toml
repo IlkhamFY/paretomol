@@ -7,12 +7,12 @@ name = "paretomol"
 version = "0.1.0"
 description = "Pareto ranking, scoring profiles and decision records for ParetoMol."
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
 requires-python = ">=3.9"
 authors = [{ name = "Ilkham Yabbarov", email = "ilkhamfy@gmail.com" }]
 keywords = ["chemistry", "pareto", "drug-discovery", "mpo"]
 classifiers = [
-  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: GNU Affero General Public License v3",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",

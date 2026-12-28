@@ -73,4 +73,4 @@ Look for issues tagged [`good first issue`](https://github.com/IlkhamFY/paretomo
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing, you agree that your contributions will be licensed under the [GNU Affero General Public License v3.0](LICENSE).

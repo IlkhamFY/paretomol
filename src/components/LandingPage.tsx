@@ -181,7 +181,7 @@ export default function LandingPage({
             rel="noopener noreferrer"
             className="whitespace-nowrap hover:text-[var(--text-heading)] transition-colors"
           >
-            MIT License
+            AGPL-3.0 License
           </a>
         </div>
       </div>
