@@ -7,7 +7,7 @@ interface ParetoADMETPageProps {
   onClose: () => void;
 }
 
-const CODE_URL = 'https://github.com/IlkhamFY/paretomol/tree/main/paretoadmet';
+const CODE_URL = 'https://github.com/IlkhamFY/paretomol';
 const HF_URL = 'https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions';
 
 export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
@@ -54,9 +54,8 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">v0.1 release · state-of-the-art TDC ADMET</p>
           <h1 className="sr-only">ParetoADMET</h1>
           <p className="text-[15px] md:text-[16px] text-[var(--text)] leading-relaxed max-w-2xl">
-            State-of-the-art three-stream ADMET prediction on the 22 Therapeutics Data Commons endpoints.
-            Fine-tuned NV-KERMT-70M, MapLight v2 gradient-boosted trees, and a frozen-KERMT residual MLP,
-            combined by an out-of-fold simplex meta-learner.
+            State-of-the-art multi-stream ensemble for ADMET prediction across 22 Therapeutics Data Commons endpoints,
+            evaluated over five Bemis-Murcko scaffold seeds.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-10">
@@ -66,13 +65,11 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           </div>
 
           <section className="mt-12">
-            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Ensemble</h2>
+            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Validation</h2>
             <p className="text-[13px] text-[var(--text2)] leading-relaxed max-w-2xl">
-              Stream 1 fine-tunes NV-KERMT-70M-v2-1 per endpoint. Stream 2 trains CatBoost and LightGBM
-              on MapLight v2 features plus out-of-fold KERMT embeddings. Stream 3 fits a residual MLP
-              on frozen KERMT embeddings with Bemis-Murcko scaffold cross-validation. Blend weights
-              and the prediction transform are chosen only on scaffold out-of-fold predictions.
-              No test label enters model or weight selection.
+              Combines complementary graph neural network and descriptor-based models using scaffold out-of-fold
+              meta-learning. Blend weights and calibration transforms are selected exclusively on out-of-fold
+              validation splits; no test label enters model or weight selection.
             </p>
           </section>
 
@@ -141,13 +138,13 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           </section>
 
           <section className="mt-12">
-            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Code and predictions</h2>
+            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] mb-3">Resources and predictions</h2>
             <ul className="space-y-2 text-[13px]">
               <li>
                 <a href={CODE_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--text)] underline underline-offset-2 hover:text-[var(--accent2)]">
-                  Code and scripts
+                  ParetoMol on GitHub
                 </a>
-                <span className="text-[var(--text2)]"> on GitHub</span>
+                <span className="text-[var(--text2)]"> (source repository)</span>
               </li>
               <li>
                 <a href={HF_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--text)] underline underline-offset-2 hover:text-[var(--accent2)]">
