@@ -89,19 +89,23 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
 
   return (
     <>
-      <div className="overflow-auto custom-scrollbar" style={{ maxHeight: 560 }}>
-        <table className="border-collapse" style={{ borderSpacing: 0 }}>
-          <thead className="sticky top-0 z-20 bg-[var(--surface)]">
+      <div className="overflow-auto custom-scrollbar relative" style={{ maxHeight: 560 }}>
+        <table className="border-separate" style={{ borderSpacing: 0 }}>
+          <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-30 bg-[var(--surface)]" style={{ width: labelWidth, minWidth: labelWidth }} />
+              <th
+                className="sticky left-0 top-0 z-30 border-b border-[var(--border-5)]"
+                style={{ width: labelWidth, minWidth: labelWidth, backgroundColor: '#1B1A18' }}
+              />
               {molecules.map((m, j) => (
                 <th
                   key={j}
-                  className="text-[var(--text2)] font-normal bg-[var(--surface)]"
+                  className="sticky top-0 z-20 text-[var(--text2)] font-normal border-b border-[var(--border-5)]"
                   style={{
                     width: cellSize, minWidth: cellSize, maxWidth: cellSize,
-                    fontSize: fontSize - 1, padding: '8px 1px 4px',
+                    fontSize: fontSize - 1, padding: '8px 1px 6px',
                     textAlign: 'center', verticalAlign: 'bottom',
+                    backgroundColor: '#1B1A18',
                   }}
                   title={m.name.replace(/_/g, ' ')}
                 >
@@ -114,8 +118,8 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
             {molecules.map((rowMol, i) => (
               <tr key={i}>
                 <td
-                  className="sticky left-0 z-10 bg-[var(--surface)] text-[var(--text2)] truncate text-right pr-2"
-                  style={{ fontSize, width: labelWidth, maxWidth: labelWidth }}
+                  className="sticky left-0 z-10 text-[var(--text2)] truncate text-right pr-2 border-r border-[var(--border-5)]"
+                  style={{ fontSize, width: labelWidth, maxWidth: labelWidth, backgroundColor: '#1B1A18' }}
                   title={rowMol.name.replace(/_/g, ' ')}
                 >
                   {rowMol.name.replace(/_/g, ' ')}

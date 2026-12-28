@@ -807,8 +807,17 @@ export default function App() {
     const toRanked = finalEntries.map((e) => e.rankedIdx);
     const toFiltered = new Map<number, number>();
     toRanked.forEach((ri, fi) => toFiltered.set(ri, fi));
+    const isFiltered = finalEntries.length !== rankedMolecules.length;
+    const remapped = isFiltered
+      ? finalEntries.map(({ mol }) => ({
+          ...mol,
+          dominatedBy: mol.dominatedBy
+            ?.map((ri) => toFiltered.get(ri))
+            .filter((fi): fi is number => fi !== undefined),
+        }))
+      : finalEntries.map((e) => e.mol);
     return {
-      filteredMolecules: finalEntries.map((e) => e.mol),
+      filteredMolecules: remapped,
       filteredToRankedIdx: toRanked,
       rankedToFilteredIdx: toFiltered,
     };
@@ -1070,6 +1079,7 @@ export default function App() {
             substructureInputRef={substructureInputRef}
             shortlist={shortlist}
             toggleShortlist={toggleShortlist}
+            matchedIdxSet={filteredMolecules.length < rankedMolecules.length ? new Set(filteredToRankedIdx) : null}
             onCheckPrices={handleFetchPrices}
             pricingLoading={pricingLoading}
             onEnrichBuyability={handleEnrichSingleBuyability}

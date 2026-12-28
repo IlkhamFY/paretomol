@@ -264,7 +264,15 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
                 grid: { color: 'rgba(255,255,255,0.10)' },
                 angleLines: { color: 'rgba(255,255,255,0.10)' },
                 pointLabels: { color: '#E4E2DE', font: { size: 13 } },
-                ticks: { color: 'rgba(255,255,255,0.58)', backdropColor: 'transparent', stepSize: 0.25, maxTicksLimit: 5, display: true },
+                ticks: {
+                  z: 10,
+                  color: 'rgba(232,230,227,0.82)',
+                  backdropColor: 'rgba(20,19,18,0.72)',
+                  backdropPadding: 2,
+                  stepSize: 0.25,
+                  maxTicksLimit: 5,
+                  display: true,
+                },
                 suggestedMin: 0,
                 suggestedMax: 1.0,
               }

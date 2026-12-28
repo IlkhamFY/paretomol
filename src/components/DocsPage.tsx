@@ -311,7 +311,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'How do I check whether a compound is purchasable?',
         a: (
           <>
-            <p>Open the <strong>Make-ability</strong> tab (under <strong>Properties</strong>) for sourcing tools:</p>
+            <p>Open the <strong>Make-ability</strong> tab (under <strong>ParetoADMET</strong>) for sourcing tools:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
               <li><strong>Check buyability (PubChem)</strong>: commercial vendor counts per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Vendors</code> as a Pareto axis. Vendor links open supplier pages directly.</li>
               <li><strong>Check ZINC</strong>: ZINC-22 catalog availability (in-stock and make-on-demand). Nominal ZINC placeholder prices are filtered out so fake prices are never shown.</li>
@@ -494,8 +494,8 @@ export default function DocsPage({ onClose }: DocsPageProps) {
   const scrollTo = (sectionId: string, qId?: string) => {
     const id = qId ? `q-${qId}` : `section-${sectionId}`;
     const el = document.getElementById(id);
-    if (el && contentRef.current) {
-      contentRef.current.scrollTo({ top: el.offsetTop - 80, behavior: 'smooth' });
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     setActiveSection(sectionId);
     if (qId) setActiveQ(qId);

@@ -141,7 +141,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
     const padLeft = isCompact ? 38 : isMedium ? 46 : 56;
     const padRight = isCompact ? 14 : 24;
-    const padTop = isCompact ? 14 : 22;
+    const padTop = isCompact ? 18 : 28;
     const padBottom = isCompact ? 38 : 54;
 
     const axisFontSize = isCompact ? 10 : 12;
@@ -417,10 +417,10 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         let bestScore = Infinity;
         for (const c of candidates) {
           let score = 0;
-          if (c.x < padLeft + 3) score += 40;
-          if (c.x + tw > W - padRight - 3) score += 40;
-          if (c.y - th < padTop + 3) score += 40;
-          if (c.y > H - padBottom - 3) score += 40;
+          if (c.x < padLeft + 3) score += 200;
+          if (c.x + tw > W - padRight - 3) score += 200;
+          if (c.y - th < padTop + 4) score += 220;
+          if (c.y > H - padBottom - 4) score += 220;
           if (c.x < zoomBox.x + zoomBox.w && c.x + tw > zoomBox.x && c.y - th < zoomBox.y + zoomBox.h && c.y > zoomBox.y) {
             score += 90;
           }
@@ -453,14 +453,16 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           ctx.stroke();
         }
 
-        labelPositions.push({ x: best.x, y: best.y, w: tw, h: th });
+        const clampedX = Math.max(padLeft + 2, Math.min(W - padRight - tw - 2, best.x));
+        const clampedY = Math.max(padTop + th + 2, Math.min(H - padBottom - 3, best.y));
+        labelPositions.push({ x: clampedX, y: clampedY, w: tw, h: th });
         ctx.font = `${isSel || isHov ? 600 : 500} ${labelFontSize}px Geist, sans-serif`;
         ctx.lineWidth = 3.5;
         ctx.lineJoin = 'round';
         ctx.strokeStyle = bgColor;
-        ctx.strokeText(label, best.x, best.y);
+        ctx.strokeText(label, clampedX, clampedY);
         ctx.fillStyle = labelColor;
-        ctx.fillText(label, best.x, best.y);
+        ctx.fillText(label, clampedX, clampedY);
       }
     }
 

@@ -46,6 +46,7 @@ interface SidebarProps {
   substructureInputRef?: React.RefObject<HTMLInputElement | null>;
   shortlist?: Set<number>;
   toggleShortlist?: (idx: number) => void;
+  matchedIdxSet?: Set<number> | null;
   onCheckPrices?: () => Promise<void>;
   pricingLoading?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
@@ -82,6 +83,7 @@ export default function Sidebar({
   substructureInputRef,
   shortlist,
   toggleShortlist,
+  matchedIdxSet = null,
   onCheckPrices,
   pricingLoading = false,
   onEnrichBuyability,
@@ -1301,6 +1303,7 @@ export default function Sidebar({
         onToast={onToast}
         shortlist={shortlist}
         toggleShortlist={toggleShortlist}
+        matchedIdxSet={matchedIdxSet}
         onCheckPrices={onCheckPrices ? handleCheckPricesClick : undefined}
         checkingPrices={checkingPrices || pricingLoading}
         onEnrichBuyability={onEnrichBuyability}
@@ -1315,7 +1318,7 @@ const CARD_HEIGHT = 176; // estimated height per collapsed card (px)
 const EXPANDED_EXTRA = 340; // extra height when selected card expands 3D + FDA bars
 const BUFFER = 10;       // extra cards above/below viewport
 
-function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, onCheckPrices, checkingPrices, onEnrichBuyability, onEditAnalog }: {
+function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, matchedIdxSet = null, onCheckPrices, checkingPrices, onEnrichBuyability, onEditAnalog }: {
   molecules: Molecule[];
   selectedMolIdx: number | null;
   setSelectedMolIdx: (idx: number | null) => void;
@@ -1326,6 +1329,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
   onToast?: (msg: string) => void;
   shortlist?: Set<number>;
   toggleShortlist?: (idx: number) => void;
+  matchedIdxSet?: Set<number> | null;
   onCheckPrices?: () => void;
   checkingPrices?: boolean;
   onEnrichBuyability?: (smiles: string) => void;
@@ -1410,6 +1414,7 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
                 isHovered={hoveredMolIdx === i}
                 isCompared={compareIndices.includes(i)}
                 isShortlisted={shortlist?.has(i) ?? false}
+                isFilteredOut={matchedIdxSet !== null && !matchedIdxSet.has(i)}
                 onSelectIdx={handleSelectIdx}
                 onHoverIdx={setHoveredMolIdx ? handleHoverIdx : undefined}
                 onToggleCompareIdx={handleToggleCompareIdx}
@@ -1429,13 +1434,14 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
 }
 
 // ─── Individual Molecule Card ─────────────────────────────────────────────────
-const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability, onEditAnalog }: {
+const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected, isHovered = false, isCompared, isShortlisted, isFilteredOut = false, onSelectIdx, onHoverIdx, onToggleCompareIdx, onToggleShortlistIdx, onToast, onCheckPrices, checkingPrices = false, onEnrichBuyability, onEditAnalog }: {
   index: number;
   molecule: Molecule;
   isSelected: boolean;
   isHovered?: boolean;
   isCompared: boolean;
   isShortlisted: boolean;
+  isFilteredOut?: boolean;
   onSelectIdx: (idx: number) => void;
   onHoverIdx?: (idx: number | null) => void;
   onToggleCompareIdx: (idx: number) => void;
@@ -1470,7 +1476,10 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
       onMouseEnter={() => onHoverIdx?.(index)}
       onMouseLeave={() => onHoverIdx?.(null)}
       onContextMenu={(e) => { e.preventDefault(); onToggleCompareIdx(index); }}
-      className={`p-3 border rounded-xl transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer ${
+      title={isFilteredOut ? 'Filtered out by active filter' : undefined}
+      className={`p-3 border rounded-xl transition-[background-color,border-color,box-shadow,opacity] duration-150 cursor-pointer ${
+        isFilteredOut ? 'opacity-35 hover:opacity-75 ' : ''
+      }${
         isCompared
           ? 'bg-[var(--selection-bg)] border-[var(--selection)]/60'
           : isSelected

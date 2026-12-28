@@ -93,7 +93,7 @@ export default function LandingPage({
   }, [paused, heroIdx]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-full px-6 pt-4 pb-16 sm:py-5 animate-fade-in">
+    <div className="flex flex-col items-center justify-center min-h-full px-6 pt-4 pb-28 sm:py-5 animate-fade-in">
       <div className="max-w-[760px] w-full text-center">
         {/* Frameless auto-cycling 3D molecule showcase */}
         <div

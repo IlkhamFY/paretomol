@@ -34,6 +34,7 @@ export function nearestBetterAnalog(
 
   let best: DesignHint | null = null;
   for (const di of m.dominatedBy) {
+    if (di === idx) continue;
     const d = molecules[di];
     if (!d) continue;
     const t = tanimotoPacked(m.fpPacked, d.fpPacked);

@@ -391,12 +391,18 @@ export default function AnalogStudioModal({
     const maxY = allY.length ? Math.max(...allY) : 1;
     const W = 320;
     const H = 136;
-    const pL = 38;
-    const pR = 12;
-    const pT = 12;
-    const pB = 26;
-    const toX = (v: number) => pL + ((v - minX) / (maxX - minX || 1)) * (W - pL - pR);
-    const toY = (v: number) => pT + ((maxY - v) / (maxY - minY || 1)) * (H - pT - pB);
+    const pL = 46;
+    const pR = 14;
+    const pT = 14;
+    const pB = 28;
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+    const padMinX = minX - spanX * 0.08;
+    const padMaxX = maxX + spanX * 0.08;
+    const padMinY = minY - spanY * 0.08;
+    const padMaxY = maxY + spanY * 0.08;
+    const toX = (v: number) => pL + ((v - padMinX) / (padMaxX - padMinX || 1)) * (W - pL - pR);
+    const toY = (v: number) => pT + ((padMaxY - v) / (padMaxY - padMinY || 1)) * (H - pT - pB);
     const fmtTick = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
     return (
