@@ -61,7 +61,7 @@ test('marks molecules on the non-dominated front', async ({ page }) => {
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, DRUGS);
-  await expect(page.locator('#root')).toContainText(/\d+\/5 F1/);
+  await expect(page.locator('#root')).toContainText(/\d+ of 5 optimal/);
 });
 
 test('keeps valid molecules when a line cannot be parsed', async ({ page }) => {

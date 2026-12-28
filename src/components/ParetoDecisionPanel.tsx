@@ -231,26 +231,50 @@ export default function ParetoDecisionPanel({
   return (
     <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg">
       {/* Compact single-row command bar (~44px tall) */}
-      <div className="min-h-[44px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <button
-            type="button"
-            onClick={() => toggleDrawer('model')}
-            aria-expanded={drawer === 'model'}
-            className={`inline-flex items-center gap-1.5 h-7 px-2 -ml-1 rounded-md text-[12px] font-medium transition-colors whitespace-nowrap ${
-              drawer === 'model'
-                ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                : 'text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
-            }`}
-          >
-            <SlidersHorizontal size={13} className="text-[var(--text2)]" />
-            <span>Decision model</span>
-            <ChevronDown size={12} className={`text-[var(--text2)] transition-transform duration-150 ${drawer === 'model' ? 'rotate-180' : ''}`} />
-          </button>
+      <div className="min-h-[44px] px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {top && topMol && (
+            <div className="inline-flex items-center gap-0.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => onSelectMolecule?.(top.index)}
+                className={`inline-flex items-center gap-1.5 h-7 px-2 -ml-1 rounded-md text-[12px] transition-colors min-w-0 whitespace-nowrap ${
+                  selectedMolIdx === top.index
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    : 'text-[var(--text)] hover:bg-[var(--surface2)]/70'
+                }`}
+                title={`Select top compromise (${topMol.name.replace(/_/g, ' ')}, distance ${top.distance.toFixed(3)})`}
+              >
+                <span className="text-[10.5px] font-medium text-[var(--accent-fg)] shrink-0">Top pick</span>
+                <span className="font-semibold text-[var(--text-heading)] truncate max-w-[16ch]">{topMol.name.replace(/_/g, ' ')}</span>
+              </button>
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(top.index)}
+                  disabled={!pinned?.has(top.index) && pinsFull}
+                  aria-pressed={pinned?.has(top.index) ?? false}
+                  aria-label={`Pin ${topMol.name.replace(/_/g, ' ')}`}
+                  title={pinned?.has(top.index) ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
+                  className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
+                    pinned?.has(top.index)
+                      ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
+                      : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+                  }`}
+                >
+                  <Pin size={12} className={pinned?.has(top.index) ? 'fill-current' : ''} />
+                </button>
+              )}
+            </div>
+          )}
 
-          <span className="font-mono text-[11px] text-[var(--text2)] whitespace-nowrap" title={`${front1Count} of ${molecules.length} on Front 1 across ${objectives.length} objectives`}>
-            {front1Count}/{molecules.length} F1
-            <span className="hidden 2xl:inline"> · {objectives.length} obj</span>
+          {top && topMol && <span className="hidden sm:block h-3.5 w-px bg-[var(--border-10)]" />}
+
+          <span
+            className="text-[11.5px] text-[var(--text2)] whitespace-nowrap"
+            title={`${front1Count} of ${molecules.length} optimal across ${objectives.length} objectives`}
+          >
+            {front1Count} of {molecules.length} optimal
           </span>
 
           {cutoffCount > 0 && (
@@ -258,48 +282,42 @@ export default function ParetoDecisionPanel({
               {cutoffCount} cutoff{cutoffCount === 1 ? '' : 's'}
             </span>
           )}
-
-          {top && topMol && (
-            <>
-              <span className="hidden lg:block h-3.5 w-px bg-[var(--border-10)]" />
-              <div className="inline-flex items-center gap-0.5 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectMolecule?.(top.index)}
-                  className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] transition-colors min-w-0 whitespace-nowrap ${
-                    selectedMolIdx === top.index
-                      ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                      : 'text-[var(--text)] hover:bg-[var(--surface2)]/70'
-                  }`}
-                  title={`Select best compromise (${topMol.name.replace(/_/g, ' ')}, distance ${top.distance.toFixed(3)})`}
-                >
-                  <span className="text-[10px] font-mono uppercase tracking-wide text-[var(--accent-fg)] shrink-0">Best</span>
-                  <span className="font-medium truncate max-w-[14ch]">{topMol.name.replace(/_/g, ' ')}</span>
-                  <span className="hidden xl:inline font-mono text-[10px] text-[var(--text2)] shrink-0">d {top.distance.toFixed(2)}</span>
-                </button>
-                {onTogglePin && (
-                  <button
-                    type="button"
-                    onClick={() => onTogglePin(top.index)}
-                    disabled={!pinned?.has(top.index) && pinsFull}
-                    aria-pressed={pinned?.has(top.index) ?? false}
-                    aria-label={`Pin ${topMol.name.replace(/_/g, ' ')}`}
-                    title={pinned?.has(top.index) ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
-                      pinned?.has(top.index)
-                        ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
-                        : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
-                    }`}
-                  >
-                    <Pin size={12} className={pinned?.has(top.index) ? 'fill-current' : ''} />
-                  </button>
-                )}
-              </div>
-            </>
-          )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => toggleDrawer('model')}
+            aria-expanded={drawer === 'model'}
+            title="Edit Pareto objectives and hard cutoffs"
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+              drawer === 'model'
+                ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+            }`}
+          >
+            <SlidersHorizontal size={12} />
+            <span>Rules</span>
+            <ChevronDown size={11} className={`transition-transform duration-150 ${drawer === 'model' ? 'rotate-180' : ''}`} />
+          </button>
+
+          {top && (
+            <button
+              type="button"
+              onClick={() => toggleDrawer('rankings')}
+              aria-expanded={drawer === 'rankings'}
+              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+                drawer === 'rankings'
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                  : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+              }`}
+            >
+              <span>Rankings</span>
+              <span className="font-mono text-[10.5px] opacity-75">({compromise.length})</span>
+              <ChevronDown size={11} className={`transition-transform duration-150 ${drawer === 'rankings' ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+
           {onToggleUncertainty && (
             <button
               type="button"
@@ -307,58 +325,46 @@ export default function ParetoDecisionPanel({
               aria-pressed={uncertaintyEnabled}
               aria-label="Uncertainty-aware Pareto front"
               title="Run Monte Carlo Pareto dominance using explicit _std columns, assay noise, and calibrated ADMET spread"
-              className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono font-medium transition-colors whitespace-nowrap border ${
+              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap border ${
                 uncertaintyEnabled
                   ? 'bg-[var(--yellow)]/15 border-[var(--yellow)]/45 text-[var(--yellow)]'
-                  : 'border-transparent text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+                  : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
               }`}
             >
-              <span>±σ</span>
-            </button>
-          )}
-          {top && (
-            <button
-              type="button"
-              onClick={() => toggleDrawer('rankings')}
-              aria-expanded={drawer === 'rankings'}
-              className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
-                drawer === 'rankings'
-                  ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                  : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
-              }`}
-            >
-              <span>Rankings</span>
-              <span className="font-mono text-[10px] opacity-75">{compromise.length}</span>
-              <ChevronDown size={12} className={`transition-transform duration-150 ${drawer === 'rankings' ? 'rotate-180' : ''}`} />
+              <span className="font-mono">±σ</span>
+              <span>Noise</span>
             </button>
           )}
 
-          <div
-            className="inline-flex items-center h-7 p-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md"
-            role="group"
-            aria-label="Visible Pareto fronts"
-          >
-            {[1, 2, 3].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setFrontDepth(d)}
-                disabled={d > deepest}
-                aria-pressed={frontDepth === d}
-                className={depthBtn(frontDepth === d)}
-                title={`Show fronts 1 to ${d}`}
-              >
-                {d === 1 ? 'F1' : `1-${d}`}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setFrontDepth(Infinity)}
-              aria-pressed={!Number.isFinite(frontDepth)}
-              className={depthBtn(!Number.isFinite(frontDepth))}
+          <div className="inline-flex items-center gap-1.5 pl-1">
+            <span className="hidden sm:inline text-[11px] text-[var(--text2)]">Fronts</span>
+            <div
+              className="inline-flex items-center h-7 p-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md"
+              role="group"
+              aria-label="Visible Pareto fronts"
             >
-              All
-            </button>
+              {[1, 2, 3].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setFrontDepth(d)}
+                  disabled={d > deepest}
+                  aria-pressed={frontDepth === d}
+                  className={depthBtn(frontDepth === d)}
+                  title={`Show fronts 1 to ${d}`}
+                >
+                  {d === 1 ? '1' : `1–${d}`}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setFrontDepth(Infinity)}
+                aria-pressed={!Number.isFinite(frontDepth)}
+                className={depthBtn(!Number.isFinite(frontDepth))}
+              >
+                All
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -547,18 +547,27 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
 
   return (
     <>
-      <div className="border border-[var(--border-5)] rounded-lg overflow-hidden">
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
         <button
+          type="button"
           onClick={() => setExpanded(v => !v)}
-          className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--surface)] transition-colors text-left"
+          aria-expanded={expanded}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-[var(--surface2)]/40 transition-colors text-left"
         >
-          <span className="text-[11px] font-medium text-[var(--text2)]">
-            RDKit structural alerts · {flagged.length} molecule{flagged.length !== 1 ? 's' : ''} flagged
-            {expanded && detecting && <span className="text-[var(--text2)]/50"> · localizing fragments…</span>}
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: flagged.length > 0 ? 'var(--status-warn)' : 'var(--status-pass)' }}
+            />
+            <span className="text-[11.5px] font-medium text-[var(--text)] truncate">Structural alerts</span>
+            <span className="text-[11px] text-[var(--text2)] whitespace-nowrap">
+              {flagged.length} flagged
+              {expanded && detecting && <span className="text-[var(--text2)]/60"> · localizing…</span>}
+            </span>
           </span>
           <svg
             width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-            className={`text-[var(--text2)]/40 transition-transform ${expanded ? 'rotate-180' : ''}`}
+            className={`text-[var(--text2)]/50 transition-transform shrink-0 ${expanded ? 'rotate-180' : ''}`}
           >
             <polyline points="6 9 12 15 18 9" />
           </svg>
@@ -956,9 +965,9 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   const selectedPred = selectedMol ? predictions.get(selectedMol.smiles) : null;
 
   const statusBadge = (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border border-[var(--border-10)] bg-[var(--surface2)]">
+    <span className="inline-flex items-center gap-1.5 h-8 px-2 rounded-lg text-[11px] font-medium border border-[var(--border-10)] bg-[var(--surface)] whitespace-nowrap">
       <span
-        className="w-1.5 h-1.5 rounded-full"
+        className="w-1.5 h-1.5 rounded-full shrink-0"
         style={{
           backgroundColor:
             apiStatus === 'connected' ? '#22c55e' :
@@ -969,12 +978,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
        apiStatus === 'checking' ? 'Checking...' :
        apiStatus === 'error' ? (tierState.tier === 'personal' ? 'Space sleeping' : 'Error') : 'Not started'}
       {tierState.tier === 'personal' && (
-        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30">
+        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30">
           Your Space
         </span>
       )}
       {tierState.tier === 'local' && (
-        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#3b82f6]/20 text-[#3b82f6] border border-[#3b82f6]/30">
+        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#3b82f6]/20 text-[#3b82f6] border border-[#3b82f6]/30">
           Local · Private
         </span>
       )}
@@ -982,59 +991,67 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   );
 
   return (
-    <div className="space-y-5">
-      {/* Top bar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text2)]">
-          Model
+    <div className="space-y-3">
+      {/* Unified single-row top bar */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <select
             value={backend}
             onChange={e => handleBackendChange(e.target.value as AdmetBackendId)}
-            className="px-2 py-1 bg-[var(--bg)] border border-[var(--border-10)] rounded text-[11px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+            className="h-8 px-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[11.5px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             aria-label="ParetoADMET model"
           >
-            <option value="hybrid">ParetoADMET (SOTA default)</option>
+            <option value="hybrid">ParetoADMET (SOTA)</option>
             <option value="paretoadmet">ParetoADMET (4 oral)</option>
             <option value="admet-ai">ADMET-AI</option>
           </select>
-        </label>
-        {statusBadge}
-        <button
-          onClick={() => setShowConfig(v => !v)}
-          className="text-[11px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
-        >
-          Configure endpoint
-        </button>
-        {usesAdmetAI(backend) && tierState.tier === 'shared' && (
+          {statusBadge}
           <button
-            onClick={() => setShowTierModal(true)}
-            className="px-2 py-1 text-[10px] text-[var(--accent-fg)] border border-[var(--accent)]/40 rounded hover:bg-[var(--accent)]/10 transition-colors"
-            title="Deploy your own ADMET-AI Space for unlimited predictions"
+            type="button"
+            onClick={() => setShowConfig(v => !v)}
+            className="h-8 px-2 rounded-lg text-[11px] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
           >
-            Get Unlimited
+            Endpoint
           </button>
-        )}
-        <div className="flex-1" />
-        {predictions.size > 0 && (
-          <div className="flex items-center gap-2">
+          {usesAdmetAI(backend) && tierState.tier === 'shared' && (
             <button
+              type="button"
+              onClick={() => setShowTierModal(true)}
+              className="h-8 px-2 rounded-lg text-[11px] font-medium text-[var(--accent-fg)] border border-[var(--accent)]/35 hover:bg-[var(--accent)]/10 transition-colors whitespace-nowrap"
+              title="Deploy your own ADMET-AI Space for unlimited predictions"
+            >
+              Unlimited
+            </button>
+          )}
+        </div>
+        {predictions.size > 0 && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
               onClick={handleDownloadADMET}
-              className="px-3 py-1 rounded text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)]"
+              className="h-8 px-2 rounded-lg text-[11px] font-medium transition-colors bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] whitespace-nowrap"
               title="Download ADMET predictions as CSV"
             >
               ↓ CSV
             </button>
             <button
+              type="button"
               onClick={handlePredict}
               disabled={loading}
-              className="px-3 py-1 rounded text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+              title="Re-run ADMET predictions"
+              className="h-8 px-2 rounded-lg text-[11px] font-medium transition-colors bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 whitespace-nowrap"
             >
               {loading && <span className="w-3 h-3 border border-[var(--text2)]/30 border-t-[var(--text2)] rounded-full animate-spin" />}
-              Re-predict
+              Re-run
             </button>
           </div>
         )}
       </div>
+
+      {/* Quiet 1-line model description (no bulky box or internal recipe) */}
+      <p className="text-[11.5px] text-[var(--text2)] leading-snug">
+        {backend === 'hybrid' ? PARETOADMET_HYBRID_NOTE : backend === 'paretoadmet' ? PARETOADMET_ORAL_NOTE : ADMET_AI_NOTE}
+      </p>
 
       {/* Progress bar */}
       {loading && (
@@ -1068,15 +1085,6 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           {error}
         </div>
       )}
-
-      <div className="flex flex-wrap items-start gap-2 px-3 py-2 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)] leading-relaxed">
-        <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium tracking-wide uppercase bg-[#5F7367]/15 text-[#9DB8A5] border border-[#5F7367]/30">
-          {backend === 'admet-ai' ? 'ADMET-AI' : 'ParetoADMET'}
-        </span>
-        <p>
-          {backend === 'hybrid' ? PARETOADMET_HYBRID_NOTE : backend === 'paretoadmet' ? PARETOADMET_ORAL_NOTE : ADMET_AI_NOTE}
-        </p>
-      </div>
 
       {warnings.length > 0 && (
         <div className="px-3 py-2 bg-[#f59e0b]/5 border border-[#f59e0b]/20 rounded text-[11px] text-[#f59e0b] space-y-1">
@@ -1164,66 +1172,73 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         </div>
       )}
 
-      {/* Category filter. Hide pills whose columns are absent for the current model. */}
-      <div className="flex gap-1.5 flex-wrap">
-        {visibleCategories.map(c => (
-          <button
-            key={c.id}
-            onClick={() => setCategory(c.id)}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors border ${
-              category === c.id
-                ? 'bg-[#5F7367]/20 border-[var(--accent)] text-[var(--text)]'
-                : 'bg-[var(--bg)] border-[var(--border-10)] text-[var(--text2)] hover:border-[var(--accent)] hover:text-[var(--text)]'
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
+      {/* Category segmented rail + clickable risk summary pills on one row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex flex-wrap items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border-10)]">
+          {visibleCategories.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setCategory(c.id)}
+              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+                category === c.id
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                  : 'text-[var(--text2)] hover:text-[var(--text)]'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {predictions.size > 0 && RISK_KEYS.some(rk => filteredKeys.includes(rk)) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {RISK_KEYS.map(rk => {
+              const count = riskSummary[rk];
+              const meta = ADMET_AI_PROPERTY_META[rk];
+              const isClear = count === 0;
+              const canJumpTox = visibleCategories.some(c => c.id === 'toxicity');
+              return (
+                <button
+                  key={rk}
+                  type="button"
+                  disabled={!canJumpTox}
+                  onClick={() => canJumpTox && setCategory('toxicity')}
+                  title={canJumpTox ? `Filter to Toxicity (${meta?.label ?? rk})` : undefined}
+                  className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[11px] border transition-colors ${
+                    isClear
+                      ? 'bg-[#22c55e]/5 border-[#22c55e]/15 text-[#22c55e]'
+                      : 'bg-[#ef4444]/5 border-[#ef4444]/20 text-[#ef4444] hover:border-[#ef4444]/40'
+                  } disabled:cursor-default`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${isClear ? 'bg-[#22c55e]' : 'bg-[#ef4444]'}`} />
+                  <span className="font-medium">{meta?.label ?? rk}</span>
+                  {!isClear && <span className="font-mono text-[10px] opacity-80">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {predictions.size > 0 && <ApplicabilityDomain molecules={molecules} />}
-
-      {/* Risk summary — only the TDC safety endpoints this table actually contains */}
-      {predictions.size > 0 && RISK_KEYS.some(rk => filteredKeys.includes(rk)) && (
-        <div className="flex flex-wrap gap-2">
-          {RISK_KEYS.map(rk => {
-            const count = riskSummary[rk];
-            const meta = ADMET_AI_PROPERTY_META[rk];
-            const isClear = count === 0;
-            return (
-              <span
-                key={rk}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] border ${
-                  isClear
-                    ? 'bg-[#22c55e]/5 border-[#22c55e]/15 text-[#22c55e]'
-                    : 'bg-[#ef4444]/5 border-[#ef4444]/15 text-[#ef4444]'
-                }`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${isClear ? 'bg-[#22c55e]' : 'bg-[#ef4444]'}`} />
-                <span className="font-medium">{meta?.label ?? rk}</span>
-                {!isClear && <span className="opacity-70">{count}</span>}
-              </span>
-            );
-          })}
+      {/* Compact side-by-side collapsed diagnostics */}
+      {predictions.size > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
+          <ApplicabilityDomain molecules={molecules} />
+          <StructuralAlertsPanel molecules={molecules} />
         </div>
       )}
-
-      {/* Structural Alerts section — collapsible */}
-      {predictions.size > 0 && <StructuralAlertsPanel molecules={molecules} />}
 
       {/* Main table */}
       {predictions.size > 0 && (
         <div>
-        {/* Color legend */}
-        {(
-        <div className="flex items-center gap-4 mb-2 text-[10px] text-[var(--text2)]">
-          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" /> Safe</span>
-          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#f59e0b]" /> Moderate risk</span>
-          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#ef4444]" /> High risk</span>
-          <span className="text-[var(--text2)]/50">Classification endpoints only. Thresholds: &gt;70% high, 40-70% moderate, &lt;40% low.</span>
+        <div className="flex flex-wrap items-center gap-3 mb-2 text-[10.5px] text-[var(--text2)]">
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#22c55e]" /> Safe &lt;40%</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#f59e0b]" /> Moderate 40–70%</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[#ef4444]" /> High &gt;70%</span>
+          <span className="text-[var(--text2)]/60">classification endpoints</span>
         </div>
-        )}
-        <div className="overflow-auto border border-[var(--border-5)] rounded-lg" style={{ maxWidth: '100%', maxHeight: '50vh' }}>
+        <div className="overflow-auto border border-[var(--border-5)] rounded-lg" style={{ maxWidth: '100%', maxHeight: '62vh' }}>
           <table className="min-w-full border-collapse" style={{ width: 'max-content' }}>
             <thead>
               <tr className="bg-[var(--surface)] sticky top-0 z-20">

@@ -126,16 +126,13 @@ export const KERMT_NO_ENDPOINT_MESSAGE =
   ' Point the ParetoADMET backend at a Space that serves a fine-tuned checkpoint.';
 
 export const PARETOADMET_HYBRID_NOTE =
-  `ParetoADMET runs a full fine-tune of ${KERMT_BACKBONE_REPO} on four oral endpoints ` +
-  `(HIA, BBB, Pgp, bioavailability). Hybrid mode uses those scores and fills the other ` +
-  `${HYBRID_ADMET_AI_FILL_COUNT} endpoints from ADMET-AI until the 22-endpoint ParetoADMET Space launches.`;
+  `State-of-the-art ParetoADMET (4 oral endpoints) + ${HYBRID_ADMET_AI_FILL_COUNT} ADMET-AI endpoints.`;
 
 export const PARETOADMET_ORAL_NOTE =
-  `ParetoADMET runs a full fine-tune of ${KERMT_BACKBONE_REPO} on four oral endpoints ` +
-  `(HIA, BBB, Pgp, bioavailability). Other ADMET categories are not queried in this mode.`;
+  'State-of-the-art ParetoADMET oral profile (HIA, BBB, Pgp, bioavailability).';
 
 export const ADMET_AI_NOTE =
-  'ADMET-AI (Chemprop D-MPNN) predicts the full TDC panel. Switch to ParetoADMET to use the fine-tuned oral endpoints.';
+  'ADMET-AI across the full TDC panel. Switch to ParetoADMET for state-of-the-art oral endpoints.';
 
 const RESERVED_KEYS = new Set([
   'name',
