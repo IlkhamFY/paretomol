@@ -74,7 +74,7 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
 
     const colA = readThemeVar('--selection', '#5CB8AE');
     const colB = readThemeVar('--yellow', '#E5B96F');
-    const colPass = readThemeVar('--status-pass', '#6BC78E');
+    const colPass = readThemeVar('--status-pass', '#4ADE80');
     const colFail = readThemeVar('--status-fail', '#E07070');
     const colText2 = readThemeVar('--text2', '#9C9893');
 

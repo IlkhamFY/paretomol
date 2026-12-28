@@ -896,7 +896,7 @@ export default function Sidebar({
       )}
 
       {status.msg && (
-        <div className={`mt-2 text-[11px] ${status.type === 'error' ? 'text-[var(--status-fail)]' : status.type === 'success' ? 'text-[var(--accent-fg)]' : 'text-[var(--text2)]'}`}>
+        <div className={`mt-2 text-[11px] ${status.type === 'error' ? 'text-[var(--status-fail)]' : status.type === 'success' ? 'text-[var(--green)]' : 'text-[var(--text2)]'}`}>
           {status.msg}
         </div>
       )}

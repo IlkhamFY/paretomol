@@ -119,7 +119,7 @@ function geometricMean(values: number[]): number {
 
 function dTone(d: number): { fg: string; bg: string; border: string } {
   if (d >= 0.8) {
-    return { fg: 'var(--status-pass)', bg: 'var(--status-pass-bg)', border: 'rgba(107, 199, 142, 0.35)' };
+    return { fg: 'var(--status-pass)', bg: 'var(--status-pass-bg)', border: 'rgba(74, 222, 128, 0.35)' };
   }
   if (d >= 0.5) {
     return { fg: 'var(--status-warn)', bg: 'var(--status-warn-bg)', border: 'rgba(229, 185, 111, 0.35)' };

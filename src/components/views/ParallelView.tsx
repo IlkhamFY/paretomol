@@ -145,7 +145,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
       // Passing lines
       sorted.filter(s => s.passes).forEach(({ m }) => {
         const isPareto = m.paretoRank === 1;
-        ctx.strokeStyle = isPareto ? 'rgba(107, 199, 142, 0.72)' : 'rgba(156, 152, 147, 0.28)';
+        ctx.strokeStyle = isPareto ? 'rgba(74, 222, 128, 0.68)' : 'rgba(156, 152, 147, 0.28)';
         ctx.lineWidth = isPareto ? 1.75 : 1.1;
         
         ctx.beginPath();

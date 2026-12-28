@@ -20,14 +20,14 @@
     --accent2: #798F81;
     --accent-fg: #9DB8A5;
     --logo-mol: #D4D2CE;
-    --green: #6BC78E;
+    --green: #4ADE80;
     --red: #E07070;
     --yellow: #E5B96F;
     --cyan: #7BA8B8;
     --pink: #C489A4;
     --orange: #E5B96F;
-    --status-pass: #6BC78E;
-    --status-pass-bg: rgba(107, 199, 142, 0.12);
+    --status-pass: #4ADE80;
+    --status-pass-bg: rgba(74, 222, 128, 0.12);
     --status-warn: #E5B96F;
     --status-warn-bg: rgba(229, 185, 111, 0.13);
     --status-fail: #E07070;
