@@ -101,8 +101,9 @@ export default function AnalogStudioModal({
   const [scoringAdmet, setScoringAdmet] = useState(false);
   const [admetError, setAdmetError] = useState<string | null>(null);
 
-  // Structural alerts for current analog
+  // Structural alerts for current analog (highlight ON by default so problem atoms stand out)
   const [alerts, setAlerts] = useState<AlertHit[] | null>(null);
+  const [highlightAlerts, setHighlightAlerts] = useState(true);
 
   // Optional user-chosen mini-scatter axes
   const [customAxisX, setCustomAxisX] = useState<string | null>(null);
@@ -281,6 +282,31 @@ export default function AnalogStudioModal({
     };
   }, [current.smiles]);
 
+  const alertAtomSet = useMemo(() => {
+    if (!highlightAlerts || !alerts || alerts.length === 0) return new Set<number>();
+    const s = new Set<number>();
+    for (const a of alerts) for (const idx of a.atoms) s.add(idx);
+    return s;
+  }, [highlightAlerts, alerts]);
+
+  const alertBondSet = useMemo(() => {
+    if (!highlightAlerts || !alerts || alerts.length === 0) return new Set<number>();
+    const s = new Set<number>();
+    for (const a of alerts) for (const idx of a.bonds) s.add(idx);
+    return s;
+  }, [highlightAlerts, alerts]);
+
+  const alertSummary = useMemo(() => {
+    if (!alerts || alerts.length === 0) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const a of alerts) {
+      const label = `${a.ruleSet}: ${a.name}`;
+      if (!seen.has(label)) { seen.add(label); out.push(label); }
+    }
+    return out;
+  }, [alerts]);
+
   const impact = useMemo(
     () =>
       analogMol
@@ -457,7 +483,8 @@ export default function AnalogStudioModal({
             ny = -ny;
           }
           const isHov = hoveredBondIdx === i;
-          const strokeCol = isHov ? '#2DD4BF' : 'rgba(232,230,227,0.75)';
+          const isAlertBond = alertBondSet.has(i);
+          const strokeCol = isHov ? '#2DD4BF' : isAlertBond ? '#F87171' : 'rgba(232,230,227,0.75)';
 
           return (
             <g
@@ -469,6 +496,9 @@ export default function AnalogStudioModal({
             >
               <title>Click bond to cycle order (single → double → triple)</title>
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={11} strokeLinecap="round" />
+              {isAlertBond && (
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(248,113,113,0.28)" strokeWidth={7} strokeLinecap="round" />
+              )}
               {bond.order === 2 ? (
                 <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} />
@@ -502,6 +532,7 @@ export default function AnalogStudioModal({
           const ay = toY(atom.y);
           const isSel = selectedAtomIdx === atom.index;
           const isHov = hoveredAtomIdx === atom.index;
+          const isAlertAtom = alertAtomSet.has(atom.index);
           const isCarbon = atom.symbol === 'C';
           const label = isCarbon ? 'C' : formatHeteroatomLabel(atom, parsed2D.bonds);
           const pillW = Math.max(15, label.length * 7.6 + 5);
@@ -513,6 +544,16 @@ export default function AnalogStudioModal({
               onMouseLeave={() => setHoveredAtomIdx(null)}
               onClick={() => setSelectedAtomIdx(atom.index)}
             >
+              {isAlertAtom && (
+                <circle
+                  cx={ax}
+                  cy={ay}
+                  r={10.5}
+                  fill="rgba(248,113,113,0.18)"
+                  stroke="rgba(248,113,113,0.68)"
+                  strokeWidth={1.2}
+                />
+              )}
               {(isSel || isHov) && (
                 <circle
                   cx={ax}
@@ -797,6 +838,16 @@ export default function AnalogStudioModal({
 
             {renderSvgEditor()}
 
+            {highlightAlerts && alertSummary.length > 0 && (
+              <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--status-fail)]/90 px-0.5">
+                <span className="truncate">
+                  Highlighted alerts: {alertSummary.slice(0, 3).join(' · ')}
+                  {alertSummary.length > 3 ? ` +${alertSummary.length - 3}` : ''}
+                </span>
+                <span className="text-[10px] text-[var(--text2)] shrink-0">Click red atoms to edit</span>
+              </div>
+            )}
+
             {/* Swap element row */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-12 shrink-0">Swap</span>
@@ -1052,12 +1103,32 @@ export default function AnalogStudioModal({
                   Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
                 </span>
                 {alerts !== null && (
-                  <span
-                    className={`px-2 py-0.5 rounded ${alerts.length === 0 ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'}`}
-                    title={alerts.length > 0 ? alerts.map((a) => `${a.ruleSet}: ${a.name}`).join('\n') : 'No PAINS/Brenk/NIH alerts'}
-                  >
-                    {alerts.length === 0 ? 'Alerts clean' : `${alerts.length} alert${alerts.length === 1 ? '' : 's'}`}
-                  </span>
+                  alerts.length === 0 ? (
+                    <span
+                      className="px-2 py-0.5 rounded bg-[var(--status-pass-bg)] text-[var(--status-pass)]"
+                      title="No PAINS/Brenk/NIH alerts"
+                    >
+                      Alerts clean
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={highlightAlerts}
+                      onClick={() => setHighlightAlerts((v) => !v)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors ${
+                        highlightAlerts
+                          ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-[var(--status-fail)]/40'
+                          : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-[var(--status-warn)]/40'
+                      }`}
+                      title={`${alertSummary.join('\n')}\nClick to toggle red highlight on structure`}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: highlightAlerts ? 'var(--status-fail)' : 'var(--status-warn)' }}
+                      />
+                      {alerts.length} alert{alerts.length === 1 ? '' : 's'}
+                    </button>
+                  )
                 )}
               </div>
             )}

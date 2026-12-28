@@ -2,8 +2,9 @@ import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { ChevronDown, Check, Copy, GitCompareArrows, Pencil, Star, X } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
-import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
-import type { ParseFailure } from '../utils/chem';
+import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, getMolSvgHighlighted, detectStructuralAlerts, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
+import type { AlertHit, ParseFailure } from '../utils/chem';
+import { auditMoleculesHygiene, cleanMoleculesToLines } from '../utils/inputHygiene';
 import { aggregateChEMBLActivities } from '../utils/chembl';
 import type { ChEMBLActivityRecord } from '../utils/chembl';
 import { isStrictOfflineMode, setStrictOfflineMode } from '../utils/privacy';
@@ -94,6 +95,45 @@ export default function Sidebar({
   onEditAnalog,
 }: SidebarProps) {
   const [checkingPrices, setCheckingPrices] = useState(false);
+  const [hygieneDismissed, setHygieneDismissed] = useState(false);
+  const [cleaningHygiene, setCleaningHygiene] = useState(false);
+  const hygiene = useMemo(() => auditMoleculesHygiene(molecules), [molecules]);
+
+  useEffect(() => {
+    setHygieneDismissed(false);
+  }, [molecules]);
+
+  const handleCleanHygiene = useCallback(async () => {
+    if (cleaningHygiene || molecules.length === 0) return;
+    setCleaningHygiene(true);
+    try {
+      const RDKit = await initRDKitCache();
+      const cleaned = cleanMoleculesToLines(molecules, RDKit);
+      setInput(cleaned.lines);
+      const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps, desaltedCount = 0 } =
+        await parseAndAnalyze(cleaned.lines, { stripSalts: false, allowExternalLookups: false });
+      setFailures([]);
+      setFailuresOpen(false);
+      setCustomPropNames(newCustomProps);
+      setParetoObjectives([...DEFAULT_PARETO_OBJECTIVES, ...inferObjectives(newCustomProps)]);
+      setMolecules(newMols);
+      setCompareIndices([]);
+      setSelectedMolIdx(null);
+      setHygieneDismissed(true);
+
+      const notes: string[] = [];
+      if (cleaned.desalted + desaltedCount > 0) notes.push(`${cleaned.desalted + desaltedCount} desalted`);
+      if (cleaned.neutralized > 0) notes.push(`${cleaned.neutralized} neutralized`);
+      if (cleaned.deduplicated > 0) notes.push(`${cleaned.deduplicated} dup removed`);
+      const summary = notes.length > 0 ? `Cleaned: ${notes.join(', ')}` : `Cleaned ${plural(newMols.length, 'molecule')}`;
+      setStatus({ msg: errors > 0 || failedLookups > 0 ? `${summary} (${errors} errors)` : summary, type: 'success' });
+      onToast?.(summary);
+    } catch {
+      onToast?.('Failed to sanitize molecules');
+    } finally {
+      setCleaningHygiene(false);
+    }
+  }, [cleaningHygiene, molecules, setMolecules, setCustomPropNames, setParetoObjectives, setCompareIndices, setSelectedMolIdx, onToast]);
   const handleCheckPricesClick = useCallback(async () => {
     if (!onCheckPrices || checkingPrices) return;
     setCheckingPrices(true);
@@ -1318,6 +1358,39 @@ export default function Sidebar({
 
       </div>
 
+      {molecules.length > 0 && hygiene.hasIssues && !hygieneDismissed && (
+        <div
+          role="status"
+          className="mt-2 px-2.5 py-1.5 rounded-lg bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 flex items-center justify-between gap-2 text-[11px] shrink-0"
+        >
+          <span className="text-[var(--status-warn)] min-w-0 truncate" title="Detected salts/mixtures, duplicate SMILES, or net-charged species">
+            {[
+              hygiene.saltCount > 0 ? `${hygiene.saltCount} salt${hygiene.saltCount === 1 ? '' : 's'}` : null,
+              hygiene.duplicateCount > 0 ? `${hygiene.duplicateCount} dup${hygiene.duplicateCount === 1 ? '' : 's'}` : null,
+              hygiene.chargedCount > 0 ? `${hygiene.chargedCount} charged` : null,
+            ].filter(Boolean).join(' · ')}
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              disabled={cleaningHygiene}
+              onClick={() => { void handleCleanHygiene(); }}
+              className="h-6 px-2 rounded bg-[var(--status-warn)] text-[#141312] font-semibold text-[10.5px] hover:opacity-90 disabled:opacity-50 transition-opacity whitespace-nowrap"
+            >
+              {cleaningHygiene ? 'Fixing…' : 'Fix all'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setHygieneDismissed(true)}
+              aria-label="Dismiss hygiene banner"
+              className="w-5 h-5 inline-flex items-center justify-center rounded text-[var(--status-warn)]/80 hover:text-[var(--status-warn)] transition-colors"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
       <MoleculeList
         molecules={molecules}
         selectedMolIdx={selectedMolIdx}
@@ -1480,7 +1553,18 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
   const [copiedSmiles, setCopiedSmiles] = useState(false);
+  const [cardAlerts, setCardAlerts] = useState<AlertHit[] | null>(null);
+  const [highlightAlerts, setHighlightAlerts] = useState(false);
   const priceDisplay = useMemo(() => formatMoleculePrice(m), [m]);
+
+  useEffect(() => {
+    if (!isSelected) return;
+    let cancelled = false;
+    void detectStructuralAlerts(m.smiles)
+      .then((res) => { if (!cancelled) setCardAlerts(res); })
+      .catch(() => { if (!cancelled) setCardAlerts(null); });
+    return () => { cancelled = true; };
+  }, [isSelected, m.smiles]);
 
   useEffect(() => {
     if (isSelected && !fdaDrugs) {
@@ -1494,7 +1578,16 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
     }
   }, [isSelected, priceDisplay.status, m.smiles, onEnrichBuyability]);
 
-  const molSvg = useMemo(() => getMolSvg(m.smiles), [m.smiles]);
+  const molSvg = useMemo(() => {
+    if (isSelected && highlightAlerts && cardAlerts && cardAlerts.length > 0) {
+      const atoms = Array.from(new Set(cardAlerts.flatMap((a) => a.atoms)));
+      const bonds = Array.from(new Set(cardAlerts.flatMap((a) => a.bonds)));
+      if (atoms.length > 0) {
+        return getMolSvgHighlighted(m.smiles, atoms, bonds, { color: [0.94, 0.35, 0.35, 0.9] });
+      }
+    }
+    return getMolSvg(m.smiles);
+  }, [isSelected, highlightAlerts, cardAlerts, m.smiles]);
 
   return (
     <div
@@ -1642,6 +1735,22 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
           <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-pass-bg)] text-[var(--status-pass)]">
             Pareto
           </span>
+        )}
+        {isSelected && cardAlerts && cardAlerts.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={highlightAlerts}
+            onClick={(e) => { e.stopPropagation(); setHighlightAlerts((v) => !v); }}
+            title={`${cardAlerts.map((a) => `${a.ruleSet}: ${a.name}`).join('\n')}\nClick to highlight problem atoms`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors ${
+              highlightAlerts
+                ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-[var(--status-fail)]/40'
+                : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-[var(--status-warn)]/40'
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: highlightAlerts ? 'var(--status-fail)' : 'var(--status-warn)' }} />
+            {cardAlerts.length} alert{cardAlerts.length === 1 ? '' : 's'}
+          </button>
         )}
         {Object.entries(m.filters).map(([fname, res]) => {
           const shortNames: Record<string, string> = { lipinski: 'Ro5', veber: 'Veber', ghose: 'Ghose', leadlike: 'Lead' };
