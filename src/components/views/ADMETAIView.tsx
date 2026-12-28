@@ -993,7 +993,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             className="px-2 py-1 bg-[var(--bg)] border border-[var(--border-10)] rounded text-[11px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             aria-label="ParetoADMET model"
           >
-            <option value="hybrid">ParetoADMET (default)</option>
+            <option value="hybrid">ParetoADMET (SOTA default)</option>
             <option value="paretoadmet">ParetoADMET (4 oral)</option>
             <option value="admet-ai">ADMET-AI</option>
           </select>

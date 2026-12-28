@@ -40,10 +40,10 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="max-w-4xl mx-auto px-5 md:px-8 py-10 md:py-14">
-          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">v0.1 release</p>
+          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">v0.1 release · state-of-the-art TDC ADMET</p>
           <h1 className="sr-only">ParetoADMET</h1>
           <p className="text-[15px] md:text-[16px] text-[var(--text)] leading-relaxed max-w-2xl">
-            Three-stream ADMET prediction on the 22 Therapeutics Data Commons endpoints.
+            State-of-the-art three-stream ADMET prediction on the 22 Therapeutics Data Commons endpoints.
             Fine-tuned NV-KERMT-70M, MapLight v2 gradient-boosted trees, and a frozen-KERMT residual MLP,
             combined by an out-of-fold simplex meta-learner.
           </p>

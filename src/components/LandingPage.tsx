@@ -38,7 +38,7 @@ const VALUE_PILLARS = [
   },
   {
     title: 'Grounded in real benchmarks',
-    body: 'Compare against 1,276 FDA oral drugs, fetch live ChEMBL assays, and export SVG, SDF, or CSV.',
+    body: 'Score with state-of-the-art ParetoADMET, compare against 1,276 FDA oral drugs, fetch live ChEMBL assays, and export SVG, XLSX, or SDF.',
   },
 ] as const;
 
@@ -116,8 +116,8 @@ export default function LandingPage({
           Decide which molecules to synthesize next.
         </h1>
 
-        <p className="text-[13.5px] sm:text-[14.5px] text-[var(--text2)] leading-relaxed mt-3 max-w-[520px] mx-auto">
-          Balance potency, ADMET liability, scaffolds, and activity cliffs in one workspace. Runs locally via RDKit WASM. No uploads, no login.
+        <p className="text-[13.5px] sm:text-[14.5px] text-[var(--text2)] leading-relaxed mt-3 max-w-[540px] mx-auto">
+          Balance potency, ADMET liability, scaffolds, and activity cliffs in one workspace. Runs locally via RDKit WASM. No uploads, no credits, no login.
         </p>
 
         <div className="flex items-center justify-center mt-5">
