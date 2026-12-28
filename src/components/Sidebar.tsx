@@ -662,7 +662,11 @@ export default function Sidebar({
           </button>
         </div>
       )}
-      <div className={`min-h-0 shrink-0 overflow-y-auto custom-scrollbar ${openTool || !inputCollapsed ? 'max-h-[46%]' : ''}`}>
+      <div className={`min-h-0 overflow-y-auto custom-scrollbar ${
+        molecules.length === 0
+          ? 'flex-1'
+          : `shrink-0 ${openTool || !inputCollapsed ? 'max-h-[46%]' : ''}`
+      }`}>
       {molecules.length > 0 && inputCollapsed ? (
         <button
           type="button"

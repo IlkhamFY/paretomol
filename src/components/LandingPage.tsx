@@ -110,29 +110,6 @@ export default function LandingPage({
           >
             <Mol3DViewer smiles={HERO_SMILES[heroIdx]} height={164} frameless hideControls />
           </div>
-          <div className="relative z-10 flex items-center justify-center gap-1.5 mt-0.5">
-            {HERO_SMILES.map((smi, idx) => (
-              <button
-                key={smi}
-                type="button"
-                aria-label={`Show flagship molecule ${idx + 1}`}
-                aria-pressed={heroIdx === idx}
-                onClick={() => {
-                  if (idx === heroIdx) return;
-                  setFading(true);
-                  setTimeout(() => {
-                    setHeroIdx(idx);
-                    setFading(false);
-                  }, FADE_MS / 2);
-                }}
-                className={`h-1.5 rounded-full transition-all duration-200 ${
-                  heroIdx === idx
-                    ? 'w-4 bg-[var(--accent2)]'
-                    : 'w-1.5 bg-[var(--border-20)] hover:bg-[var(--text2)]'
-                }`}
-              />
-            ))}
-          </div>
         </div>
 
         <h1 className="text-[30px] sm:text-[38px] font-semibold text-[var(--text-heading)] tracking-[-0.032em] leading-[1.08] max-w-[560px] mx-auto">

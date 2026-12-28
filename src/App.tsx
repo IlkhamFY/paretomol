@@ -969,7 +969,7 @@ export default function App() {
         </div>
       )}
       {sessionToast && molecules.length === 0 && !isInitialLoading && (
-        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-5 sm:bottom-5 z-[55] max-w-[calc(100vw-2rem)] px-3.5 py-2 bg-[var(--surface)] rounded-xl text-[12px] text-[var(--text)] surface-popover animate-fade-in flex flex-wrap items-center justify-between gap-2.5">
+        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:top-[60px] sm:bottom-auto sm:right-5 z-[55] max-w-[calc(100vw-2rem)] px-3.5 py-2 bg-[var(--surface)] rounded-xl text-[12px] text-[var(--text)] surface-popover animate-fade-in flex flex-wrap items-center justify-between gap-2.5">
           <span className="truncate">Resume previous session? ({sessionToast.molCount} mol, {sessionToast.time})</span>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
