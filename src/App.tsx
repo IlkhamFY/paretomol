@@ -27,7 +27,8 @@ import type { Constraints } from './utils/decisionModel';
 import { VIEW_IDS, resolveViewId } from './utils/views';
 import { BIBTEX } from './utils/citation';
 
-import { getInitialPayloadFromUrl, getInitialTabFromUrl, getShareableUrl } from './utils/share';
+import { getInitialDemoFromUrl, getInitialPayloadFromUrl, getInitialTabFromUrl, getShareableUrl } from './utils/share';
+import type { DemoPresetId } from './utils/share';
 import { downloadCSV, downloadScoredCSV, downloadJSON, downloadSDF, downloadSDFPareto, downloadManifest, downloadSummaryReport } from './utils/export';
 import { clearSvgCache } from './utils/chem';
 import { applyPropertyFilters } from './utils/propertyFilters';
@@ -52,13 +53,16 @@ export default function App() {
   const [substructureFocusNonce, setSubstructureFocusNonce] = useState(0);
   const [restoringSession, setRestoringSession] = useState(false);
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [pastedPayload, setPastedPayload] = useState<{ text: string; nonce: number } | null>(null);
   const [windowDragging, setWindowDragging] = useState(false);
   const dragDepthRef = useRef(0);
   const [compareIndices, setCompareIndices] = useState<number[]>([]);
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [initialPayloadFromUrl, setInitialPayloadFromUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [isInitialLoading, setIsInitialLoading] = useState(() => Boolean(getInitialPayloadFromUrl()));
+  const [rdkitReady, setRdkitReady] = useState(false);
+  const demoConsumedRef = useRef(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(() => Boolean(getInitialPayloadFromUrl() || getInitialDemoFromUrl()));
   const [customPropNames, setCustomPropNames] = useState<string[]>([]);
   const [paretoObjectives, setParetoObjectives] = useState<ParetoObjective[]>(DEFAULT_PARETO_OBJECTIVES);
   const [admetPropNames, setAdmetPropNames] = useState<string[]>([]);
@@ -239,6 +243,24 @@ export default function App() {
     if (payload) setInitialPayloadFromUrl(payload);
   }, []);
 
+  // Global Ctrl/Cmd+V paste-anywhere auto-analysis
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+      }
+      if (paletteOpen || analogTargetIdx !== null || isCopilotOpen || docsOpen || paretoAdmetOpen || shortcutsOpen) return;
+      const text = e.clipboardData?.getData('text/plain')?.trim() ?? '';
+      if (!text) return;
+      e.preventDefault();
+      setPastedPayload((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1 }));
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [paletteOpen, analogTargetIdx, isCopilotOpen, docsOpen, paretoAdmetOpen, shortcutsOpen]);
+
   const handleLoadFlagship = useCallback(async () => {
     try {
       const { FLAGSHIP_EGFR_DATA, FLAGSHIP_CUSTOM_PROPS, FLAGSHIP_OBJECTIVES } = await import('./data/flagship_egfr');
@@ -328,6 +350,23 @@ export default function App() {
       setToast('Failed to load example');
     }
   }, []);
+
+  // Load short demo deep link (?demo=egfr|cns|statins|fda|kinase|antihypertensives)
+  useEffect(() => {
+    if (!rdkitReady || demoConsumedRef.current) return;
+    demoConsumedRef.current = true;
+    const demo: DemoPresetId | null = getInitialDemoFromUrl();
+    if (!demo || getInitialPayloadFromUrl()) {
+      setIsInitialLoading(false);
+      return;
+    }
+    if (demo === 'egfr') {
+      void handleLoadFlagship().finally(() => setIsInitialLoading(false));
+      return;
+    }
+    const exampleKey = demo === 'fda' ? 'fda_approved' : demo === 'cns' ? 'cns_drugs' : demo;
+    void handleLoadExample(exampleKey).finally(() => setIsInitialLoading(false));
+  }, [rdkitReady, handleLoadFlagship, handleLoadExample]);
 
   useEffect(() => {
     if (!toast) return;
@@ -1057,12 +1096,19 @@ export default function App() {
             onCloseMobile={() => setSidebarOpen(false)}
             droppedFile={droppedFile}
             onDroppedFileConsumed={() => setDroppedFile(null)}
+            pastedPayload={pastedPayload}
+            onPastedPayloadConsumed={() => setPastedPayload(null)}
             compareIndices={compareIndices}
             setCompareIndices={setCompareIndices}
             initialPayloadFromUrl={initialPayloadFromUrl}
             onUrlPayloadConsumed={() => setInitialPayloadFromUrl(null)}
             onToast={setToast}
-            onInitialLoadComplete={() => setIsInitialLoading(false)}
+            onInitialLoadComplete={() => {
+              setRdkitReady(true);
+              if (!getInitialDemoFromUrl() || getInitialPayloadFromUrl()) {
+                setIsInitialLoading(false);
+              }
+            }}
             customPropNames={allCustomPropNames}
             setCustomPropNames={setCustomPropNames}
             paretoObjectives={paretoObjectives}

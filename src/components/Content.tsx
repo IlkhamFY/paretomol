@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useDeferredValue, startTransition, lazy, Suspense } from 'react';
-import { X } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import type { Molecule, FormulaColumn, ParetoObjective } from '../utils/types';
 import { getInitialTabFromUrl } from '../utils/share';
 import { exportViewAsSVG } from '../utils/export';
+import { composeViewCanvases, copyCanvasAsPng } from '../utils/chartImage';
 import { useFDAReference } from '../hooks/useFDAReference';
 import { VIEW_GROUPS, groupOfView, viewsInGroup, resolveViewId } from '../utils/views';
 import { ChartSkeleton, TableSkeleton, CanvasSkeleton, CardSkeleton, DeferredOverlay } from './Skeleton';
@@ -95,6 +96,7 @@ export default function Content({
   const setShowFDARef = setShowFDARefProp ?? setLocalShowFDARef;
   const fdaData = useFDAReference(showFDARef);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [copiedChart, setCopiedChart] = useState(false);
 
   // Remember last visited view per group so switching groups feels natural.
   const lastViewByGroupRef = useRef<Record<string, string>>({});
@@ -251,6 +253,27 @@ export default function Content({
             <div className="inline-flex items-center h-8 p-0.5 rounded-lg border border-[var(--border-10)] bg-[var(--surface)]">
               <button
                 type="button"
+                onClick={async () => {
+                  const container = exportContainerRef?.current;
+                  const out = container ? composeViewCanvases(container, { watermark: 'paretomol.com' }) : null;
+                  if (!out) { onToast?.('No chart to copy on this tab'); return; }
+                  const ok = await copyCanvasAsPng(out);
+                  if (!ok) {
+                    onToast?.('Clipboard image copy blocked — use PNG download');
+                    return;
+                  }
+                  setCopiedChart(true);
+                  setTimeout(() => setCopiedChart(false), 1500);
+                  onToast?.('Chart PNG copied to clipboard');
+                }}
+                title="Copy chart PNG to clipboard"
+                className="inline-flex items-center gap-1 h-7 px-2.5 text-[11.5px] font-medium text-[var(--text2)] rounded-md hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
+              >
+                {copiedChart ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                <span>{copiedChart ? 'Copied' : 'Copy'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   const container = exportContainerRef?.current;
                   if (!container || !exportViewAsSVG(container, `paretomol-${activeTab}.svg`)) {
@@ -268,25 +291,8 @@ export default function Content({
                 type="button"
                 onClick={() => {
                   const container = exportContainerRef?.current;
-                  const canvases = Array.from(container?.querySelectorAll('canvas') ?? []).filter(
-                    (c): c is HTMLCanvasElement => c instanceof HTMLCanvasElement && c.width > 0 && c.height > 0
-                  );
-                  if (canvases.length === 0) { onToast?.('No chart to export on this tab'); return; }
-                  let out: HTMLCanvasElement;
-                  if (canvases.length === 1) {
-                    out = canvases[0];
-                  } else {
-                    const cols = 2;
-                    const rows = Math.ceil(canvases.length / cols);
-                    const w = Math.max(...canvases.map((c) => c.width));
-                    const h = Math.max(...canvases.map((c) => c.height));
-                    out = document.createElement('canvas');
-                    out.width = cols * w; out.height = rows * h;
-                    const ctx = out.getContext('2d')!;
-                    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-                    ctx.fillRect(0, 0, out.width, out.height);
-                    canvases.forEach((c, i) => ctx.drawImage(c, (i % cols) * w, Math.floor(i / cols) * h, w, h));
-                  }
+                  const out = container ? composeViewCanvases(container, { watermark: 'paretomol.com' }) : null;
+                  if (!out) { onToast?.('No chart to export on this tab'); return; }
                   out.toBlob((blob) => {
                     if (!blob) return;
                     const url = URL.createObjectURL(blob);

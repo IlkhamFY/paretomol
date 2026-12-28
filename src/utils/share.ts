@@ -36,6 +36,30 @@ export function getShareableUrl(molecules: Molecule[], activeTab?: string): stri
   return url.toString();
 }
 
+export type DemoPresetId = 'egfr' | 'kinase' | 'fda' | 'statins' | 'cns' | 'antihypertensives';
+
+const DEMO_ALIASES: Record<string, DemoPresetId> = {
+  egfr: 'egfr',
+  flagship: 'egfr',
+  kinase: 'kinase',
+  fda: 'fda',
+  fda_approved: 'fda',
+  statins: 'statins',
+  cns: 'cns',
+  cns_drugs: 'cns',
+  antihypertensives: 'antihypertensives',
+};
+
+/** Read initial demo preset from URL (?demo=egfr|cns|statins|fda|kinase|antihypertensives). */
+export function getInitialDemoFromUrl(
+  search = typeof window !== 'undefined' ? window.location.search : '',
+): DemoPresetId | null {
+  const params = new URLSearchParams(search);
+  const raw = params.get('demo')?.trim().toLowerCase();
+  if (!raw) return null;
+  return DEMO_ALIASES[raw] ?? null;
+}
+
 /** Read initial active tab from URL (?tab=). */
 export function getInitialTabFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);

@@ -27,6 +27,8 @@ interface SidebarProps {
   onCloseMobile?: () => void;
   droppedFile?: File | null;
   onDroppedFileConsumed?: () => void;
+  pastedPayload?: { text: string; nonce: number } | null;
+  onPastedPayloadConsumed?: () => void;
   compareIndices: number[];
   setCompareIndices: React.Dispatch<React.SetStateAction<number[]>>;
   initialPayloadFromUrl?: string | null;
@@ -65,6 +67,8 @@ export default function Sidebar({
   onCloseMobile,
   droppedFile = null,
   onDroppedFileConsumed,
+  pastedPayload = null,
+  onPastedPayloadConsumed,
   compareIndices,
   setCompareIndices,
   initialPayloadFromUrl,
@@ -243,9 +247,10 @@ export default function Sidebar({
 
   const MOL_LIMIT = 2000;
 
-  const handleAnalyze = async () => {
-    if (!input.trim() || !isRDKitReady) return;
-    const lineCount = input.trim().split('\n').filter((l) => l.trim()).length;
+  const handleAnalyzeText = async (rawText: string, source: 'input' | 'clipboard' = 'input') => {
+    const trimmed = rawText.trim();
+    if (!trimmed || !isRDKitReady) return;
+    const lineCount = trimmed.split('\n').filter((l) => l.trim()).length;
     if (lineCount > MOL_LIMIT) {
       const proceed = window.confirm(
         `You're about to analyze ${lineCount.toLocaleString()} molecules. Above ${MOL_LIMIT.toLocaleString()}, performance may degrade significantly (slow parsing, unreadable scatter plots, large memory use).\n\nConsider filtering your dataset first.\n\nContinue anyway?`
@@ -259,7 +264,7 @@ export default function Sidebar({
 
     try {
       const result = useChunked
-        ? await parseAndAnalyzeChunked(input, {
+        ? await parseAndAnalyzeChunked(rawText, {
             chunkSize: 25,
             stripSalts,
             allowExternalLookups: allowExternal,
@@ -269,8 +274,13 @@ export default function Sidebar({
               setStatus({ msg, type: 'info' });
             },
           })
-        : await parseAndAnalyze(input, { stripSalts, allowExternalLookups: allowExternal });
+        : await parseAndAnalyze(rawText, { stripSalts, allowExternalLookups: allowExternal });
       const { molecules: newMols, errors, failedLookups, customPropNames: newCustomProps, desaltedCount = 0 } = result;
+      if (source === 'clipboard' && newMols.length === 0) {
+        setStatus({ msg: 'No valid molecules in pasted text', type: 'error' });
+        onToast?.('No valid molecules in pasted text');
+        return;
+      }
       setFailures(result.failures);
       setFailuresOpen(result.failures.length > 0);
       setCustomPropNames(newCustomProps);
@@ -285,7 +295,9 @@ export default function Sidebar({
         enrichMoleculeNames(newMols, (enriched) => setMolecules(enriched));
       }
 
-      let finalMsg = `${plural(newMols.length, 'molecule')} analyzed`;
+      let finalMsg = source === 'clipboard'
+        ? `Analyzed ${plural(newMols.length, 'molecule')} from clipboard`
+        : `${plural(newMols.length, 'molecule')} analyzed`;
       if (desaltedCount > 0) finalMsg += ` · ${desaltedCount} desalted`;
       if (newCustomProps.length > 0) finalMsg += ` · ${plural(newCustomProps.length, 'custom prop')}`;
       if (errors > 0 || failedLookups > 0) {
@@ -294,6 +306,9 @@ export default function Sidebar({
       } else {
         setStatus({ msg: finalMsg, type: 'success' });
       }
+      if (source === 'clipboard') {
+        onToast?.(`Analyzed ${plural(newMols.length, 'molecule')} from clipboard`);
+      }
     } catch (e: unknown) {
       setProgress(null);
       setStatus({ msg: 'analysis error: ' + (e instanceof Error ? e.message : String(e)), type: 'error' });
@@ -301,6 +316,8 @@ export default function Sidebar({
       setIsLoading(false);
     }
   };
+
+  const handleAnalyze = () => handleAnalyzeText(input, 'input');
 
   const handleExampleLoad = async (key: keyof typeof EXAMPLES) => {
     const text = EXAMPLES[key];
@@ -631,6 +648,15 @@ export default function Sidebar({
     onDroppedFileConsumed?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [droppedFile, isRDKitReady]);
+
+  useEffect(() => {
+    if (!pastedPayload?.text || !isRDKitReady) return;
+    const text = pastedPayload.text;
+    onPastedPayloadConsumed?.();
+    setInput(text);
+    void handleAnalyzeText(text, 'clipboard');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pastedPayload, isRDKitReady]);
 
   const activeRangeFilterCount = useMemo(() => {
     return paretoObjectives.filter(({ key }) => {

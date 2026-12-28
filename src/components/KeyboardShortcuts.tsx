@@ -8,6 +8,7 @@ interface ShortcutGroup {
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 const MOD_K_KEY = IS_MAC ? '⌘K' : 'Ctrl K';
+const MOD_V_KEY = IS_MAC ? '⌘V' : 'Ctrl V';
 
 const GROUPS: ShortcutGroup[] = [
   {
@@ -25,6 +26,7 @@ const GROUPS: ShortcutGroup[] = [
     title: 'Actions',
     shortcuts: [
       { keys: [MOD_K_KEY, '/'], desc: 'Open command palette' },
+      { keys: [MOD_V_KEY], desc: 'Paste & analyze SMILES anywhere' },
       { keys: ['c'], desc: 'Open AI Copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
