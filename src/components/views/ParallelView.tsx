@@ -85,7 +85,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
 
       axes.forEach((k, i) => {
         const x = axisX(i);
-        ctx.strokeStyle = '#3a3a4a';
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, padTop);
@@ -105,12 +105,12 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         if (lipinskiLimits[k] !== undefined) {
           const ly = valToY(k, lipinskiLimits[k]);
           if (ly >= padTop && ly <= padTop + plotH) {
-            ctx.strokeStyle = 'rgba(234, 179, 8, 0.4)'; // #eab30866
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(229, 185, 111, 0.72)';
+            ctx.lineWidth = 1.75;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
-            ctx.moveTo(x - 12, ly);
-            ctx.lineTo(x + 12, ly);
+            ctx.moveTo(x - 14, ly);
+            ctx.lineTo(x + 14, ly);
             ctx.stroke();
             ctx.setLineDash([]);
           }
@@ -119,9 +119,9 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         if (pcBrushes[k]) {
           const by1 = valToY(k, pcBrushes[k][1]);
           const by2 = valToY(k, pcBrushes[k][0]);
-          ctx.fillStyle = 'rgba(20,184,166,0.15)';
+          ctx.fillStyle = 'rgba(92,184,174,0.16)';
           ctx.fillRect(x - 10, by1, 20, by2 - by1);
-          ctx.strokeStyle = '#14b8a6';
+          ctx.strokeStyle = '#5CB8AE';
           ctx.lineWidth = 2;
           ctx.strokeRect(x - 10, by1, 20, by2 - by1);
         }
@@ -145,8 +145,8 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
       // Passing lines
       sorted.filter(s => s.passes).forEach(({ m }) => {
         const isPareto = m.paretoRank === 1;
-        ctx.strokeStyle = isPareto ? 'rgba(34,197,94,0.6)' : 'rgba(239,68,68,0.35)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isPareto ? 'rgba(107, 199, 142, 0.72)' : 'rgba(156, 152, 147, 0.28)';
+        ctx.lineWidth = isPareto ? 1.75 : 1.1;
         
         ctx.beginPath();
         axes.forEach((k, ai) => {
@@ -162,7 +162,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
         const sm = molecules[selectedMolIdx];
         ctx.save();
         ctx.setLineDash([5, 3]);
-        ctx.strokeStyle = '#14b8a6';
+        ctx.strokeStyle = '#5CB8AE';
         ctx.lineWidth = 3;
         ctx.beginPath();
         axes.forEach((k, ai) => {
@@ -316,13 +316,13 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
 
       <div className="flex items-center gap-4 text-[12px] text-[var(--text2)] mb-6">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e]"></span> Pareto-optimal
+          <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-pass)]"></span> Pareto-optimal
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> Dominated
+          <span className="w-2.5 h-2.5 rounded-full bg-[var(--text2)]/60"></span> Dominated
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-4 h-0 border-t-2 border-dashed border-[#eab308]"></span> Lipinski limit
+          <span className="w-4 h-0 border-t-2 border-dashed border-[var(--status-warn)]"></span> Lipinski limit
         </div>
       </div>
 

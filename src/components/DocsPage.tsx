@@ -473,6 +473,17 @@ export default function DocsPage({ onClose }: DocsPageProps) {
   const [activeQ, setActiveQ] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   // Scroll spy
   useEffect(() => {
     const el = contentRef.current;
@@ -505,14 +516,12 @@ export default function DocsPage({ onClose }: DocsPageProps) {
     <div className="fixed inset-0 z-[100] bg-[var(--bg)] flex flex-col">
       {/* Top bar */}
       <div className="h-12 flex items-center justify-between px-4 md:px-6 border-b border-[var(--border-5)] shrink-0">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={onClose} className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors" aria-label="Close docs">
-            <X size={16} />
-          </button>
-          <button type="button" onClick={onClose} className="text-[var(--text-heading)] font-semibold text-[15px] hover:opacity-80 transition-opacity">
-            <span className="bg-gradient-to-r from-[#5F7367] to-[#7E9A89] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
-          </button>
-        </div>
+        <button type="button" onClick={onClose} className="text-[var(--text-heading)] font-semibold text-[15px] hover:opacity-80 transition-opacity">
+          <span className="bg-gradient-to-r from-[var(--accent)] to-[var(--accent-fg)] bg-clip-text text-transparent">Pareto</span><span className="text-[var(--logo-mol)]">Mol</span> <span className="font-normal text-[var(--text2)]">/ Docs</span>
+        </button>
+        <button type="button" onClick={onClose} title="Close (Esc)" className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors shrink-0" aria-label="Close docs">
+          <X size={16} />
+        </button>
       </div>
 
       <div className="flex flex-1 min-h-0">

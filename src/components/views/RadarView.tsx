@@ -15,9 +15,9 @@ import {
 // Avoid re-registering if already done globally, but we do need RadialScale for this chart
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, ChartTooltip, Legend);
 
-/** Luminous dark-safe series palette so radar polygons stay crisp. */
-const SERIES_COLORS = ['#2DD4BF', '#60A5FA', '#FBBF24', '#C084FC', '#FB7185', '#4ADE80', '#38BDF8', '#FB923C'];
-const ACTIVE_COLOR = '#2DD4BF';
+/** Warm-stone architectural series palette harmonized with #141312 dark theme. */
+const SERIES_COLORS = ['#5CB8AE', '#E5B96F', '#7BA8B8', '#C489A4', '#6BC78E', '#D4956A', '#9B8EC4', '#A3B899'];
+const ACTIVE_COLOR = '#5CB8AE';
 
 /** Small download arrow icon */
 function DownloadIcon({ size = 12 }: { size?: number }) {
@@ -187,7 +187,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Segmented filter: All / Pareto / Starred */}
-          <div className="flex items-center bg-[var(--surface2)] border border-[var(--border-5)] rounded-md overflow-hidden">
+          <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-10)]">
             {([
               { id: 'all' as FilterMode, label: 'All' },
               { id: 'pareto' as FilterMode, label: 'Pareto' },
@@ -203,13 +203,14 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
               return (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => !disabled && setFilterMode(id)}
                   disabled={disabled}
-                  className={`px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
                       : disabled
-                      ? 'text-[var(--text2)]/25 cursor-not-allowed'
+                      ? 'text-[var(--text2)]/40 cursor-not-allowed'
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -266,9 +267,8 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
                 pointLabels: { color: '#E4E2DE', font: { size: 13 } },
                 ticks: {
                   z: 10,
-                  color: 'rgba(232,230,227,0.82)',
-                  backdropColor: 'rgba(20,19,18,0.72)',
-                  backdropPadding: 2,
+                  color: 'rgba(232,230,227,0.72)',
+                  backdropColor: 'transparent',
                   stepSize: 0.25,
                   maxTicksLimit: 5,
                   display: true,

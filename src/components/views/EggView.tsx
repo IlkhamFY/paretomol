@@ -634,7 +634,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
   const cw = containerSize?.width ?? 760;
 
   return (
-    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-xl p-4 sm:p-5 space-y-4">
+    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 sm:p-5 space-y-4">
       {/* Header + interactive zone filter pills */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
@@ -645,7 +645,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {([
-            ['bbb', 'BBB', grouped.bbb.length, 'bg-[#EAB308]'],
+            ['bbb', 'BBB', grouped.bbb.length, 'bg-[var(--yellow)]'],
             ['gia', 'GI absorbed', grouped.gia.length, 'bg-[var(--text)]/70'],
             ['outside', 'Outside', grouped.outside.length, 'bg-[var(--text2)]/50'],
           ] as const).map(([key, label, count, dotClass]) => {

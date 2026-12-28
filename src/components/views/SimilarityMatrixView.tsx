@@ -53,7 +53,7 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
           <button
             key={idx}
             onClick={() => onComparePair?.(p.i, p.j)}
-            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-[#5F7367]/40 transition-colors text-left"
+            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-[var(--accent)]/40 transition-colors text-left"
           >
             <div className="flex-1 min-w-0">
               <div className="text-[12px] text-[var(--text)] truncate">{molecules[p.i].name}</div>
@@ -64,7 +64,7 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
                 className="text-[13px] font-mono font-medium px-2 py-0.5 rounded"
                 style={{
                   backgroundColor: lerpColorRgba(p.sim, 0.22),
-                  color: p.sim > 0.45 ? '#5EEAD4' : 'var(--text)',
+                  color: p.sim > 0.45 ? 'var(--selection)' : 'var(--text)',
                 }}
               >
                 {(p.sim * 100).toFixed(0)}%
@@ -82,44 +82,50 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
   const n = molecules.length;
   const [hover, setHover] = useState<{ i: number; j: number } | null>(null);
 
-  // Responsive cell size: smaller for many molecules
-  const cellSize = n <= 8 ? 44 : n <= 15 ? 36 : n <= 25 ? 30 : 26;
-  const fontSize = n <= 8 ? 11 : n <= 15 ? 10 : 9;
-  const labelWidth = n <= 8 ? 100 : n <= 15 ? 80 : 65;
+  // Responsive cell size: fits 18-molecule sets cleanly at 1280px desktop
+  const cellSize = n <= 8 ? 42 : n <= 15 ? 32 : n <= 20 ? 25 : 22;
+  const fontSize = n <= 8 ? 11 : n <= 15 ? 10 : 8.5;
+  const labelWidth = n <= 8 ? 96 : n <= 15 ? 76 : 64;
 
   return (
     <>
-      <div className="overflow-auto custom-scrollbar relative" style={{ maxHeight: 560 }}>
+      <div className="overflow-auto custom-scrollbar relative pr-12 pb-1" style={{ maxHeight: 580 }}>
         <table className="border-separate" style={{ borderSpacing: 0 }}>
           <thead>
             <tr>
               <th
-                className="sticky left-0 top-0 z-30 border-b border-[var(--border-5)]"
-                style={{ width: labelWidth, minWidth: labelWidth, backgroundColor: '#1B1A18' }}
+                className="sticky left-0 top-0 z-30 border-b border-[var(--border-5)] bg-[var(--surface)]"
+                style={{ width: labelWidth, minWidth: labelWidth, height: 76 }}
               />
-              {molecules.map((m, j) => (
-                <th
-                  key={j}
-                  className="sticky top-0 z-20 text-[var(--text2)] font-normal border-b border-[var(--border-5)]"
-                  style={{
-                    width: cellSize, minWidth: cellSize, maxWidth: cellSize,
-                    fontSize: fontSize - 1, padding: '8px 1px 6px',
-                    textAlign: 'center', verticalAlign: 'bottom',
-                    backgroundColor: '#1B1A18',
-                  }}
-                  title={m.name.replace(/_/g, ' ')}
-                >
-                  <div className="truncate" style={{ maxWidth: cellSize }}>{m.name.replace(/_/g, ' ')}</div>
-                </th>
-              ))}
+              {molecules.map((m, j) => {
+                const label = m.name.replace(/_/g, ' ');
+                const shortLabel = label.length > 10 ? `${label.slice(0, 9)}…` : label;
+                return (
+                  <th
+                    key={j}
+                    className="sticky top-0 z-20 text-[var(--text2)] font-normal border-b border-[var(--border-5)] bg-[var(--surface)] relative p-0 overflow-visible"
+                    style={{
+                      width: cellSize, minWidth: cellSize, maxWidth: cellSize,
+                      height: 76,
+                    }}
+                    title={label}
+                  >
+                    <span
+                      className="absolute bottom-1.5 left-1/2 origin-bottom-left -rotate-45 whitespace-nowrap text-[9.5px] leading-none pointer-events-none"
+                    >
+                      {shortLabel}
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {molecules.map((rowMol, i) => (
               <tr key={i}>
                 <td
-                  className="sticky left-0 z-10 text-[var(--text2)] truncate text-right pr-2 border-r border-[var(--border-5)]"
-                  style={{ fontSize, width: labelWidth, maxWidth: labelWidth, backgroundColor: '#1B1A18' }}
+                  className="sticky left-0 z-10 text-[var(--text2)] truncate text-right pr-2 border-r border-[var(--border-5)] bg-[var(--surface)]"
+                  style={{ fontSize, width: labelWidth, maxWidth: labelWidth }}
                   title={rowMol.name.replace(/_/g, ' ')}
                 >
                   {rowMol.name.replace(/_/g, ' ')}
@@ -231,7 +237,7 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
           <select
             value={metric}
             onChange={e => setMetric(e.target.value as SimilarityMetric)}
-            className="text-[12px] px-2 py-1 rounded border border-[var(--border-5)] bg-[var(--bg)] text-[var(--text)] cursor-pointer"
+            className="h-7 text-[11.5px] px-2 rounded-md border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] cursor-pointer focus:outline-none focus:border-[var(--accent)]"
             title={METRIC_DESCRIPTIONS[metric]}
           >
             {(Object.keys(METRIC_LABELS) as SimilarityMetric[]).map(m => (
@@ -253,10 +259,10 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
 
       {metric === 'selfies-ted' && tedError && (
         <div className="py-4 flex items-center gap-3">
-          <span className="text-[12px] text-red-500 flex-1">{tedError}</span>
+          <span className="text-[12px] text-[var(--status-fail)] flex-1">{tedError}</span>
           <button
             onClick={retryTED}
-            className="text-[12px] px-3 py-1 rounded bg-[#5F7367] text-white shrink-0"
+            className="h-7 text-[12px] px-3 rounded-md bg-[var(--accent)] text-white hover:bg-[var(--accent2)] shrink-0 transition-colors"
           >
             Retry
           </button>

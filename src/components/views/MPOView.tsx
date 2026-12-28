@@ -117,11 +117,21 @@ function geometricMean(values: number[]): number {
   return Math.pow(product, 1 / values.length);
 }
 
+function dTone(d: number): { fg: string; bg: string; border: string } {
+  if (d >= 0.8) {
+    return { fg: 'var(--status-pass)', bg: 'var(--status-pass-bg)', border: 'rgba(107, 199, 142, 0.35)' };
+  }
+  if (d >= 0.5) {
+    return { fg: 'var(--status-warn)', bg: 'var(--status-warn-bg)', border: 'rgba(229, 185, 111, 0.35)' };
+  }
+  if (d >= 0.2) {
+    return { fg: '#D4956A', bg: 'rgba(212, 149, 106, 0.13)', border: 'rgba(212, 149, 106, 0.35)' };
+  }
+  return { fg: 'var(--status-fail)', bg: 'var(--status-fail-bg)', border: 'rgba(224, 112, 112, 0.35)' };
+}
+
 function dColor(d: number): string {
-  if (d >= 0.8) return 'var(--status-pass)';
-  if (d >= 0.5) return 'var(--status-warn)';
-  if (d >= 0.2) return '#d97706';
-  return 'var(--status-fail)';
+  return dTone(d).fg;
 }
 
 function fmtVal(val: number, key: PropKey): string {
@@ -304,7 +314,7 @@ function MPOView({
               title="Include hERG/AMES/DILI/QED desirability in the MPO geometric mean"
               className={`px-2.5 py-1 text-[10px] font-medium rounded border transition-colors ${
                 includeAdmet
-                  ? 'bg-[#5F7367]/20 text-[#8fad9a] border-[#5F7367]/30'
+                  ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)] border-[var(--accent)]/30'
                   : 'text-[var(--text2)] border-[var(--border-5)] hover:text-[var(--text)]'
               }`}
             >
@@ -319,7 +329,7 @@ function MPOView({
                 onClick={() => setCurveType(ct)}
                 className={`px-2.5 py-1 text-[10px] font-medium transition-colors ${
                   curveType === ct
-                    ? 'bg-[#5F7367]/20 text-[#8fad9a]'
+                    ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
@@ -348,8 +358,8 @@ function MPOView({
           <div className="grid grid-cols-[1fr_repeat(4,_auto)] text-[10px] font-medium text-[var(--text2)] bg-[var(--bg)] px-3 py-2 gap-x-4">
             <span>Property</span>
             <span className="w-20 text-center">Accept min</span>
-            <span className="w-20 text-center text-[#8fad9a]">Ideal min</span>
-            <span className="w-20 text-center text-[#8fad9a]">Ideal max</span>
+            <span className="w-20 text-center text-[var(--accent-fg)]">Ideal min</span>
+            <span className="w-20 text-center text-[var(--accent-fg)]">Ideal max</span>
             <span className="w-20 text-center">Accept max</span>
           </div>
           {PROP_KEYS.map(key => {
@@ -370,9 +380,9 @@ function MPOView({
                     min={meta.min}
                     max={meta.max}
                     onChange={e => updateBoundary(key, field, e.target.value)}
-                    className={`w-20 text-center text-[12px] font-mono rounded px-2 py-1 border bg-[var(--surface)] outline-none focus:border-[#5F7367]/60 transition-colors ${
+                    className={`w-20 text-center text-[12px] font-mono rounded px-2 py-1 border bg-[var(--surface)] outline-none focus:border-[var(--accent)]/60 transition-colors ${
                       field === 'idealMin' || field === 'idealMax'
-                        ? 'border-[#5F7367]/30 text-[#8fad9a]'
+                        ? 'border-[var(--accent)]/30 text-[var(--accent-fg)]'
                         : 'border-[var(--border-5)] text-[var(--text2)]'
                     }`}
                   />
@@ -382,9 +392,9 @@ function MPOView({
           })}
           <div className="flex gap-4 px-3 py-2 border-t border-[var(--border-5)] bg-[var(--bg)]">
             {[
-              { color: '#22c55e', label: 'Ideal (d = 1.0)' },
-              { color: '#eab308', label: curveType === 'sigmoid' ? 'Transition (sigmoid)' : 'Acceptable (linear 0-1)' },
-              { color: '#ef4444', label: 'Unacceptable (d = 0)' },
+              { color: 'var(--status-pass)', label: 'Ideal (d = 1.0)' },
+              { color: 'var(--status-warn)', label: curveType === 'sigmoid' ? 'Transition (sigmoid)' : 'Acceptable (linear 0-1)' },
+              { color: 'var(--status-fail)', label: 'Unacceptable (d = 0)' },
             ].map(z => (
               <div key={z.label} className="flex items-center gap-1.5 text-[10px] text-[var(--text2)]">
                 <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: z.color, opacity: 0.7 }} />
@@ -401,7 +411,7 @@ function MPOView({
         <button
           onClick={() => setSortBy('mpo')}
           className={`px-2 py-0.5 rounded transition-colors ${
-            sortBy === 'mpo' ? 'bg-[#5F7367]/20 text-[#8fad9a]' : 'text-[var(--text2)] hover:text-[var(--text)]'
+            sortBy === 'mpo' ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
           }`}
         >
           MPO score
@@ -411,7 +421,7 @@ function MPOView({
             key={k}
             onClick={() => setSortBy(k)}
             className={`px-2 py-0.5 rounded transition-colors ${
-              sortBy === k ? 'bg-[#5F7367]/20 text-[#8fad9a]' : 'text-[var(--text2)] hover:text-[var(--text)]'
+              sortBy === k ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
             }`}
           >
             {PROP_META[k].short}
@@ -430,9 +440,9 @@ function MPOView({
               key={r.idx}
               className={`rounded-md border transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[var(--accent)] bg-[#5F7367]/10'
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/10'
                   : r.mol.paretoRank === 1
-                    ? 'border-[#5F7367]/20 bg-[#5F7367]/5 hover:bg-[#5F7367]/10'
+                    ? 'border-[var(--accent)]/20 bg-[var(--accent)]/5 hover:bg-[var(--accent)]/10'
                     : 'border-[var(--border-5)] bg-[var(--bg)] hover:bg-[var(--surface)]'
               }`}
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
@@ -448,32 +458,36 @@ function MPOView({
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-[13px] font-medium text-[var(--text-heading)] truncate">{r.mol.name}</span>
                     {r.mol.paretoRank === 1 && (
-                      <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+                      <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
                     )}
                     {/* Bottleneck flag */}
-                    {r.worstD < 0.5 && (
-                      <span
-                        className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
-                        style={{
-                          color: dColor(r.worstD),
-                          backgroundColor: dColor(r.worstD) + '18',
-                          border: `1px solid ${dColor(r.worstD)}40`,
-                        }}
-                      >
-                        ↓ {PROP_META[r.worstKey].short}
-                      </span>
-                    )}
+                    {r.worstD < 0.5 && (() => {
+                      const wt = dTone(r.worstD);
+                      return (
+                        <span
+                          className="text-[10px] px-1.5 py-0 rounded-full shrink-0"
+                          style={{
+                            color: wt.fg,
+                            backgroundColor: wt.bg,
+                            border: `1px solid ${wt.border}`,
+                          }}
+                        >
+                          ↓ {PROP_META[r.worstKey].short}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   {/* Mobile: compact property bars */}
                   <div className="flex sm:hidden gap-1 flex-wrap">
                     {PROP_KEYS.map(k => {
                       const d = r.perProp[k];
+                      const dt = dTone(d);
                       return (
                         <span
                           key={k}
                           className="text-[9px] px-1.5 py-0.5 rounded"
-                          style={{ color: dColor(d), backgroundColor: dColor(d) + '15' }}
+                          style={{ color: dt.fg, backgroundColor: dt.bg }}
                         >
                           {PROP_META[k].short} {d.toFixed(1)}
                         </span>
@@ -524,7 +538,8 @@ function MPOView({
                     {PROP_KEYS.map(k => {
                       const val = r.mol.props[k] ?? 0;
                       const d = r.perProp[k];
-                      const col = dColor(d);
+                      const tone = dTone(d);
+                      const col = tone.fg;
                       const ap = activeProfile[k];
                       const isWorst = k === r.worstKey;
                       return (
@@ -532,14 +547,14 @@ function MPOView({
                           key={k}
                           className={`flex flex-col gap-1 p-2.5 rounded border ${
                             isWorst && r.worstD < 0.5
-                              ? 'border-[#ef4444]/30 bg-[#ef4444]/5'
+                              ? 'border-[var(--status-fail)]/30 bg-[var(--status-fail-bg)]'
                               : 'border-[var(--border-5)] bg-[var(--surface)]'
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] text-[var(--text2)]">{PROP_META[k].label}</span>
                             {isWorst && r.worstD < 0.5 && (
-                              <span className="text-[9px] px-1 rounded" style={{ color: col, backgroundColor: col + '18' }}>bottleneck</span>
+                              <span className="text-[9px] px-1 rounded" style={{ color: tone.fg, backgroundColor: tone.bg }}>bottleneck</span>
                             )}
                           </div>
                           <div className="text-[14px] font-mono font-medium text-[var(--text-heading)]">
@@ -568,13 +583,14 @@ function MPOView({
                         {ADMET_MPO_DEFS.map(({ key, label }) => {
                           const d = r.admetD[key];
                           if (d == null) return null;
-                          const col = dColor(d);
+                          const tone = dTone(d);
+                          const col = tone.fg;
                           const raw = r.mol.customProps?.[key] as number | undefined;
                           return (
                             <div
                               key={key}
                               className="flex flex-col items-center px-2 py-1 rounded border text-center"
-                              style={{ borderColor: col + '40', backgroundColor: col + '10' }}
+                              style={{ borderColor: tone.border, backgroundColor: tone.bg }}
                             >
                               <span className="text-[9px] text-[var(--text2)]">{label}</span>
                               <span className="text-[13px] font-mono font-medium" style={{ color: col }}>

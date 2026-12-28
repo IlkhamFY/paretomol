@@ -288,8 +288,7 @@ export default function Header({
                 {exportOpen && (
                   <div
                     role="menu"
-                    style={{ backgroundColor: '#1B1A18' }}
-                    className="absolute top-full right-0 mt-1.5 surface-popover rounded-xl p-1 min-w-[248px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
+                    className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[248px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
                   >
                     {exportGroups.map((group, gi) => (
                       <div key={group.label} className={gi > 0 ? 'mt-1 pt-1 border-t border-[var(--border-5)]' : ''}>
@@ -335,8 +334,7 @@ export default function Header({
                 {moreOpen && (
                   <div
                     role="menu"
-                    style={{ backgroundColor: '#1B1A18' }}
-                    className="absolute top-full right-0 mt-1.5 surface-popover rounded-xl p-1 min-w-[220px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
+                    className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
                   >
                     {moreActions.map((a) => (
                       <button
@@ -402,8 +400,7 @@ export default function Header({
                 {overflowOpen && (
                   <div
                     role="menu"
-                    style={{ backgroundColor: '#1B1A18' }}
-                    className="absolute top-full right-0 mt-1.5 surface-popover rounded-xl p-1 min-w-[220px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
+                    className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
                   >
                     {mobileActions.map((a) => (
                       <button
@@ -467,8 +464,7 @@ export default function Header({
               {overflowOpen && (
                 <div
                   role="menu"
-                  style={{ backgroundColor: '#1B1A18' }}
-                  className="absolute top-full right-0 mt-1.5 surface-popover rounded-xl p-1 min-w-[180px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
+                  className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[180px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
                 >
                   {mobileLandingActions.map((a) => (
                     <button

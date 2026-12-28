@@ -202,14 +202,14 @@ export function formatAdmetAIValue(
     const pct = (value * 100).toFixed(0);
     if (meta.safeDir === 'low') {
       // High probability = bad (toxicity, inhibition)
-      if (value >= 0.7) return { text: `${pct}%`, color: '#ef4444', riskLevel: 'bad' };
-      if (value >= 0.4) return { text: `${pct}%`, color: '#f59e0b', riskLevel: 'warn' };
-      return { text: `${pct}%`, color: '#22c55e', riskLevel: 'ok' };
+      if (value >= 0.7) return { text: `${pct}%`, color: 'var(--status-fail)', riskLevel: 'bad' };
+      if (value >= 0.4) return { text: `${pct}%`, color: 'var(--status-warn)', riskLevel: 'warn' };
+      return { text: `${pct}%`, color: 'var(--status-pass)', riskLevel: 'ok' };
     } else if (meta.safeDir === 'high') {
       // High probability = good (absorption, bioavailability)
-      if (value >= 0.7) return { text: `${pct}%`, color: '#22c55e', riskLevel: 'ok' };
-      if (value >= 0.4) return { text: `${pct}%`, color: '#f59e0b', riskLevel: 'warn' };
-      return { text: `${pct}%`, color: '#ef4444', riskLevel: 'bad' };
+      if (value >= 0.7) return { text: `${pct}%`, color: 'var(--status-pass)', riskLevel: 'ok' };
+      if (value >= 0.4) return { text: `${pct}%`, color: 'var(--status-warn)', riskLevel: 'warn' };
+      return { text: `${pct}%`, color: 'var(--status-fail)', riskLevel: 'bad' };
     }
     return { text: `${pct}%`, color: 'var(--text2)', riskLevel: 'neutral' };
   }
@@ -381,12 +381,12 @@ export function getAdmetAICategoryColor(
   category: 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity' | 'physicochemical',
 ): string {
   switch (category) {
-    case 'absorption':     return '#22c55e';
-    case 'distribution':   return '#3b82f6';
-    case 'metabolism':     return '#f59e0b';
-    case 'excretion':      return '#8b5cf6';
-    case 'toxicity':       return '#ef4444';
-    case 'physicochemical': return '#9C9893';
-    default:               return '#9C9893';
+    case 'absorption':     return 'var(--status-pass)';
+    case 'distribution':   return 'var(--cyan)';
+    case 'metabolism':     return 'var(--status-warn)';
+    case 'excretion':      return 'var(--pink)';
+    case 'toxicity':       return 'var(--status-fail)';
+    case 'physicochemical': return 'var(--text2)';
+    default:               return 'var(--text2)';
   }
 }

@@ -248,7 +248,7 @@ function ChemSpaceView({
         ctx.save();
         ctx.beginPath();
         ctx.arc(px, py, r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#14b8a6';
+        ctx.strokeStyle = '#5CB8AE';
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 3]);
         ctx.stroke();
@@ -365,13 +365,13 @@ function ChemSpaceView({
   const legendItems =
     colorBy === 'pareto'
       ? [
-          { color: 'rgba(95,195,135,0.92)', label: 'Pareto rank 1 (non-dominated)' },
-          { color: 'rgba(120,115,110,0.70)', label: 'Dominated' },
+          { color: 'var(--status-pass)', label: 'Pareto rank 1 (non-dominated)' },
+          { color: 'rgba(156,152,147,0.65)', label: 'Dominated' },
         ]
       : colorBy === 'lipinski'
       ? [
-          { color: 'rgba(95,195,135,0.92)', label: 'Lipinski pass' },
-          { color: 'rgba(239,100,80,0.85)', label: 'Lipinski fail' },
+          { color: 'var(--status-pass)', label: 'Lipinski pass' },
+          { color: 'var(--status-fail)', label: 'Lipinski fail' },
         ]
       : null;  // gradient — handled separately
 
@@ -415,7 +415,7 @@ function ChemSpaceView({
               id="fp-radius"
               value={fpRadius}
               onChange={e => setFpRadius(Number(e.target.value))}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
             >
               {FP_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -429,7 +429,7 @@ function ChemSpaceView({
               id="projection-method"
               value={projection}
               onChange={e => setProjection(e.target.value as ProjectionMethod)}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
             >
               {PROJECTION_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -444,7 +444,7 @@ function ChemSpaceView({
               id="color-by"
               value={colorBy}
               onChange={e => setColorBy(e.target.value as ColorBy)}
-              className="bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[12px] rounded px-2 py-1 focus:outline-none focus:border-[var(--accent)]"
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
             >
               {COLOR_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -482,12 +482,12 @@ function ChemSpaceView({
       {/* Canvas area */}
       <div
         ref={containerRef}
-        className="w-full h-[400px] relative rounded-md overflow-hidden bg-[var(--bg)]"
+        className="w-full h-[350px] relative rounded-md overflow-hidden bg-[var(--bg)]"
       >
         {/* Spinner */}
         {isComputing && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-[var(--bg)]/80 backdrop-blur-sm">
-            <div className="w-6 h-6 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
+            <div className="w-6 h-6 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
             <p className="text-[13px] text-[var(--text2)]">{spinnerLabel}</p>
             {projection !== 'pca' && (
               <p className="text-[11px] text-[var(--text2)]/60">This takes 2–5 seconds for large sets</p>
@@ -498,7 +498,7 @@ function ChemSpaceView({
         {/* Error */}
         {error && !isComputing && (
           <div className="absolute inset-0 flex items-center justify-center z-10">
-            <p className="text-[13px] text-red-400">{error}</p>
+            <p className="text-[13px] text-[var(--status-fail)]">{error}</p>
           </div>
         )}
 

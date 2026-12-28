@@ -216,10 +216,10 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                       onChange={e => setAdmetWeights(prev => ({ ...prev, [d.key]: parseFloat(e.target.value) }))}
                       className="w-full h-1 appearance-none rounded-full bg-[var(--border-10)] cursor-pointer
                         [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3
-                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#5F7367]
+                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--accent)]
                         [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:cursor-pointer
                         [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full
-                        [&::-moz-range-thumb]:bg-[#5F7367] [&::-moz-range-thumb]:border-0"
+                        [&::-moz-range-thumb]:bg-[var(--accent)] [&::-moz-range-thumb]:border-0"
                     />
                   </div>
                 ))}
@@ -234,7 +234,8 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
         {ranked.map((r, ri) => {
           const pct = maxScore > 0 ? (1 - r.score / maxScore) * 100 : 100;
           const isSelected = selectedMolIdx === r.idx;
-          const isTop = ri === 0;
+          const bestScore = ranked.length > 0 ? ranked[0].score : 0;
+          const isTop = Math.abs(r.score - bestScore) < 1e-6;
           const svg = getMolSvg(r.mol.smiles);
 
           return (
@@ -243,12 +244,12 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[#5F7367]/10 border-[#5F7367]/40 ring-1 ring-[#5F7367]/20'
+                  ? 'bg-[var(--accent)]/10 border-[var(--accent)]/40 ring-1 ring-[var(--accent)]/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
               {/* Rank */}
-              <span className={`text-[11px] font-mono w-5 shrink-0 text-center ${isTop ? 'text-[#22c55e] font-semibold' : 'text-[var(--text2)]'}`}>
+              <span className={`text-[11px] font-mono w-5 shrink-0 text-center ${isTop ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text2)]'}`}>
                 {ri + 1}
               </span>
 
@@ -266,11 +267,11 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-[12px] font-medium text-[var(--text-heading)] truncate">{r.mol.name}</span>
                   {r.mol.paretoRank === 1 && (
-                    <span className="shrink-0 text-[8px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1 py-0.5 rounded">P</span>
+                    <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
                   )}
                   {r.missingAdmet.length > 0 && (
                     <span
-                      className="shrink-0 text-[9px] text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/30 px-1.5 py-0.5 rounded"
+                      className="shrink-0 text-[9px] text-[var(--status-warn)] bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 px-1.5 py-0.5 rounded"
                       title={`Missing ADMET endpoints excluded from score: ${r.missingAdmet.join(', ')}`}
                     >
                       Missing: {r.missingAdmet.join(', ')}
@@ -283,7 +284,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                     className="h-full rounded-full transition-all duration-300"
                     style={{
                       width: `${Math.max(pct, 2)}%`,
-                      backgroundColor: isTop ? '#22c55e' : `color-mix(in srgb, var(--accent) ${Math.max(pct, 20)}%, var(--border-10))`,
+                      backgroundColor: isTop ? 'var(--status-pass)' : `color-mix(in srgb, var(--accent) ${Math.max(pct, 20)}%, var(--border-10))`,
                     }}
                   />
                 </div>
@@ -319,7 +320,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
 
               {/* Score value */}
               <div className="shrink-0 text-right">
-                <span className={`text-[13px] font-mono ${isTop ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <span className={`text-[13px] font-mono ${isTop ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {r.score.toFixed(3)}
                 </span>
               </div>

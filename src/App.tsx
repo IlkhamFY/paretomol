@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, startTransition, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Content from './components/Content';
@@ -111,7 +111,7 @@ export default function App() {
     const resolved = resolveViewId(getInitialTabFromUrl());
     return resolved ?? 'pareto';
   });
-  const setActiveTab = useCallback((tab: string) => startTransition(() => setActiveTabRaw(tab)), []);
+  const setActiveTab = useCallback((tab: string) => setActiveTabRaw(tab), []);
   const [showFDARef, setShowFDARef] = useState(false);
   const substructureInputRef = useRef<HTMLInputElement>(null);
 
@@ -1002,7 +1002,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] max-w-[calc(100vw-2rem)] text-center px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
         >
           {toast}
         </div>
@@ -1093,7 +1093,6 @@ export default function App() {
             setHoveredMolIdx={setHoveredMolIdx}
             focusInputNonce={focusInputNonce}
             substructureFocusNonce={substructureFocusNonce}
-            onCloseMobile={() => setSidebarOpen(false)}
             droppedFile={droppedFile}
             onDroppedFileConsumed={() => setDroppedFile(null)}
             pastedPayload={pastedPayload}

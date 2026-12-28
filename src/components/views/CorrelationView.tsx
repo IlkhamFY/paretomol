@@ -184,11 +184,11 @@ function CorrelationView({
   }
 
   const size = propKeys.length;
-  const cell = size <= 10 ? 34 : size <= 14 ? 28 : 24;
-  const padL = 78;
-  const padT = 68;
-  const svgW = padL + size * cell + 42;
-  const svgH = padT + size * cell + 8;
+  const cell = size <= 10 ? 34 : size <= 14 ? 26 : 19;
+  const padL = 74;
+  const padT = 76;
+  const svgW = padL + size * cell + 60;
+  const svgH = padT + size * cell + 12;
   const metricSymbol = metric === 'spearman' ? 'ρ' : 'r';
 
   const activeIdxX = activePair ? propKeys.indexOf(activePair.xKey) : -1;
@@ -284,12 +284,12 @@ function CorrelationView({
             )}
           </div>
 
-          <div className="overflow-x-auto custom-scrollbar">
+          <div className="overflow-x-auto custom-scrollbar pb-1">
             <svg
               viewBox={`0 0 ${svgW} ${svgH}`}
               width={svgW}
               height={svgH}
-              className="block min-w-fit h-auto select-none"
+              className="block w-full max-w-full h-auto select-none"
               onMouseLeave={() => setHoveredCell(null)}
             >
               {/* Column labels */}

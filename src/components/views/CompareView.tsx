@@ -49,16 +49,22 @@ interface PropertyDeltaChartProps {
 }
 
 const ROW_H = 22;
-const LABEL_W = 110;
-const BAR_AREA = 200; // px for each side (A and B)
-const VALUE_W = 64;
+const LABEL_W = 118;
+const BAR_AREA = 168; // px for each side (A and B)
+const VALUE_W = 68;
 const PADDING_V = 6;
+
+function readThemeVar(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
 
 const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA, nameB }: PropertyDeltaChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const divX = LABEL_W + VALUE_W + BAR_AREA;
   const totalH = rows.length * ROW_H + 24 + PADDING_V * 2; // 24 for header
-  const totalW = LABEL_W + BAR_AREA * 2 + VALUE_W * 2 + 4;
+  const totalW = LABEL_W + VALUE_W * 2 + BAR_AREA * 2 + 8;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,30 +72,30 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const colA = readThemeVar('--selection', '#5CB8AE');
+    const colB = readThemeVar('--yellow', '#E5B96F');
+    const colPass = readThemeVar('--status-pass', '#6BC78E');
+    const colFail = readThemeVar('--status-fail', '#E07070');
+    const colText2 = readThemeVar('--text2', '#9C9893');
+
     const dpr = window.devicePixelRatio || 1;
     canvas.width = totalW * dpr;
     canvas.height = totalH * dpr;
-    canvas.style.width = `${totalW}px`;
-    canvas.style.height = `${totalH}px`;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.clearRect(0, 0, totalW, totalH);
 
     // Header
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(20,184,166,0.9)';
-    ctx.fillText(nameA, LABEL_W + BAR_AREA - 2, 14);
+    ctx.fillStyle = colA;
+    ctx.fillText(nameA, divX - 6, 14);
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(6,182,212,0.9)';
-    ctx.fillText(nameB, LABEL_W + BAR_AREA + 4, 14);
-    // centre label header
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    ctx.fillText('Property', LABEL_W / 2, 14);
-
-    // Centre divider
-    const divX = LABEL_W + BAR_AREA;
+    ctx.fillStyle = colB;
+    ctx.fillText(nameB, divX + 6, 14);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = colText2;
+    ctx.fillText('Property', 6, 14);
 
     rows.forEach((row, i) => {
       const y = 24 + PADDING_V + i * ROW_H;
@@ -101,11 +107,11 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
         ctx.fillRect(0, y, totalW, ROW_H);
       }
 
-      // Property label
-      ctx.textAlign = 'center';
+      // Property label strictly inside [0..LABEL_W]
+      ctx.textAlign = 'left';
       ctx.font = '10px sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.fillText(row.label, LABEL_W / 2, midY + 3.5);
+      ctx.fillStyle = colText2;
+      ctx.fillText(row.label, 6, midY + 3.5);
 
       const absA = Math.abs(row.valA);
       const absB = Math.abs(row.valB);
@@ -126,26 +132,30 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
         winnerB = row.valB > row.valA;
       }
 
-      const colorA = winnerA ? '#22c55e' : winnerB ? '#ef4444' : 'rgba(20,184,166,0.6)';
-      const colorB = winnerB ? '#22c55e' : winnerA ? '#ef4444' : 'rgba(6,182,212,0.6)';
+      const colorA = winnerA ? colPass : winnerB ? colFail : colA;
+      const colorB = winnerB ? colPass : winnerA ? colFail : colB;
 
-      // Bar A: draws right-to-left from divX
-      const barAW = pctA * (BAR_AREA - 4);
-      ctx.fillStyle = colorA + (winnerA ? '' : '99');
+      // Bar A: draws right-to-left from divX - 2, max width BAR_AREA - 6
+      const barAW = pctA * (BAR_AREA - 6);
+      ctx.save();
+      ctx.globalAlpha = winnerA ? 0.92 : winnerB ? 0.62 : 0.72;
+      ctx.fillStyle = colorA;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(divX - barAW - 2, midY - barH / 2, barAW, barH, 2);
       else ctx.rect(divX - barAW - 2, midY - barH / 2, barAW, barH);
       ctx.fill();
 
-      // Bar B: draws left-to-right from divX
-      const barBW = pctB * (BAR_AREA - 4);
-      ctx.fillStyle = colorB + (winnerB ? '' : '99');
+      // Bar B: draws left-to-right from divX + 2
+      const barBW = pctB * (BAR_AREA - 6);
+      ctx.globalAlpha = winnerB ? 0.92 : winnerA ? 0.62 : 0.72;
+      ctx.fillStyle = colorB;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(divX + 2, midY - barH / 2, barBW, barH, 2);
       else ctx.rect(divX + 2, midY - barH / 2, barBW, barH);
       ctx.fill();
+      ctx.restore();
 
-      // Value labels
+      // Value labels guaranteed inside dedicated VALUE_W gutter
       const fmt = (v: number) => {
         if (Math.abs(v) >= 1000) return v.toFixed(0);
         if (Math.abs(v) >= 10) return v.toFixed(1);
@@ -153,11 +163,11 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
       };
       ctx.font = '10px monospace';
       ctx.textAlign = 'right';
-      ctx.fillStyle = winnerA ? '#22c55e' : 'rgba(255,255,255,0.5)';
+      ctx.fillStyle = winnerA ? colPass : colText2;
       ctx.fillText(fmt(row.valA) + (row.unit ? ' ' + row.unit : ''), divX - barAW - 6, midY + 3.5);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = winnerB ? '#22c55e' : 'rgba(255,255,255,0.5)';
+      ctx.fillStyle = winnerB ? colPass : colText2;
       ctx.fillText(fmt(row.valB) + (row.unit ? ' ' + row.unit : ''), divX + barBW + 6, midY + 3.5);
     });
 
@@ -168,12 +178,12 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
     ctx.moveTo(divX, 20);
     ctx.lineTo(divX, totalH);
     ctx.stroke();
-  }, [rows, nameA, nameB, totalH, totalW]);
+  }, [rows, nameA, nameB, divX, totalH, totalW]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{ display: 'block', width: '100%', maxWidth: totalW }}
+      style={{ display: 'block', width: '100%', height: 'auto', maxWidth: totalW }}
     />
   );
 });
@@ -223,7 +233,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
             <select
               value={idx0}
               onChange={e => setCompareIndices?.(prev => [parseInt(e.target.value), prev[1] ?? -1])}
-              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             >
               <option value={-1}>Select...</option>
               {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
@@ -235,7 +245,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
             <select
               value={idx1}
               onChange={e => setCompareIndices?.(prev => [prev[0] ?? -1, parseInt(e.target.value)])}
-              className="w-full mt-1 bg-[var(--bg)] border border-[var(--border-10)] rounded px-3 py-2 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             >
               <option value={-1}>Select...</option>
               {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
@@ -281,21 +291,23 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
     });
   }
 
+  const colA = readThemeVar('--selection', '#5CB8AE');
+  const colB = readThemeVar('--yellow', '#E5B96F');
   const chartData = {
     labels: COMPARE_PROPS.map(p => p.label),
     datasets: [
       {
         label: m1.name,
         data: COMPARE_PROPS.map(p => m1.props[p.key as keyof Molecule['props']] as number),
-        backgroundColor: 'rgba(20, 184, 166, 0.7)', // #14b8a6
-        borderColor: '#14b8a6',
+        backgroundColor: 'rgba(92, 184, 174, 0.7)',
+        borderColor: colA,
         borderWidth: 1,
       },
       {
         label: m2.name,
         data: COMPARE_PROPS.map(p => m2.props[p.key as keyof Molecule['props']] as number),
-        backgroundColor: 'rgba(6, 182, 212, 0.7)', // #06b6d4
-        borderColor: '#06b6d4',
+        backgroundColor: 'rgba(229, 185, 111, 0.7)',
+        borderColor: colB,
         borderWidth: 1,
       },
     ]
@@ -312,7 +324,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
           <button
             type="button"
             onClick={() => setCompareIndices(prev => [prev[1], prev[0]])}
-            className="px-3 py-1.5 text-[11px] bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
+            className="h-7 px-3 text-[11px] bg-[var(--surface2)] border border-[var(--border-10)] rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--accent)] transition-colors"
             title="Swap A and B"
           >
             ⇄ Swap
@@ -323,7 +335,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
       {/* Score summary */}
       <div className="flex justify-center gap-12 mb-8 p-4 bg-[var(--bg)] rounded-md border border-[var(--border-5)]">
         <div className="text-center">
-          <div className="text-3xl font-bold text-[#14b8a6]">{m1Wins}</div>
+          <div className="text-3xl font-bold text-[var(--selection)]">{m1Wins}</div>
           <div className="text-[11px] text-[var(--text2)] mt-1">{m1.name} wins</div>
         </div>
         <div className="text-center">
@@ -331,19 +343,19 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
           <div className="text-[11px] text-[var(--text2)] mt-1">ties</div>
         </div>
         <div className="text-center">
-          <div className="text-3xl font-bold text-[#06b6d4]">{m2Wins}</div>
+          <div className="text-3xl font-bold text-[var(--yellow)]">{m2Wins}</div>
           <div className="text-[11px] text-[var(--text2)] mt-1">{m2.name} wins</div>
         </div>
       </div>
 
       {/* Structures */}
       <div className="grid grid-cols-2 gap-4 mb-8">
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#14b8a6]/30">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-[var(--selection)]/40">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m1.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m1.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m1.smiles}</div>
         </div>
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border-2 border-[#06b6d4]/30">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-[var(--yellow)]/40">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m2.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m2.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m2.smiles}</div>
@@ -372,17 +384,17 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
             return (
               <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-[var(--bg)]/50 py-1 hover:bg-[var(--bg)]">
-                <div className={`text-right font-mono text-[12px] pr-2 ${winner === 1 ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <div className={`text-right font-mono text-[12px] pr-2 ${winner === 1 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v1.toFixed(fmt)}
                 </div>
                 <div className="relative h-4 flex justify-end items-center mr-2">
-                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[#22c55e]' : 'bg-[#14b8a6]/80'}`} style={{ width: `${pct1}%` }} />
+                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[var(--status-pass)]' : 'bg-[var(--selection)]/75'}`} style={{ width: `${pct1}%` }} />
                 </div>
                 <div className="text-center text-[12px] text-[var(--text2)] truncate px-1">{p.label}</div>
                 <div className="relative h-4 flex justify-start items-center ml-2">
-                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[#22c55e]' : 'bg-[#06b6d4]/80'}`} style={{ width: `${pct2}%` }} />
+                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[var(--status-pass)]' : 'bg-[var(--yellow)]/75'}`} style={{ width: `${pct2}%` }} />
                 </div>
-                <div className={`text-left font-mono text-[12px] pl-2 ${winner === 2 ? 'text-[#22c55e] font-semibold' : 'text-[var(--text)]'}`}>
+                <div className={`text-left font-mono text-[12px] pl-2 ${winner === 2 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v2.toFixed(fmt)}
                 </div>
               </div>
@@ -397,8 +409,8 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
         <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg p-3 overflow-x-auto">
           <PropertyDeltaChart rows={deltaRows} nameA={m1.name} nameB={m2.name} />
           <div className="mt-2 flex gap-4 text-[10px] text-[var(--text2)] justify-center">
-            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#22c55e]" />wins this property</span>
-            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[#ef4444]" />loses this property</span>
+            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--status-pass)]" />wins this property</span>
+            <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--status-fail)]" />loses this property</span>
           </div>
         </div>
       </div>
@@ -429,25 +441,25 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
       {/* Verdict */}
       <div className="mb-8 p-3 bg-[var(--bg)] border border-[var(--border-5)] rounded-lg flex items-center justify-between text-[13px]">
-        <span className="text-[#14b8a6] font-medium">{m1.name}: {m1Wins} win{m1Wins !== 1 ? 's' : ''}</span>
+        <span className="text-[var(--selection)] font-medium">{m1.name}: {m1Wins} win{m1Wins !== 1 ? 's' : ''}</span>
         <span className="text-[var(--text2)]">{ties > 0 ? `${ties} tie${ties > 1 ? 's' : ''}` : ''}</span>
-        <span className="text-[#06b6d4] font-medium">{m2.name}: {m2Wins} win{m2Wins !== 1 ? 's' : ''}</span>
+        <span className="text-[var(--yellow)] font-medium">{m2.name}: {m2Wins} win{m2Wins !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Filter comparison */}
       <div>
         <div className="text-[13px] font-semibold text-[var(--text-heading)] mb-3">Drug-likeness Filters</div>
-        <div className="bg-[var(--bg)] rounded border border-[var(--border-5)] divide-y divide-white/5">
+        <div className="bg-[var(--bg)] rounded-lg border border-[var(--border-5)] divide-y divide-white/5">
           {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => {
             const r1 = m1.filters[fname];
             const r2 = m2.filters[fname];
             return (
               <div key={fname} className="flex justify-between items-center px-4 py-2.5 text-[12px]">
-                <span className={`w-24 text-right ${r1?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+                <span className={`w-24 text-right ${r1?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
                   {r1?.pass ? 'Pass' : `Fail (${r1?.violations})`}
                 </span>
                 <span className="text-[var(--text2)] truncate px-4">{fdef.label}</span>
-                <span className={`w-24 text-left ${r2?.pass ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+                <span className={`w-24 text-left ${r2?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
                   {r2?.pass ? 'Pass' : `Fail (${r2?.violations})`}
                 </span>
               </div>

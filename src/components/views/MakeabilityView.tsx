@@ -253,7 +253,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
     <div className="space-y-5">
       {/* Header */}
       {computeError && (
-        <div className="px-3 py-2 rounded-md border border-[#ef4444]/30 bg-[#ef4444]/10 text-[11px] text-[#ef4444]">
+        <div className="px-3 py-2 rounded-md border border-[var(--status-fail)]/30 bg-[var(--status-fail-bg)] text-[11px] text-[var(--status-fail)]">
           {computeError}
         </div>
       )}
@@ -374,14 +374,14 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             type="button"
             onClick={handleSaveLiveConfig}
             disabled={fetchingLive}
-            className="px-2.5 py-1 rounded text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-[#5F7367]/20 disabled:opacity-40 shrink-0"
+            className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-[var(--accent)]/20 disabled:opacity-40 shrink-0 transition-colors"
           >
             {fetchingLive ? 'Fetching…' : 'Save & Fetch live $'}
           </button>
           <button
             type="button"
             onClick={handleClearLiveConfig}
-            className="px-2 py-1 rounded text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-10)] shrink-0"
+            className="h-8 px-3 rounded-md text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-10)] shrink-0 transition-colors"
           >
             Clear
           </button>
@@ -473,7 +473,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
                   )}
                   {r.call === 'buy' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[#60A5FA] bg-[#60A5FA]/12 px-1.5 py-0.5 rounded" title="Readily purchasable: buy rather than synthesize">buy</span>
+                    <span className="shrink-0 text-[9px] font-medium text-[var(--selection)] bg-[var(--selection-bg)] px-1.5 py-0.5 rounded" title="Readily purchasable: buy rather than synthesize">buy</span>
                   )}
                   {r.call === 'make' && (
                     <span className="shrink-0 text-[9px] font-medium text-[var(--text2)] bg-[var(--surface2)] px-1.5 py-0.5 rounded" title="No commercial vendors found, but tractable to synthesize">make</span>
@@ -559,12 +559,12 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
                     title={`${r.vendors} commercial vendor${r.vendors === 1 ? '' : 's'} on PubChem; click for suppliers`}
-                    className="text-[11px] text-[#60A5FA] hover:underline tabular-nums"
+                    className="text-[11px] text-[var(--selection)] hover:underline tabular-nums"
                   >
                     {r.vendors} vendor{r.vendors === 1 ? '' : 's'}
                   </a>
                 ) : r.buyable ? (
-                  <span className="text-[11px] text-[#60A5FA] tabular-nums">
+                  <span className="text-[11px] text-[var(--selection)] tabular-nums">
                     {r.vendors} vendor{r.vendors === 1 ? '' : 's'}
                   </span>
                 ) : (
@@ -576,7 +576,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
                     title={`Found in ${r.mol.cost.catalogs} ZINC vendor catalog${r.mol.cost.catalogs === 1 ? '' : 's'} (Enamine, eMolecules, …). ZINC list prices are nominal placeholders; request a vendor quote for real pricing.`}
-                    className="block mt-0.5 text-[10px] text-[#60A5FA]/90 hover:underline tabular-nums"
+                    className="block mt-0.5 text-[10px] text-[var(--accent-fg)] hover:underline tabular-nums"
                   >
                     ZINC{r.mol.cost.catalogs > 0 ? ` · ${r.mol.cost.catalogs}` : ''}
                   </a>

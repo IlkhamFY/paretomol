@@ -284,16 +284,16 @@ export default function ParetoDecisionPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           <button
             type="button"
             onClick={() => toggleDrawer('model')}
             aria-expanded={drawer === 'model'}
             title="Edit Pareto objectives and hard cutoffs"
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
               drawer === 'model'
-                ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+                ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--text-heading)]'
+                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-[var(--surface2)]/70'
             }`}
           >
             <SlidersHorizontal size={12} />
@@ -306,10 +306,10 @@ export default function ParetoDecisionPanel({
               type="button"
               onClick={() => toggleDrawer('rankings')}
               aria-expanded={drawer === 'rankings'}
-              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
                 drawer === 'rankings'
-                  ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                  : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
+                  ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--text-heading)]'
+                  : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-[var(--surface2)]/70'
               }`}
             >
               <span>Rankings</span>
@@ -336,7 +336,7 @@ export default function ParetoDecisionPanel({
             </button>
           )}
 
-          <div className="inline-flex items-center gap-1.5 pl-1">
+          <div className="inline-flex items-center gap-1.5 sm:pl-1">
             <span className="hidden sm:inline text-[11px] text-[var(--text2)]">Fronts</span>
             <div
               className="inline-flex items-center h-7 p-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md"

@@ -42,13 +42,13 @@ interface AnalogStudioModalProps {
 
 const ATOM_COLORS: Record<string, string> = {
   C: '#E8E6E3',
-  N: '#809FFF',
-  O: '#FF8A80',
-  S: '#E0D64A',
-  F: '#66E0E0',
-  Cl: '#69DB7C',
-  Br: '#F59E0B',
-  P: '#FFB366',
+  N: '#7BA8B8',
+  O: '#E07070',
+  S: '#D9C26B',
+  F: '#5CB8AE',
+  Cl: '#6BC78E',
+  Br: '#D4956A',
+  P: '#E5B96F',
 };
 
 const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boolean }[] = [
@@ -484,7 +484,7 @@ export default function AnalogStudioModal({
           }
           const isHov = hoveredBondIdx === i;
           const isAlertBond = alertBondSet.has(i);
-          const strokeCol = isHov ? '#2DD4BF' : isAlertBond ? '#F87171' : 'rgba(232,230,227,0.75)';
+          const strokeCol = isHov ? '#5CB8AE' : isAlertBond ? '#E07070' : 'rgba(232,230,227,0.75)';
 
           return (
             <g
@@ -497,7 +497,7 @@ export default function AnalogStudioModal({
               <title>Click bond to cycle order (single → double → triple)</title>
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={11} strokeLinecap="round" />
               {isAlertBond && (
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(248,113,113,0.28)" strokeWidth={7} strokeLinecap="round" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(224,112,112,0.28)" strokeWidth={7} strokeLinecap="round" />
               )}
               {bond.order === 2 ? (
                 <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
@@ -549,8 +549,8 @@ export default function AnalogStudioModal({
                   cx={ax}
                   cy={ay}
                   r={10.5}
-                  fill="rgba(248,113,113,0.18)"
-                  stroke="rgba(248,113,113,0.68)"
+                  fill="rgba(224,112,112,0.18)"
+                  stroke="rgba(224,112,112,0.68)"
                   strokeWidth={1.2}
                 />
               )}
@@ -559,8 +559,8 @@ export default function AnalogStudioModal({
                   cx={ax}
                   cy={ay}
                   r={12.5}
-                  fill={isSel ? 'rgba(45,212,191,0.18)' : 'rgba(255,255,255,0.08)'}
-                  stroke={isSel ? '#2DD4BF' : 'rgba(255,255,255,0.35)'}
+                  fill={isSel ? 'rgba(92,184,174,0.18)' : 'rgba(255,255,255,0.08)'}
+                  stroke={isSel ? '#5CB8AE' : 'rgba(255,255,255,0.35)'}
                   strokeWidth={isSel ? 1.8 : 1}
                 />
               )}
@@ -589,7 +589,7 @@ export default function AnalogStudioModal({
                 </>
               )}
               {isCarbon && (isSel || isHov) && (
-                <circle cx={ax} cy={ay} r={3.5} fill={isSel ? '#2DD4BF' : '#E8E6E3'} />
+                <circle cx={ax} cy={ay} r={3.5} fill={isSel ? '#5CB8AE' : '#E8E6E3'} />
               )}
             </g>
           );
@@ -677,7 +677,7 @@ export default function AnalogStudioModal({
             y1={toY(py)}
             x2={toX(ax)}
             y2={toY(ay)}
-            stroke="#2DD4BF"
+            stroke="#5CB8AE"
             strokeWidth={1.6}
             strokeDasharray="3 2"
             className="transition-all duration-200"
@@ -688,7 +688,7 @@ export default function AnalogStudioModal({
             cx={toX(ax)}
             cy={toY(ay)}
             r={5.2}
-            fill="#2DD4BF"
+            fill="#5CB8AE"
             stroke="#0E0D0C"
             strokeWidth={1.2}
             className="transition-all duration-200"
@@ -768,8 +768,8 @@ export default function AnalogStudioModal({
         {/* Sticky Header */}
         <div className="shrink-0 px-5 py-3 border-b border-[var(--border-5)] flex items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] flex items-center gap-2">
-              Analog Studio
+            <h2 className="text-[15px] font-semibold text-[var(--text-heading)] flex items-center gap-2 min-w-0">
+              <span className="shrink-0 whitespace-nowrap">Analog Studio</span>
               <span className="text-[12px] font-normal text-[var(--text2)] truncate">
                 editing {parent.name.replace(/_/g, ' ')}
               </span>
@@ -818,7 +818,7 @@ export default function AnalogStudioModal({
         </div>
 
         {/* Scrollable 2-column body */}
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 p-4 sm:p-5 pb-6">
           {/* Left: Interactive 2D Editor + Local Suggestions */}
           <div className="space-y-2.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-[var(--text2)] gap-2">
@@ -833,7 +833,7 @@ export default function AnalogStudioModal({
                   </>
                 ) : null}
               </span>
-              <span className="text-[10px] shrink-0">Keys: C/N/O/F · Del · Tab · ⌘Z</span>
+              <span className="hidden sm:inline text-[10px] shrink-0">Keys: C/N/O/F · Del · Tab · ⌘Z</span>
             </div>
 
             {renderSvgEditor()}
@@ -849,24 +849,24 @@ export default function AnalogStudioModal({
             )}
 
             {/* Swap element row */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-12 shrink-0">Swap</span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Swap</span>
               {SWAP_ELEMENTS.map((sym) => (
                 <button
                   key={sym}
                   type="button"
                   onClick={() => handleSwapElement(sym)}
-                  className="h-7 px-2.5 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
-                  style={{ color: atomColor(sym) }}
+                  className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
                 >
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: atomColor(sym) }} />
                   {sym}
                 </button>
               ))}
-              <span className="h-4 w-px bg-[var(--border-10)] mx-0.5" />
+              <span className="hidden sm:inline-block h-4 w-px bg-[var(--border-10)] mx-0.5" />
               <button
                 type="button"
                 onClick={handleDeleteAtom}
-                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors"
+                className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors"
                 title="Delete selected atom (Del)"
               >
                 <Trash2 size={11} />
@@ -875,8 +875,8 @@ export default function AnalogStudioModal({
             </div>
 
             {/* Attach substituent row with Core | MedChem switcher */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-12 shrink-0">Attach</span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Attach</span>
               <div className="inline-flex items-center h-7 p-0.5 rounded-md border border-[var(--border-10)] bg-[var(--bg)] mr-0.5">
                 {(['core', 'medchem'] as const).map((tab) => (
                   <button
@@ -899,7 +899,7 @@ export default function AnalogStudioModal({
                   type="button"
                   onClick={() => handleAttachGroup(g.id)}
                   title={g.title}
-                  className="h-7 px-2 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors"
+                  className="h-7 px-1.5 rounded-md text-[10.5px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors whitespace-nowrap"
                 >
                   {g.label}
                 </button>
@@ -1039,7 +1039,9 @@ export default function AnalogStudioModal({
                 </div>
                 {impact && impact.inheritedKeys.length > 0 && !liveAdmetForCurrent && (
                   <div className="text-[10px] font-normal opacity-80 mt-0.5">
-                    {impact.inheritedKeys.join(', ')} inherited from parent; click Score ADMET for live values.
+                    {hasChanges && !offlineBlocked
+                      ? `${impact.inheritedKeys.join(', ')} inherited from parent; click Score ADMET for live values.`
+                      : `${impact.inheritedKeys.join(', ')} inherited from parent${offlineBlocked ? ' (offline mode).' : '; edit an atom to score live ADMET.'}`}
                   </div>
                 )}
                 {admetError && (
@@ -1240,12 +1242,12 @@ export default function AnalogStudioModal({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleReplace}
               disabled={!analogMol || !hasChanges}
-              className="h-8 px-3 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="h-8 px-2.5 sm:px-3 rounded-md text-[11.5px] sm:text-[12px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
             >
               Replace parent
             </button>
@@ -1253,7 +1255,7 @@ export default function AnalogStudioModal({
               type="button"
               onClick={handleAddAndContinue}
               disabled={!analogMol || !hasChanges}
-              className="h-8 px-3 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text-heading)] hover:border-[var(--selection)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="h-8 px-2.5 sm:px-3 rounded-md text-[11.5px] sm:text-[12px] font-medium border border-[var(--border-10)] text-[var(--text-heading)] hover:border-[var(--selection)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
             >
               Add &amp; continue
             </button>
@@ -1261,7 +1263,7 @@ export default function AnalogStudioModal({
               type="button"
               onClick={handleAdd}
               disabled={!analogMol || !hasChanges}
-              className="h-8 px-3.5 rounded-md text-[12px] font-medium bg-[var(--accent)] text-white hover:bg-[var(--accent2)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="h-8 px-3 sm:px-3.5 rounded-md text-[11.5px] sm:text-[12px] font-medium bg-[var(--accent)] text-white hover:bg-[var(--accent2)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
             >
               Add to workspace
             </button>

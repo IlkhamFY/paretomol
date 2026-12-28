@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import logoDark from '../assets/paretoadmet_logo_dark.svg';
 import { ADMET_GROUPS, PARETOADMET_BENCHMARK, type AdmetGroup } from '../data/paretoadmetBenchmark';
@@ -17,25 +17,36 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
     [group],
   );
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-[100] bg-[var(--bg)] flex flex-col">
       <div className="h-12 flex items-center justify-between px-4 md:px-6 border-b border-[var(--border-5)] shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors shrink-0"
-            title="Close"
-            aria-label="Close ParetoADMET"
-          >
-            <X size={16} />
-          </button>
           <img
             src={logoDark}
             alt="ParetoADMET"
             className="h-6 md:h-7 w-auto"
           />
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors shrink-0"
+          title="Close (Esc)"
+          aria-label="Close ParetoADMET"
+        >
+          <X size={16} />
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">

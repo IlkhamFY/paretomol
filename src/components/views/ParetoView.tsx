@@ -150,7 +150,7 @@ function ParetoView({
     });
   };
 
-  const activeColor = activeFilter ? FILTER_COLORS[activeFilter] ?? '#22c55e' : '#22c55e';
+  const activeColor = activeFilter ? FILTER_COLORS[activeFilter] ?? 'var(--status-pass)' : 'var(--status-pass)';
   const activeLabel = activeFilter
     ? (DRUG_FILTERS[activeFilter as keyof typeof DRUG_FILTERS] as { label: string }).label
     : 'Filter';
@@ -232,18 +232,18 @@ function ParetoView({
                 Pass
               </span>
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-0 h-0 border-l-[4.5px] border-r-[4.5px] border-b-[8px] border-l-transparent border-r-transparent border-b-[#ef4444]" />
+                <span className="w-0 h-0 border-l-[4.5px] border-r-[4.5px] border-b-[8px] border-l-transparent border-r-transparent border-b-[var(--status-fail)]" />
                 Fail
               </span>
             </>
           )}
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#fbbf24] bg-transparent" />
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-[var(--yellow)] bg-transparent" />
             Front 1
           </span>
           {frontDepth > 1 && (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-[#fbbf24]/70 bg-transparent" />
+              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-[var(--yellow)]/70 bg-transparent" />
               Fronts 2+
             </span>
           )}

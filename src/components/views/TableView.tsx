@@ -27,18 +27,11 @@ const MPO_BAND_BG: Record<MpoBand, string> = {
 
 const PAGE_SIZE = 100; // rows per page — keeps DOM small
 
-const FILTER_COLORS: Record<string, string> = {
-  lipinski: '#4ADE80',
-  veber: '#4ADE80',
-  ghose: '#4ADE80',
-  leadlike: '#4ADE80',
-};
-
 type SortState = { key: string; dir: 1 | -1 } | null;
 
 function SortIndicator({ active, dir }: { active: boolean; dir: 1 | -1 }) {
   if (!active) return <span className="ml-1 opacity-20 text-[10px]">⇅</span>;
-  return <span className="ml-1 text-[#5F7367] text-[10px]">{dir === 1 ? '▲' : '▼'}</span>;
+  return <span className="ml-1 text-[var(--accent-fg)] text-[10px]">{dir === 1 ? '▲' : '▼'}</span>;
 }
 
 function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, onHoverMolecule, customPropNames = [], formulaColumns, setFormulaColumns, paretoObjectives = [] }: { molecules: Molecule[]; selectedMolIdx: number | null; setSelectedMolIdx?: (idx: number | null) => void; hoveredMolIdx?: number | null; onHoverMolecule?: (idx: number | null) => void; customPropNames?: string[]; formulaColumns?: FormulaColumn[]; setFormulaColumns?: (cols: FormulaColumn[]) => void; paretoObjectives?: ParetoObjective[] }) {
@@ -146,10 +139,9 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             <button
               key={fname}
               onClick={() => toggleFilter(fname)}
-              style={activeFilters.has(fname) ? { backgroundColor: `${FILTER_COLORS[fname] ?? '#22c55e'}15`, borderColor: FILTER_COLORS[fname] ?? '#22c55e', color: FILTER_COLORS[fname] ?? '#22c55e' } : {}}
-              className={`px-3 py-1 text-[11px] rounded-full border transition-colors ${
+              className={`h-7 px-2.5 text-[11px] rounded-full border transition-colors ${
                 activeFilters.has(fname)
-                  ? ''
+                  ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35 text-[var(--status-pass)]'
                   : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
               }`}
             >
@@ -218,7 +210,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 value={nameSearch}
                 onChange={(e) => { setNameSearch(e.target.value); setPage(0); }}
                 placeholder="Filter by name..."
-                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md px-3 py-1.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[#5F7367] transition-colors w-[180px]"
+                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md h-7 px-2.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent)] transition-colors w-[180px]"
               />
               {nameSearch && (
                 <button
@@ -244,7 +236,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 value={formulaName}
                 onChange={e => setFormulaName(e.target.value)}
                 placeholder="Column name (e.g. LLE)"
-                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] text-[var(--text)] outline-none focus:border-[#5F7367] transition-colors w-full"
+                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)] transition-colors w-full"
               />
               <input
                 type="text"
@@ -260,9 +252,9 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                   }
                 }}
                 placeholder="Expression (e.g. LogP - log(MW))"
-                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] font-mono text-[var(--text)] outline-none focus:border-[#5F7367] transition-colors w-full"
+                className="bg-[var(--surface)] border border-[var(--border-5)] rounded px-2.5 py-1.5 text-[12px] font-mono text-[var(--text)] outline-none focus:border-[var(--accent)] transition-colors w-full"
               />
-              {formulaError && <div className="text-[11px] text-[#ef4444]">{formulaError}</div>}
+              {formulaError && <div className="text-[11px] text-[var(--status-fail)]">{formulaError}</div>}
               {/* Preview value for first molecule */}
               {formulaExpr.trim() && !formulaError && molecules.length > 0 && (
                 <div className="text-[11px] text-[var(--text2)]">
@@ -382,13 +374,13 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     onMouseEnter={() => onHoverMolecule?.(originalIdx)}
                     onMouseLeave={() => onHoverMolecule?.(null)}
                     className={`group border-b border-[var(--border-5)] cursor-pointer transition-colors ${
-                      isSelected ? 'bg-[#1a2523]' : isHovered ? 'bg-[var(--surface2)]' : 'bg-[var(--surface)] hover:bg-[var(--surface2)]'
+                      isSelected ? 'bg-[var(--row-selected)]' : isHovered ? 'bg-[var(--surface2)]' : 'bg-[var(--surface)] hover:bg-[var(--surface2)]'
                     }`}
                     onClick={() => setSelectedMolIdx?.(isSelected ? null : originalIdx)}
                   >
                     <td
                       className={`p-3 font-medium text-[var(--text-heading)] truncate max-w-[200px] sticky left-0 z-10 border-r border-[var(--border-5)] transition-colors ${
-                        isSelected ? 'bg-[#1a2523]' : isHovered ? 'bg-[var(--surface2)]' : 'bg-[var(--surface)] group-hover:bg-[var(--surface2)]'
+                        isSelected ? 'bg-[var(--row-selected)]' : isHovered ? 'bg-[var(--surface2)]' : 'bg-[var(--surface)] group-hover:bg-[var(--surface2)]'
                       }`}
                       title={displayName}
                     >
@@ -418,9 +410,9 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                       return (
                         <td key={fn} className="p-3">
                           {res?.pass ? (
-                            <span className="text-[#22c55e]">pass</span>
+                            <span className="text-[var(--status-pass)]">pass</span>
                           ) : (
-                            <span className="text-[#ef4444]">{res?.violations || 1} fail</span>
+                            <span className="text-[var(--status-fail)]">{res?.violations || 1} fail</span>
                           )}
                         </td>
                       );
@@ -504,7 +496,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 <button
                   key={p}
                   onClick={() => setPage(p)}
-                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-[#5F7367]/20 border-[#5F7367]/50 text-[#9db8a5]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
+                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-[var(--accent)]/20 border-[var(--accent)]/50 text-[var(--accent-fg)]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
                 >{p + 1}</button>
               );
             })}
@@ -536,8 +528,8 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
         const left = Math.min(window.innerWidth - 268, Math.max(8, mpoHover.rect.left - 180 + mpoHover.rect.width));
         return createPortal(
           <div
-            className="fixed z-[90] w-[260px] p-3 rounded-xl bg-[var(--surface)] surface-popover pointer-events-none animate-fade-in"
-            style={{ top, left }}
+            className="fixed z-[90] w-[260px] p-3 rounded-xl border border-[var(--border-10)] surface-popover pointer-events-none"
+            style={{ top, left, backgroundColor: 'var(--surface)' }}
           >
             <div className="flex items-baseline justify-between gap-2 mb-2">
               <div className="min-w-0">
@@ -648,8 +640,8 @@ function DominanceMatrix({ molecules, objectives = [] }: { molecules: Molecule[]
                             width: cellSize, height: cellSize,
                             minWidth: cellSize, maxWidth: cellSize,
                             fontSize,
-                            backgroundColor: isDiag ? 'var(--surface2)' : dominates ? 'rgba(34,197,94,0.15)' : dominated ? 'rgba(239,68,68,0.15)' : 'var(--surface)',
-                            color: dominates ? '#22c55e' : dominated ? '#ef4444' : 'var(--text2)',
+                            backgroundColor: isDiag ? 'var(--surface2)' : dominates ? 'var(--status-pass-bg)' : dominated ? 'var(--status-fail-bg)' : 'var(--surface)',
+                            color: dominates ? 'var(--status-pass)' : dominated ? 'var(--status-fail)' : 'var(--text2)',
                             fontWeight: dominates ? 700 : 400,
                             opacity: isDiag ? 0.5 : (!dominates && !dominated) ? 0.3 : 1,
                             padding: 0,
@@ -677,7 +669,7 @@ function DominanceMatrix({ molecules, objectives = [] }: { molecules: Molecule[]
               <span className="text-[var(--text2)] flex-1 text-center">
                 dominates {m.dominates?.length || 0}, dominated by {m.dominatedBy?.length || 0}
               </span>
-              <span className={`shrink-0 text-right font-medium ${m.paretoRank === 1 ? 'text-[#22c55e]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[#ef4444]'}`}>
+              <span className={`shrink-0 text-right font-medium ${m.paretoRank === 1 ? 'text-[var(--status-pass)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--status-fail)]'}`}>
                 {m.paretoRank === 1 ? 'pareto-optimal' : m.paretoRank === null ? 'unranked' : 'dominated'}
               </span>
             </div>
