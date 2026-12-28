@@ -39,7 +39,7 @@ const sections: Section[] = [
       {
         id: 'privacy',
         q: 'Is my data private?',
-        a: <p>Yes. Descriptor calculation, drug-likeness filters, Pareto ranking, and visualizations run entirely in your browser using WebAssembly (RDKit.js). PubChem name resolution and 3D conformer fetches are strictly opt-in (off by default). Optional external calls occur only when you trigger ADMET-AI, make-ability, or BYOK AI Copilot requests. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter), which never receive your molecules or SMILES.</p>,
+        a: <p>Descriptor calculation, drug-likeness filters, Pareto ranking, MPO scoring, MMP analysis, Analog Studio edits, and visualizations run locally in your browser via WebAssembly (RDKit.js). By default, 3D conformers and PubChem vendor counts are fetched automatically for loaded molecules; check <strong>Strict offline</strong> in the input panel to block all automatic PubChem lookups. On-demand calls occur only when you run ParetoADMET / ADMET-AI, make-ability scores, live pricing APIs, or BYOK AI Copilot queries. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter), which never receive molecules or SMILES.</p>,
       },
       {
         id: 'open-source',
@@ -49,7 +49,7 @@ const sections: Section[] = [
       {
         id: 'free',
         q: 'Is it free to use?',
-        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use a free Chemprop D-MPNN endpoint — no API key required. The only optional paid component is the AI Copilot (via your own API key using Gemini, OpenAI, or Anthropic) — you control your own costs.</p>,
+        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use free ParetoADMET / ADMET-AI Hugging Face Spaces with no API key required. Optional paid features are BYOK only (AI Copilot with Gemini, OpenAI, or Anthropic, and live vendor USD quotes via MolPort or your own pricing proxy).</p>,
       },
     ],
   },
@@ -77,7 +77,7 @@ const sections: Section[] = [
       {
         id: 'smiles-names',
         q: 'What if I only have SMILES, no names?',
-        a: <p>If no name is provided, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_2</code>, etc. so your structures stay strictly in your browser. Enable <strong>Allow PubChem lookups</strong> or click <strong>Resolve names via PubChem</strong> to fetch common names on demand.</p>,
+        a: <p>If no name is provided, molecules appear as <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_1</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">mol_2</code>, etc. When <strong>Strict offline</strong> is off (default), ParetoMol can enrich names and vendor counts via PubChem; enable <strong>Strict offline</strong> in the input panel to keep all structures strictly local.</p>,
       },
       {
         id: 'custom-props',
@@ -136,7 +136,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'objectives',
         q: 'How do I select Pareto objectives?',
-        a: <p>Open the <strong>Properties</strong> panel in the sidebar. Check any property to include it as a Pareto objective. Toggle the direction button (<strong>min</strong> / <strong>max</strong>) next to each property. Click <strong>Recompute Pareto</strong> to update the analysis. Green-bordered molecules in the list are on the Pareto front.</p>,
+        a: <p>Open the <strong>Decision model</strong> drawer at the top of <strong>Explore</strong> or the <strong>Properties</strong> panel in the sidebar. Check any property to include it as an objective, toggle <strong>min</strong> / <strong>max</strong>, and optionally add hard cutoffs. Pareto fronts, rankings, and plots update live (no recompute button needed). Toggle <strong>±σ</strong> to classify robust fronts, sensitive F1 compounds, and contenders under Monte Carlo noise.</p>,
       },
       {
         id: 'fda-ref',
@@ -152,7 +152,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
       {
         id: 'tab-pareto',
         q: 'Pareto — what does this tab show?',
-        a: <p>Scatter plots of all possible pairs of your selected Pareto objectives. Pareto-optimal molecules are highlighted in green. Click any point to select that molecule and see its full property card. Use the objective dropdowns to focus on specific pairs.</p>,
+        a: <p>All 6 configurable scatter plots across your physicochemical, make-ability, and ADMET axes. Front 1 molecules are ringed in <strong>gold</strong> (green dots pass the active drug-likeness filter; red triangles fail). Click any point to sync with the sidebar, or open the <strong>Decision model</strong> bar for hard cutoffs, front depth (<code>F1 / 1-2 / 1-3 / All</code>), compromise rankings, and <strong>±σ</strong> uncertainty analysis.</p>,
       },
       {
         id: 'tab-admet',
@@ -311,12 +311,12 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'How do I check whether a compound is purchasable?',
         a: (
           <>
-            <p>Two free sources, both triggered from the <strong>Make-ability &amp; cost</strong> section of the sidebar:</p>
+            <p>Open the <strong>Make-ability</strong> tab (under <strong>Properties</strong>) for sourcing tools:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Check buyability (PubChem)</strong> — commercial vendor count per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Vendors</code> as a Pareto axis. Vendor links open the PubChem supplier list, where per-quantity prices are shown.</li>
-              <li><strong>Check availability (ZINC)</strong> — ZINC-22 catalogue availability (in-stock + make-on-demand, e.g. Enamine REAL), catching compounds PubChem misses. ZINC list prices are nominal placeholders — request a vendor quote for real pricing.</li>
+              <li><strong>Check buyability (PubChem)</strong>: commercial vendor counts per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Vendors</code> as a Pareto axis. Vendor links open supplier pages directly.</li>
+              <li><strong>Check ZINC</strong>: ZINC-22 catalog availability (in-stock and make-on-demand). Nominal ZINC placeholder prices are filtered out so fake prices are never shown.</li>
+              <li><strong>Live $ API</strong>: connect a deployed <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">spaces/price-api</code> proxy (Mcule, MolPort, ChemSpace) or enter a browser-direct BYOK MolPort API key for real USD pack quotes on every card.</li>
             </ul>
-            <p className="mt-2">Both are free and require no API key; results feed the make-vs-buy call in the ranked list.</p>
           </>
         ),
       },
@@ -331,10 +331,12 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
         q: 'What can I export?',
         a: (
           <ul className="list-disc pl-5 space-y-1">
-            <li><strong>CSV</strong> — all molecules with all computed properties, ADMET predictions, Pareto rank, and filter results</li>
-            <li><strong>SDF</strong> — structure-data file with all properties embedded (all molecules or Pareto-optimal only)</li>
-            <li><strong>JSON</strong> — full molecule data in machine-readable format</li>
-            <li><strong>PNG ↓</strong> (toolbar button) — exports the active chart view as PNG; also available via <em>Export → Figure (PNG)</em> in the header menu, which stitches multi-panel views (e.g. Pareto 2×3 grid) into a single image</li>
+            <li><strong>Excel with structures (.xlsx)</strong>: spreadsheet with embedded 2D PNG depictions, MPO scores, and all properties</li>
+            <li><strong>One-slide Pareto deck (.png)</strong>: 1920x1080 widescreen summary slide ready for slides or Slack</li>
+            <li><strong>SVG / PNG</strong> (contextual toolbar buttons): export editable vector SVG or PNG of the active view</li>
+            <li><strong>CSV</strong>: all molecules with computed properties, ADMET predictions, Pareto rank, and filter results</li>
+            <li><strong>SDF</strong>: structure-data file with properties embedded (all molecules or Pareto-optimal only)</li>
+            <li><strong>JSON / Summary Report (MD) / Manifest</strong>: machine-readable dataset, narrative summary, and reproducibility manifest</li>
           </ul>
         ),
       },
@@ -371,7 +373,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
                   ['s', 'Focus substructure search input'],
                   ['f', 'Toggle FDA reference overlay'],
                   ['r', 'Reset (clear all molecules)'],
-                  ['⌘K / Ctrl+K', 'Open command palette'],
+                  ['⌘K / Ctrl+K / /', 'Open command palette'],
                   ['c', 'Open AI Copilot'],
                   ['Escape', 'Close panel / clear filter / deselect'],
                   ['?', 'Show / hide keyboard shortcuts'],
@@ -434,7 +436,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
               <a href={PREPRINT_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline underline-offset-2">
                 doi:{PREPRINT_DOI}
               </a>
-              ; cite the journal article where possible. Use the <strong>Cite</strong> button in the header to copy BibTeX.
+              ; cite the journal article where possible. Use <strong>Cite</strong> in the header <strong>More (...)</strong> menu to copy BibTeX.
             </p>
           </>
         ),
@@ -449,7 +451,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
               <li><strong>ADMET predictions</strong> — Chemprop D-MPNN models (ADMET-AI, HuggingFace Space). No API key required. Structured numerical predictions on 41 validated endpoints.</li>
               <li><strong>AI Copilot</strong> — conversational LLM assistant (Gemini, OpenAI, or Anthropic). Requires your own API key stored in your browser. Used for interpretation, hypothesis generation, and natural-language questions about your dataset.</li>
             </ul>
-            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. It does not make ADMET predictions — it interprets and explains the data you already have. Open it with the <strong>AI</strong> button (bottom right) or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[11px] font-mono">c</kbd>.</p>
+            <p className="mt-2">The Copilot is aware of your loaded molecules and their computed properties. Without a key, it answers common summary and trade-off questions locally. Open it with the <strong>AI</strong> button in the top header bar or press <kbd className="bg-[var(--surface2)] px-1 rounded text-[11px] font-mono">c</kbd>.</p>
           </>
         ),
       },

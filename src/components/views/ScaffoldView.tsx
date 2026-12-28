@@ -367,8 +367,13 @@ function ScaffoldView({
   }, [molecules]);
 
   useEffect(() => {
-    if (subTab !== 'mmp' || molecules.length < 2) return;
+    if (molecules.length < 2) {
+      setMmpResult(null);
+      return;
+    }
+    if (subTab !== 'mmp') return;
     let cancelled = false;
+    setMmpResult(null);
     setMmpLoading(true);
     computeMmpAnalysis(molecules, paretoObjectives)
       .then((res) => {
@@ -1063,7 +1068,9 @@ function ScaffoldView({
                           isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
                         }`}
                       >
-                        <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 border-b border-[var(--border-5)]">
+                        <td className={`sticky left-0 z-10 px-3 py-1.5 border-b border-r border-[var(--border-5)] ${
+                          isSelected ? 'bg-[#1d2825]' : 'bg-[var(--bg)]'
+                        }`}>
                           <div className="flex items-center gap-2">
                             <div className="shrink-0 w-10 h-8 rounded border border-[var(--border-5)] overflow-hidden flex items-center justify-center bg-[var(--surface)]">
                               {g.svg
@@ -1112,7 +1119,9 @@ function ScaffoldView({
           )}
           {hasAdmet && !hasStats && (
             <div className="p-3 bg-[var(--surface)] border border-[var(--border-5)] rounded-lg text-[12px] text-[var(--text2)]">
-              All scaffolds have fewer than 3 compounds. Statistical testing requires n≥3 per scaffold.
+              {scaffolds.length < 2
+                ? 'Only 1 scaffold present. Comparative scaffold testing requires at least 2 distinct scaffolds.'
+                : 'All scaffolds have fewer than 3 compounds. Statistical testing requires n≥3 per scaffold.'}
             </div>
           )}
         </>
@@ -1133,7 +1142,7 @@ function ScaffoldView({
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[13px] font-semibold text-[var(--text-heading)]">{activeScaffold.count} compounds</span>
+                <span className="text-[13px] font-semibold text-[var(--text-heading)] tabular-nums">{activeScaffold.count} compound{activeScaffold.count === 1 ? '' : 's'}</span>
                 {/* Pareto */}
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                   activeScaffold.paretoFraction > 0
@@ -1174,23 +1183,29 @@ function ScaffoldView({
             {/* Navigate between scaffolds */}
             <div className="flex items-center gap-1">
               <button
+                type="button"
+                aria-label="Previous scaffold"
+                disabled={scaffolds.findIndex(s => s.smiles === selectedScaffold) <= 0}
                 onClick={() => {
                   const idx = scaffolds.findIndex(s => s.smiles === selectedScaffold);
                   if (idx > 0) handleSelectScaffold(scaffolds[idx - 1].smiles);
                 }}
-                className="p-1.5 rounded hover:bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+                className="p-1.5 rounded hover:bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" /></svg>
               </button>
-              <span className="text-[10px] text-[var(--text2)] px-1">
+              <span className="text-[10px] text-[var(--text2)] px-1 tabular-nums">
                 {scaffolds.findIndex(s => s.smiles === selectedScaffold) + 1}/{scaffolds.length}
               </span>
               <button
+                type="button"
+                aria-label="Next scaffold"
+                disabled={scaffolds.findIndex(s => s.smiles === selectedScaffold) >= scaffolds.length - 1}
                 onClick={() => {
                   const idx = scaffolds.findIndex(s => s.smiles === selectedScaffold);
                   if (idx < scaffolds.length - 1) handleSelectScaffold(scaffolds[idx + 1].smiles);
                 }}
-                className="p-1.5 rounded hover:bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+                className="p-1.5 rounded hover:bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg>
               </button>

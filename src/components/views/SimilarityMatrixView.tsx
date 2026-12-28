@@ -15,6 +15,16 @@ function lerpColor(t: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
+function lerpColorRgba(t: number, alpha: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const low = [38, 37, 35];
+  const high = [45, 138, 126];
+  const r = Math.round(low[0] + (high[0] - low[0]) * clamped);
+  const g = Math.round(low[1] + (high[1] - low[1]) * clamped);
+  const b = Math.round(low[2] + (high[2] - low[2]) * clamped);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
 function contrastText(t: number): string {
   return t > 0.45 ? '#FFFFFF' : '#E8E6E3';
 }
@@ -52,7 +62,10 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
             <div className="ml-3 shrink-0">
               <span
                 className="text-[13px] font-mono font-medium px-2 py-0.5 rounded"
-                style={{ backgroundColor: lerpColor(p.sim) + '20', color: lerpColor(p.sim) }}
+                style={{
+                  backgroundColor: lerpColorRgba(p.sim, 0.22),
+                  color: p.sim > 0.45 ? '#5EEAD4' : 'var(--text)',
+                }}
               >
                 {(p.sim * 100).toFixed(0)}%
               </span>
@@ -76,21 +89,21 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
 
   return (
     <>
-      <div className="overflow-auto" style={{ maxHeight: 560 }}>
+      <div className="overflow-auto custom-scrollbar" style={{ maxHeight: 560 }}>
         <table className="border-collapse" style={{ borderSpacing: 0 }}>
-          <thead>
+          <thead className="sticky top-0 z-20 bg-[var(--surface)]">
             <tr>
-              <th style={{ width: labelWidth, minWidth: labelWidth }} />
+              <th className="sticky left-0 top-0 z-30 bg-[var(--surface)]" style={{ width: labelWidth, minWidth: labelWidth }} />
               {molecules.map((m, j) => (
                 <th
                   key={j}
-                  className="text-[var(--text2)] font-normal truncate"
+                  className="text-[var(--text2)] font-normal bg-[var(--surface)]"
                   style={{
                     width: cellSize, minWidth: cellSize, maxWidth: cellSize,
-                    fontSize: fontSize - 1, padding: '2px 1px 4px',
+                    fontSize: fontSize - 1, padding: '8px 1px 4px',
                     textAlign: 'center', verticalAlign: 'bottom',
                   }}
-                  title={m.name}
+                  title={m.name.replace(/_/g, ' ')}
                 >
                   <div className="truncate" style={{ maxWidth: cellSize }}>{m.name.replace(/_/g, ' ')}</div>
                 </th>
@@ -101,9 +114,9 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
             {molecules.map((rowMol, i) => (
               <tr key={i}>
                 <td
-                  className="text-[var(--text2)] truncate text-right pr-2"
+                  className="sticky left-0 z-10 bg-[var(--surface)] text-[var(--text2)] truncate text-right pr-2"
                   style={{ fontSize, width: labelWidth, maxWidth: labelWidth }}
-                  title={rowMol.name}
+                  title={rowMol.name.replace(/_/g, ' ')}
                 >
                   {rowMol.name.replace(/_/g, ' ')}
                 </td>
@@ -141,14 +154,16 @@ function MatrixTable({ molecules, matrix, onComparePair }: { molecules: Molecule
           </tbody>
         </table>
       </div>
-      {hover && (
-        <div className="mt-3 text-[12px] text-[var(--text2)]">
-          <span className="text-[var(--text)]">{molecules[hover.i].name}</span>{' '}vs{' '}
-          <span className="text-[var(--text)]">{molecules[hover.j].name}</span>:{' '}
-          <span className="font-mono text-[#798F81]">{(matrix[hover.i][hover.j] * 100).toFixed(1)}%</span>
-          {hover.i !== hover.j && <span className="ml-2 opacity-50">click to compare</span>}
-        </div>
-      )}
+      <div className="mt-3 min-h-[20px] text-[12px] text-[var(--text2)]">
+        {hover && (
+          <>
+            <span className="text-[var(--text)]">{molecules[hover.i].name.replace(/_/g, ' ')}</span>{' '}vs{' '}
+            <span className="text-[var(--text)]">{molecules[hover.j].name.replace(/_/g, ' ')}</span>:{' '}
+            <span className="font-mono text-[var(--accent-fg)]">{(matrix[hover.i][hover.j] * 100).toFixed(1)}%</span>
+            {hover.i !== hover.j && <span className="ml-2 opacity-60">click to compare</span>}
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -222,7 +237,7 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
         </div>
         <span className="text-[12px] text-[var(--text2)]">
           Diversity: <span className="font-mono text-[var(--text)]">{(diversity * 100).toFixed(1)}%</span>
-          <span className="ml-1 opacity-50">({n} molecules)</span>
+          <span className="ml-1 opacity-60">({n} molecule{n === 1 ? '' : 's'})</span>
         </span>
       </div>
 
@@ -244,7 +259,13 @@ function SimilarityMatrixView({ molecules, onComparePair }: { molecules: Molecul
         </div>
       )}
 
-      {matrix && matrix.length > 0 && (
+      {n < 2 && (
+        <div className="py-8 text-center text-[13px] text-[var(--text2)]">
+          Load at least 2 molecules to compute pairwise similarity.
+        </div>
+      )}
+
+      {n >= 2 && matrix && matrix.length > 0 && (
         n <= MATRIX_LIMIT ? (
           <MatrixTable molecules={molecules} matrix={matrix} onComparePair={onComparePair} />
         ) : (

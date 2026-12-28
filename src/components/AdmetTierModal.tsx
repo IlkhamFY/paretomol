@@ -49,6 +49,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && canClose) {
+        e.stopPropagation();
         abortRef.current?.abort();
         onClose();
       }
@@ -89,19 +90,24 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
       className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--overlay)] backdrop-blur-[2px] animate-fade-in"
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[400px] max-w-[92vw] p-6 space-y-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Get Unlimited Predictions"
+        className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[400px] max-w-[92vw] p-6 space-y-4"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[14px] font-semibold text-[var(--text-heading)]">Get Unlimited Predictions</div>
-            <div className="text-[11px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face — free, unlimited, yours.</div>
+            <div className="text-[11px] text-[var(--text2)] mt-0.5">Deploy your own ADMET-AI Space to Hugging Face: free, unlimited, yours.</div>
           </div>
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close"
             disabled={!canClose}
-            className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-lg text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <X size={15} />
           </button>

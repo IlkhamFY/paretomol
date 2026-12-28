@@ -81,8 +81,8 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
   const stepZoom = useCallback((factor: number) => {
     setZoom((z) => {
-      const next = Math.min(20, Math.max(1, z * factor));
-      if (next <= 1.02) {
+      const next = Math.min(20, Math.max(0.5, z * factor));
+      if (Math.abs(next - 1) < 0.02) {
         setPanX(0);
         setPanY(0);
         return 1;
@@ -142,7 +142,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     const padLeft = isCompact ? 38 : isMedium ? 46 : 56;
     const padRight = isCompact ? 14 : 24;
     const padTop = isCompact ? 14 : 22;
-    const padBottom = isCompact ? 34 : 50;
+    const padBottom = isCompact ? 38 : 54;
 
     const axisFontSize = isCompact ? 10 : 12;
     const tickFontSize = isCompact ? 9 : 10;
@@ -243,7 +243,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     ctx.restore();
 
     // Region watermarks positioned cleanly away from data clusters
-    const giaAnchor: [number, number] = [66, -1.55];
+    const giaAnchor: [number, number] = [66, -1.15];
     if (giaAnchor[0] > xMin && giaAnchor[0] < xMax && giaAnchor[1] > yMin && giaAnchor[1] < yMax) {
       ctx.font = `500 ${regionFontSize}px Geist, sans-serif`;
       ctx.textAlign = 'center';
@@ -370,11 +370,13 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
     // Pass 2: draw collision-avoiding labels with subtle halo & leader line
     if (!skipLabels) {
+      const posByIdx = new Map(positions.map((p) => [p.idx, p]));
+      const zoomBox = { x: W - 118, y: 0, w: 118, h: 48 };
       const labelOrder = molecules
         .map((m, idx) => ({ m, idx }))
         .sort((a, b) => {
-          const ap = (a.idx === selectedMolIdx ? 2 : 0) + (a.idx === activeHoverIdx ? 3 : 0);
-          const bp = (b.idx === selectedMolIdx ? 2 : 0) + (b.idx === activeHoverIdx ? 3 : 0);
+          const ap = (a.idx === selectedMolIdx ? 4 : 0) + (a.idx === activeHoverIdx ? 6 : 0) + (a.m.paretoRank === 1 ? 1 : 0);
+          const bp = (b.idx === selectedMolIdx ? 4 : 0) + (b.idx === activeHoverIdx ? 6 : 0) + (b.m.paretoRank === 1 ? 1 : 0);
           return bp - ap;
         });
 
@@ -383,7 +385,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       ctx.textBaseline = 'alphabetic';
 
       for (const { m, idx: molIdx } of labelOrder) {
-        const pos = positions.find((p) => p.idx === molIdx);
+        const pos = posByIdx.get(molIdx);
         if (!pos) continue;
         const isSel = selectedMolIdx === molIdx;
         const isHov = activeHoverIdx === molIdx;
@@ -419,6 +421,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           if (c.x + tw > W - padRight - 3) score += 40;
           if (c.y - th < padTop + 3) score += 40;
           if (c.y > H - padBottom - 3) score += 40;
+          if (c.x < zoomBox.x + zoomBox.w && c.x + tw > zoomBox.x && c.y - th < zoomBox.y + zoomBox.h && c.y > zoomBox.y) {
+            score += 90;
+          }
           for (const p of labelPositions) {
             if (c.x < p.x + p.w + 6 && c.x + tw > p.x - 6 && c.y - th < p.y + 5 && c.y > p.y - p.h - 5) {
               score += 55;
@@ -434,6 +439,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           if (score < bestScore) { bestScore = score; best = c; }
           if (score === 0) break;
         }
+
+        // Skip heavily overlapping unselected labels so crowded clusters stay readable
+        if (!isSel && !isHov && bestScore >= 55 && molecules.length > 10) continue;
 
         const dist = Math.hypot(best.tx - pos.x, best.ty - pos.y);
         if (dist > off + 4) {
@@ -510,11 +518,21 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     didDrag.current = false;
-    if (zoom <= 1) return;
+    if (zoom === 1) return;
     isDragging.current = true;
     lastMouse.current = { x: e.clientX, y: e.clientY };
     e.preventDefault();
   }, [zoom]);
+
+  const getPlotSize = (w: number, h: number) => {
+    const isCompact = w < 420;
+    const isMedium = w >= 420 && w < 640;
+    const padL = isCompact ? 38 : isMedium ? 46 : 56;
+    const padR = isCompact ? 14 : 24;
+    const padT = isCompact ? 14 : 22;
+    const padB = isCompact ? 38 : 54;
+    return { plotW: Math.max(100, w - padL - padR), plotH: Math.max(100, h - padT - padB) };
+  };
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (!containerRef.current) return;
@@ -524,8 +542,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       const dx = e.clientX - lastMouse.current.x;
       const dy = e.clientY - lastMouse.current.y;
       if (Math.hypot(dx, dy) > 2) didDrag.current = true;
-      const plotW = Math.max(100, rect.width - 78);
-      const plotH = Math.max(100, rect.height - 72);
+      const { plotW, plotH } = getPlotSize(rect.width, rect.height);
       setPanX((px) => px - (dx / plotW) * (165 / zoom));
       setPanY((py) => py + (dy / plotH) * (11 / zoom));
       lastMouse.current = { x: e.clientX, y: e.clientY };
@@ -682,13 +699,14 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         />
 
         {/* Floating frosted hover tooltip */}
-        {tooltip && hoverMol && (
+        {tooltip && hoverMol && (() => {
+          const ch = containerSize?.height ?? 420;
+          const left = Math.max(8, Math.min(Math.max(8, cw - 186), tooltip.x > cw * 0.65 ? tooltip.x - 182 : tooltip.x + 14));
+          const top = Math.max(8, Math.min(Math.max(8, ch - 94), tooltip.y < 86 ? tooltip.y + 14 : tooltip.y - 72));
+          return (
           <div
             className="pointer-events-none absolute z-20 px-3 py-2 rounded-lg bg-[var(--surface)] surface-popover text-[11px] min-w-[164px]"
-            style={{
-              left: tooltip.x > cw * 0.65 ? tooltip.x - 182 : tooltip.x + 14,
-              top: Math.max(10, tooltip.y < 86 ? tooltip.y + 14 : tooltip.y - 72),
-            }}
+            style={{ left, top }}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-[var(--text-heading)] truncate max-w-[120px]">
@@ -704,7 +722,8 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
               <span className="text-[var(--text2)]">WLogP <span className="text-[var(--text-heading)]">{hoverMol.props.LogP.toFixed(2)}</span></span>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Apple-Maps-style floating zoom control */}
         <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)]/95 backdrop-blur-md surface-popover">
@@ -722,7 +741,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           <button
             type="button"
             onClick={() => stepZoom(1 / 1.35)}
-            disabled={zoom <= 1}
+            disabled={zoom <= 0.5}
             title="Zoom out"
             aria-label="Zoom out"
             className="w-7 h-7 inline-flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-35 transition-colors"
@@ -773,6 +792,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
                       <button
                         key={`${mol.smiles}-${idx}`}
                         type="button"
+                        title={mol.name.replace(/_/g, ' ')}
                         onClick={() => setSelectedMolIdx?.(isSel ? null : idx)}
                         onMouseEnter={() => setLocalHoverIdx(idx)}
                         onMouseLeave={() => setLocalHoverIdx(null)}

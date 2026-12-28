@@ -29,7 +29,11 @@ function buildCannedSummary(molecules: Molecule[], objectives?: ParetoObjective[
 }
 
 function buildWhyPareto(molecules: Molecule[], nameOrIndex: string, objectives?: ParetoObjective[]): string {
-  const idx = molecules.findIndex((m) => m.name.toLowerCase().includes(nameOrIndex.toLowerCase()) || String(molecules.indexOf(m)) === nameOrIndex.trim());
+  const trimmed = nameOrIndex.trim();
+  const parsedPos = /^\d+$/.test(trimmed) ? parseInt(trimmed, 10) - 1 : -1;
+  const idx = parsedPos >= 0 && parsedPos < molecules.length
+    ? parsedPos
+    : molecules.findIndex((m) => m.name.toLowerCase().includes(trimmed.toLowerCase()));
   const m = idx >= 0 ? molecules[idx] : null;
   if (!m) return `I couldn't find a molecule matching "${nameOrIndex}". Try using the exact name from the sidebar or its position (1-based).`;
   const activeObjs: ParetoObjective[] = objectives && objectives.length > 0
@@ -37,7 +41,7 @@ function buildWhyPareto(molecules: Molecule[], nameOrIndex: string, objectives?:
     : (['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map((key) => ({ key, direction: 'min' }));
   const objLabel = activeObjs.map((o) => `${o.key} (${o.direction})`).join(', ');
   if (m.paretoRank !== 1) {
-    return `${m.name} is not Pareto-optimal — it is dominated by at least one other molecule on the active objectives (${objLabel}). Check the Dominance matrix in Explore → Table to see which candidates dominate it.`;
+    return `${m.name} is not Pareto-optimal: it is dominated by at least one other molecule on the active objectives (${objLabel}). Check the Dominance matrix in Explore → Table to see which candidates dominate it.`;
   }
   const best: string[] = [];
   for (const o of activeObjs) {
@@ -63,28 +67,32 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
   const [replies, setReplies] = useState<{ user: string; text: string; error?: boolean }[]>([]);
   const [provider, setProvider] = useState<AIProvider>('gemini');
   const [apiKeyInput, setApiKeyInput] = useState('');
+  const [storedKey, setStoredKey] = useState('');
   const [keyVisible, setKeyVisible] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setApiKeyInput(getStoredApiKey(provider));
+    const existing = getStoredApiKey(provider);
+    setApiKeyInput(existing);
+    setStoredKey(existing);
   }, [provider, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  const storedKey = getStoredApiKey(provider);
   const hasKey = storedKey.length > 0;
 
   const handleSaveKey = () => {
-    setStoredApiKey(provider, apiKeyInput);
+    const trimmed = apiKeyInput.trim();
+    setStoredApiKey(provider, trimmed);
+    setStoredKey(trimmed);
   };
 
   const submitQuery = useCallback(async (raw: string) => {
@@ -124,13 +132,18 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
       if (pareto.length < 2) {
         text = 'Not enough Pareto-optimal molecules to analyze trade-offs. Add more diverse molecules.';
       } else {
-        const keys = ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const;
-        const ranges = keys.map((k) => {
-          const vals = pareto.map((m) => m.props[k]);
+        const activeKeys = paretoObjectives && paretoObjectives.length > 0
+          ? paretoObjectives.map((o) => o.key)
+          : ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'];
+        const ranges = activeKeys.map((k) => {
+          const vals = pareto
+            .map((m) => (k in m.props ? m.props[k as keyof Molecule['props']] : m.customProps?.[k]))
+            .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+          if (vals.length === 0) return null;
           return { key: k, min: Math.min(...vals), max: Math.max(...vals), range: Math.max(...vals) - Math.min(...vals) };
-        }).sort((a, b) => b.range - a.range);
+        }).filter((r): r is { key: string; min: number; max: number; range: number } => r !== null).sort((a, b) => b.range - a.range);
         text = `Trade-off analysis across ${pareto.length} Pareto-optimal molecules:\n\n`;
-        text += ranges.map((r) => `${r.key}: ${r.min.toFixed(1)} – ${r.max.toFixed(1)} (spread: ${r.range.toFixed(1)})`).join('\n');
+        text += ranges.map((r) => `${r.key}: ${r.min.toFixed(1)} to ${r.max.toFixed(1)} (spread: ${r.range.toFixed(1)})`).join('\n');
         text += '\n\nLargest spread = biggest trade-off dimension.';
       }
     } else if (qLower.includes('fail') && (qLower.includes('ro5') || qLower.includes('lipinski'))) {
@@ -169,7 +182,12 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
         onClick={onClose}
       />
       {/* Single clean slide-over drawer */}
-      <aside className="relative w-full sm:w-[420px] h-full bg-[var(--surface)] border-l border-[var(--border-10)] shadow-2xl flex flex-col animate-fade-in">
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="AI Copilot"
+        className="relative w-full sm:w-[420px] h-full bg-[var(--surface)] border-l border-[var(--border-10)] shadow-2xl flex flex-col animate-fade-in"
+      >
         <div className="h-[52px] px-4 border-b border-[var(--border-5)] flex items-center justify-between shrink-0">
           <h3 className="text-[14px] font-semibold text-[var(--text-heading)] flex items-center gap-2">
             <Sparkles size={15} className="text-[var(--accent-fg)]" />
@@ -195,7 +213,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
             >
               <span className="flex items-center gap-2">
                 <Key size={13} />
-                API key (BYOK — browser only)
+                API key (BYOK, browser only)
               </span>
               <ChevronRight size={14} className={`transition-transform duration-150 ${settingsOpen ? 'rotate-90' : ''}`} />
             </button>
@@ -218,7 +236,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
                     onBlur={handleSaveKey}
-                    placeholder="Paste key — never sent to our server"
+                    placeholder="Paste key (never sent to our server)"
                     className="flex-1 h-8 bg-[var(--surface)] border border-[var(--border-10)] rounded-lg px-2.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]"
                   />
                   <button

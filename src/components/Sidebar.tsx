@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { ChevronDown, GitCompareArrows, Pencil, Star } from 'lucide-react';
+import { ChevronDown, Check, Copy, GitCompareArrows, Pencil, Star, X } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { EXAMPLES, DEFAULT_PARETO_OBJECTIVES, DRUG_FILTERS } from '../utils/types';
 import { initRDKitCache, parseAndAnalyze, parseAndAnalyzeChunked, parseSDFFile, fetchChEMBLBatch, computeParetoAndDominance, getMolSvg, filterBySubstructure, mergeAssayData, enrichMoleculeNames, validateSmilesLines } from '../utils/chem';
@@ -7,6 +7,7 @@ import type { ParseFailure } from '../utils/chem';
 import { aggregateChEMBLActivities } from '../utils/chembl';
 import type { ChEMBLActivityRecord } from '../utils/chembl';
 import { isStrictOfflineMode, setStrictOfflineMode } from '../utils/privacy';
+import { labelFor } from '../utils/propertyLabels';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
 import type { FDADrug } from '../utils/fda_reference';
@@ -22,6 +23,8 @@ interface SidebarProps {
   hoveredMolIdx?: number | null;
   setHoveredMolIdx?: (idx: number | null) => void;
   focusInputNonce?: number;
+  substructureFocusNonce?: number;
+  onCloseMobile?: () => void;
   droppedFile?: File | null;
   onDroppedFileConsumed?: () => void;
   compareIndices: number[];
@@ -57,6 +60,8 @@ export default function Sidebar({
   hoveredMolIdx,
   setHoveredMolIdx,
   focusInputNonce = 0,
+  substructureFocusNonce = 0,
+  onCloseMobile,
   droppedFile = null,
   onDroppedFileConsumed,
   compareIndices,
@@ -103,6 +108,12 @@ export default function Sidebar({
   const [targetOpen, setTargetOpen] = useState(false);
   // Which tool panel is open in the single-row tool strip (null = none); the cards lead.
   const [openTool, setOpenTool] = useState<'props' | 'substr' | 'range' | null>(null);
+  useEffect(() => {
+    if (substructureFocusNonce <= 0) return;
+    setOpenTool('substr');
+    const timer = setTimeout(() => substructureInputRef?.current?.focus(), 60);
+    return () => clearTimeout(timer);
+  }, [substructureFocusNonce, substructureInputRef]);
   // ChEMBL assay-format filter: avoid mixing biochemical binding/functional with
   // cellular readouts (BAO_LABEL). Defaults to binding (single-protein) assays.
   const [assayFormat, setAssayFormat] = useState<'B' | 'F' | 'all'>('B');
@@ -619,9 +630,37 @@ export default function Sidebar({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [droppedFile, isRDKitReady]);
 
+  const activeRangeFilterCount = useMemo(() => {
+    return paretoObjectives.filter(({ key }) => {
+      const f = propertyFilters[key];
+      if (!f) return false;
+      const vals = molecules
+        .map((m) => (key in m.props ? (m.props[key as keyof Molecule['props']] as number) : m.customProps?.[key]))
+        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      if (vals.length === 0) return false;
+      const lo = Math.min(...vals);
+      const hi = Math.max(...vals);
+      const eps = (hi - lo) * 0.001;
+      return f.min > lo + eps || f.max < hi - eps;
+    }).length;
+  }, [molecules, paretoObjectives, propertyFilters]);
+
   return (
-    <aside className="border-r border-[var(--border-5)] p-4 flex flex-col h-full max-h-[100vh] md:max-h-[calc(100vh-48px)] overflow-hidden">
-      <div className="min-h-0 overflow-y-auto custom-scrollbar">
+    <aside className="border-r border-[var(--border-5)] p-4 flex flex-col h-full max-h-[calc(100vh-48px)] overflow-hidden">
+      {onCloseMobile && (
+        <div className="md:hidden flex items-center justify-between mb-3 pb-2 border-b border-[var(--border-5)]">
+          <span className="text-[12px] font-semibold text-[var(--text-heading)]">Molecules &amp; Filters</span>
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close sidebar"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      <div className={`min-h-0 shrink-0 overflow-y-auto custom-scrollbar ${openTool || !inputCollapsed ? 'max-h-[46%]' : ''}`}>
       {molecules.length > 0 && inputCollapsed ? (
         <button
           type="button"
@@ -637,7 +676,7 @@ export default function Sidebar({
           }`}
         >
           <span className="uppercase tracking-[0.06em]">
-            {isDragging ? 'Drop file to import' : `${molecules.length} molecules loaded`}
+            {isDragging ? 'Drop file to import' : `${plural(molecules.length, 'molecule')} loaded`}
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-fg)]">
             <span>Edit</span>
@@ -648,11 +687,13 @@ export default function Sidebar({
         <>
           {molecules.length > 0 ? (
             <button
+              type="button"
               onClick={() => setInputCollapsed(true)}
-              title="Collapse"
-              className="w-full flex items-center mb-2 text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium hover:text-[var(--text)] transition-colors"
+              title="Collapse input"
+              className="w-full flex items-center justify-between mb-2 text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium hover:text-[var(--text)] transition-colors"
             >
-              Input SMILES
+              <span>Input SMILES</span>
+              <ChevronDown size={13} className="rotate-180 text-[var(--text2)]" />
             </button>
           ) : (
             <div className="mb-2 text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium">
@@ -946,7 +987,7 @@ export default function Sidebar({
           {([
             ['props', 'Properties', paretoObjectives.length],
             ['substr', 'Substructure', substructureFilter.trim() ? 1 : 0],
-            ['range', 'Ranges', Object.keys(propertyFilters).length],
+            ['range', 'Ranges', activeRangeFilterCount],
           ] as const).map(([id, label, count]) => (
             <button
               key={id}
@@ -988,16 +1029,19 @@ export default function Sidebar({
                         setParetoObjectives([...paretoObjectives, { key, direction: 'min' }]);
                       }
                     }}
-                    className="accent-[#5F7367] w-3 h-3"
+                    className=""
                   />
-                  <span className="text-[var(--text)] flex-1" title={key === 'SC' ? 'Untrained synthetic-complexity estimate (1 easy – 10 hard) computed from structure. Its coefficients were chosen by hand, not fitted to reaction or synthesis data, so it is a fast triage proxy rather than a validated score. Run ADMET/Predict for the Ertl SA score, RAScore and SCScore. Lower = easier to make.' : undefined}>{key === 'SC' ? 'Synth. (est., untrained)' : key}</span>
+                  <span className="text-[var(--text)] flex-1 min-w-0 truncate" title={key === 'SC' ? 'Untrained synthetic-complexity estimate (1 easy to 10 hard) computed from structure. Lower = easier to make.' : key === 'RotBonds' ? 'Rotatable Bonds' : undefined}>
+                    {key === 'SC' ? 'Synth. est.' : key === 'RotBonds' ? 'RotB' : key}
+                  </span>
                   {isActive && (
                     <button
+                      type="button"
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === key ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                         obj.direction === 'min'
-                          ? 'bg-[#5F7367]/15 border-[#5F7367]/40 text-[#9db8a5]'
-                          : 'bg-[#14b8a6]/15 border-[#14b8a6]/40 text-[#14b8a6]'
+                          ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
+                          : 'bg-[var(--selection-bg)] border-[var(--selection)]/40 text-[var(--selection)]'
                       }`}
                     >
                       {obj.direction}
@@ -1019,9 +1063,9 @@ export default function Sidebar({
                       if (isActive) setParetoObjectives(paretoObjectives.filter(o => o.key !== 'QED'));
                       else setParetoObjectives([...paretoObjectives, { key: 'QED', direction: 'max' }]);
                     }}
-                    className="accent-[#5F7367] w-3 h-3"
+                    className=""
                   />
-                  <span className="text-[var(--text)] flex-1" title="Quantitative Estimate of Drug-likeness (Bickerton 2012, 116 structural alert SMARTS)">QED ↑</span>
+                  <span className="text-[var(--text)] flex-1 min-w-0 truncate" title="Quantitative Estimate of Drug-likeness (Bickerton 2012, 116 structural alert SMARTS)">QED</span>
                   {isActive && (
                     <button
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === 'QED' ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
@@ -1058,9 +1102,9 @@ export default function Sidebar({
                             setParetoObjectives([...paretoObjectives, { key, direction: inferObjectiveDirection(key) ?? 'min' }]);
                           }
                         }}
-                        className="accent-[#14b8a6] w-3 h-3"
+                        className=""
                       />
-                      <span className="text-[#14b8a6] flex-1">{key}</span>
+                      <span className="text-[var(--selection)] flex-1 min-w-0 truncate" title={key}>{labelFor(key)}</span>
                       <CoverageNote objKey={key} />
                       {isActive && (
                         <button
@@ -1144,9 +1188,9 @@ export default function Sidebar({
                               setParetoObjectives([...paretoObjectives, { key, direction: 'min' }]);
                             }
                           }}
-                          className="accent-[#f59e0b] w-3 h-3"
+                          className=""
                         />
-                        <span className="text-[#f59e0b] flex-1">{key}</span>
+                        <span className="text-[var(--status-warn)] flex-1 min-w-0 truncate" title={key}>{labelFor(key)}</span>
                         <CoverageNote objKey={key} />
                         {isActive && (
                           <button
@@ -1213,10 +1257,11 @@ export default function Sidebar({
                   setSubstructureError(false);
                   onSubstructureFilterChange?.('');
                 }}
-                className="px-2 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors text-[12px]"
+                aria-label="Clear substructure filter"
+                className="inline-flex items-center justify-center px-2 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
                 title="Clear filter"
               >
-                ✕
+                <X size={12} />
               </button>
             )}
           </div>
@@ -1266,7 +1311,8 @@ export default function Sidebar({
 }
 
 // ─── Virtualized Molecule List ────────────────────────────────────────────────
-const CARD_HEIGHT = 140; // estimated height per collapsed card (px)
+const CARD_HEIGHT = 176; // estimated height per collapsed card (px)
+const EXPANDED_EXTRA = 340; // extra height when selected card expands 3D + FDA bars
 const BUFFER = 10;       // extra cards above/below viewport
 
 function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx, compareIndices, setCompareIndices, onToast, shortlist, toggleShortlist, onCheckPrices, checkingPrices, onEnrichBuyability, onEditAnalog }: {
@@ -1334,15 +1380,16 @@ function MoleculeList({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMol
     const targetTop = selectedMolIdx * CARD_HEIGHT;
     const el = containerRef.current;
     if (targetTop < el.scrollTop || targetTop > el.scrollTop + el.clientHeight - CARD_HEIGHT) {
-      el.scrollTo({ top: Math.max(0, targetTop - CARD_HEIGHT), behavior: 'smooth' });
+      el.scrollTo({ top: Math.max(0, targetTop - CARD_HEIGHT / 2), behavior: 'smooth' });
     }
   }, [selectedMolIdx]);
 
   if (molecules.length === 0) return null;
 
-  const totalHeight = molecules.length * CARD_HEIGHT;
-  const topPad = visibleRange.start * CARD_HEIGHT;
-  const bottomPad = Math.max(0, totalHeight - visibleRange.end * CARD_HEIGHT);
+  const extra = selectedMolIdx !== null ? EXPANDED_EXTRA : 0;
+  const totalHeight = molecules.length * CARD_HEIGHT + extra;
+  const topPad = visibleRange.start * CARD_HEIGHT + (selectedMolIdx !== null && visibleRange.start > selectedMolIdx ? EXPANDED_EXTRA : 0);
+  const bottomPad = Math.max(0, totalHeight - (visibleRange.end * CARD_HEIGHT + (selectedMolIdx !== null && visibleRange.end > selectedMolIdx ? EXPANDED_EXTRA : 0)));
 
   return (
     <div
@@ -1400,6 +1447,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
   onEditAnalog?: (idx: number) => void;
 }) {
   const [fdaDrugs, setFdaDrugs] = useState<FDADrug[] | null>(null);
+  const [copiedSmiles, setCopiedSmiles] = useState(false);
   const priceDisplay = useMemo(() => formatMoleculePrice(m), [m]);
 
   useEffect(() => {
@@ -1422,7 +1470,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
       onMouseEnter={() => onHoverIdx?.(index)}
       onMouseLeave={() => onHoverIdx?.(null)}
       onContextMenu={(e) => { e.preventDefault(); onToggleCompareIdx(index); }}
-      className={`p-3 border rounded-xl transition-all duration-150 cursor-pointer ${
+      className={`p-3 border rounded-xl transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer ${
         isCompared
           ? 'bg-[var(--selection-bg)] border-[var(--selection)]/60'
           : isSelected
@@ -1636,23 +1684,31 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                         <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%`, opacity: 0.6 }} />
                       </div>
                       <span className="text-[var(--text2)] w-6 shrink-0 text-right font-mono">{pct}%</span>
-                      <span className="text-[var(--text2)]/60 w-6 shrink-0">{k === 'RotBonds' ? 'RB' : k}</span>
+                      <span className="text-[var(--text2)]/60 w-7 shrink-0">{k === 'RotBonds' ? 'RotB' : k}</span>
                     </div>
                   );
                 })}
               </div>
             </div>
           )}
-          <div
-            className="mt-1 p-1.5 bg-[var(--bg)] rounded text-[10px] font-mono text-[var(--text2)] break-all cursor-pointer hover:text-[var(--text)] transition-colors"
+          <button
+            type="button"
+            className="mt-1 w-full text-left flex items-center justify-between gap-2 p-1.5 bg-[var(--bg)] rounded text-[10px] font-mono text-[var(--text2)] hover:text-[var(--text)] transition-colors"
             title="Click to copy SMILES"
             onClick={(e) => {
               e.stopPropagation();
-              navigator.clipboard.writeText(m.smiles).then(() => onToast?.('SMILES copied'));
+              navigator.clipboard.writeText(m.smiles).then(() => {
+                setCopiedSmiles(true);
+                setTimeout(() => setCopiedSmiles(false), 1500);
+                onToast?.('SMILES copied');
+              });
             }}
           >
-            {m.smiles}
-          </div>
+            <span className="break-all flex-1 min-w-0">{m.smiles}</span>
+            {copiedSmiles
+              ? <Check size={12} className="shrink-0 text-[var(--status-pass)]" />
+              : <Copy size={11} className="shrink-0 opacity-60" />}
+          </button>
           <div className="flex gap-2 mt-1">
             <a
               href={`https://pubchem.ncbi.nlm.nih.gov/#query=${encodeURIComponent(m.smiles)}&input_type=smiles`}

@@ -123,12 +123,14 @@ export default function Content({
       );
     }
     return (
-      <LandingPage
-        onLoadExample={onLoadExample}
-        onLoadFlagship={onLoadFlagship}
-        onFocusInput={onFocusInput}
-        onOpenParetoADMET={onOpenParetoADMET}
-      />
+      <div className="h-full overflow-y-auto custom-scrollbar">
+        <LandingPage
+          onLoadExample={onLoadExample}
+          onLoadFlagship={onLoadFlagship}
+          onFocusInput={onFocusInput}
+          onOpenParetoADMET={onOpenParetoADMET}
+        />
+      </div>
     );
   }
 
@@ -176,7 +178,7 @@ export default function Content({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 min-h-[36px]">
         <div className="flex items-center gap-2 min-w-0">
           {subViews.length > 1 ? (
-            <div className="inline-flex flex-wrap items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border-5)]">
+            <div className="inline-flex flex-wrap items-center h-auto min-h-[32px] p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border-10)]">
               {subViews.map((v) => {
                 const isActive = activeTab === v.id;
                 return (
@@ -185,9 +187,9 @@ export default function Content({
                     type="button"
                     onClick={() => setActiveTab(v.id)}
                     title={v.hint}
-                    className={`h-7 px-3 rounded-md text-[12px] font-medium transition-all duration-150 whitespace-nowrap ${
+                    className={`h-7 px-3 rounded-md text-[12px] font-medium transition-all duration-150 whitespace-nowrap active:scale-[0.98] ${
                       isActive
-                        ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.16)]'
+                        ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
                         : 'text-[var(--text2)] hover:text-[var(--text)]'
                     }`}
                   >
@@ -210,9 +212,9 @@ export default function Content({
             onToggle={() => setShortlistOpen((v) => !v)}
           />
           {selectedMolIdx != null && molecules[selectedMolIdx] && (
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text-heading)] font-medium">
+            <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text-heading)] text-[11.5px] font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent2)] shrink-0" />
-              <span className="truncate max-w-[120px]">{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>
+              <span className="truncate max-w-[120px]" title={molecules[selectedMolIdx].name.replace(/_/g, ' ')}>{molecules[selectedMolIdx].name.replace(/_/g, ' ')}</span>
               <button
                 type="button"
                 onClick={() => setSelectedMolIdx?.(null)}
@@ -226,13 +228,14 @@ export default function Content({
           )}
           {showFdaToggle && (
             <label
-              className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-[var(--border-5)] bg-[var(--surface)] cursor-pointer select-none hover:border-[var(--border-10)] transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border-10)] bg-[var(--surface)] cursor-pointer select-none hover:border-[var(--border-20)] transition-colors"
               title="Overlay approved oral drug reference data"
             >
-              <span className="text-[11px] text-[var(--text2)] whitespace-nowrap">FDA ref</span>
+              <span className="text-[11.5px] text-[var(--text2)] whitespace-nowrap">FDA ref</span>
               <button
                 type="button"
                 role="switch"
+                aria-label="Overlay FDA reference drugs"
                 aria-checked={showFDARef}
                 onClick={() => setShowFDARef((v) => !v)}
                 className={`relative w-7 h-4 rounded-full transition-colors ${showFDARef ? 'bg-[var(--accent)]' : 'bg-[var(--border-20)]'}`}
@@ -245,7 +248,7 @@ export default function Content({
             </label>
           )}
           {showChartExports && (
-            <div className="inline-flex items-center p-0.5 rounded-md border border-[var(--border-5)] bg-[var(--surface)]">
+            <div className="inline-flex items-center h-8 p-0.5 rounded-lg border border-[var(--border-10)] bg-[var(--surface)]">
               <button
                 type="button"
                 onClick={() => {
@@ -257,7 +260,7 @@ export default function Content({
                   onToast?.('SVG exported');
                 }}
                 title="Download view as editable SVG"
-                className="inline-flex items-center h-6 px-2 text-[11px] font-medium text-[var(--text2)] rounded hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
+                className="inline-flex items-center h-7 px-2.5 text-[11.5px] font-medium text-[var(--text2)] rounded-md hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
               >
                 SVG
               </button>
@@ -295,7 +298,7 @@ export default function Content({
                   }, 'image/png');
                 }}
                 title="Download chart as PNG"
-                className="inline-flex items-center h-6 px-2 text-[11px] font-medium text-[var(--text2)] rounded hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
+                className="inline-flex items-center h-7 px-2.5 text-[11.5px] font-medium text-[var(--text2)] rounded-md hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors whitespace-nowrap"
               >
                 PNG
               </button>

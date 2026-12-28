@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
     --bg: #141312;
     --bg-deep: #0E0D0C;
     --surface: #1B1A18;
@@ -60,8 +61,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .surface-popover {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+  :focus-visible {
+    outline: 2px solid var(--accent2);
+    outline-offset: 2px;
   }
 
   /* Custom theme-aware checkboxes */
@@ -122,15 +124,22 @@
   }
 }
 
+@layer components {
+  .surface-popover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+  }
+}
+
 @layer utilities {
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: var(--border);
+    background: var(--border-20);
     border-radius: 3px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
@@ -176,10 +185,6 @@
   animation: fadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes hero-spin {
-  to { transform: rotate(360deg); }
-}
-
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -193,10 +198,4 @@
   );
   background-size: 200% 100%;
   animation: shimmer 1.8s ease-in-out infinite;
-}
-
-@keyframes indeterminate {
-  0% { transform: translateX(-100%); }
-  50% { transform: translateX(200%); }
-  100% { transform: translateX(400%); }
 }

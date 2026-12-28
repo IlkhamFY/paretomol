@@ -93,7 +93,7 @@ export default function LandingPage({
   }, [paused, heroIdx]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-full px-6 py-4 sm:py-5 animate-fade-in">
+    <div className="flex flex-col items-center justify-center min-h-full px-6 pt-4 pb-16 sm:py-5 animate-fade-in">
       <div className="max-w-[760px] w-full text-center">
         {/* Frameless auto-cycling 3D molecule showcase */}
         <div
@@ -109,6 +109,29 @@ export default function LandingPage({
             className={`relative z-10 transition-[opacity,transform,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${fading ? 'opacity-0 scale-[0.96] blur-[2px]' : 'opacity-100 scale-100 blur-0'}`}
           >
             <Mol3DViewer smiles={HERO_SMILES[heroIdx]} height={164} frameless hideControls />
+          </div>
+          <div className="relative z-10 flex items-center justify-center gap-1.5 mt-0.5">
+            {HERO_SMILES.map((smi, idx) => (
+              <button
+                key={smi}
+                type="button"
+                aria-label={`Show flagship molecule ${idx + 1}`}
+                aria-pressed={heroIdx === idx}
+                onClick={() => {
+                  if (idx === heroIdx) return;
+                  setFading(true);
+                  setTimeout(() => {
+                    setHeroIdx(idx);
+                    setFading(false);
+                  }, FADE_MS / 2);
+                }}
+                className={`h-1.5 rounded-full transition-all duration-200 ${
+                  heroIdx === idx
+                    ? 'w-4 bg-[var(--accent2)]'
+                    : 'w-1.5 bg-[var(--border-20)] hover:bg-[var(--text2)]'
+                }`}
+              />
+            ))}
           </div>
         </div>
 
@@ -148,40 +171,40 @@ export default function LandingPage({
         </div>
 
         {/* Quiet proof and citation row */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-[var(--text2)]">
-          <span>1,276 FDA reference drugs</span>
-          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
-          <span>41 ADMET endpoints</span>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-[11px] text-[var(--text2)]">
+          <span className="whitespace-nowrap">1,276 FDA drugs</span>
+          <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">41 ADMET endpoints</span>
           {onOpenParetoADMET && (
             <>
-              <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+              <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={onOpenParetoADMET}
-                className="hover:text-[var(--text-heading)] transition-colors underline underline-offset-4 decoration-[var(--border-20)]"
+                className="whitespace-nowrap hover:text-[var(--text-heading)] transition-colors underline underline-offset-4 decoration-[var(--border-20)]"
               >
                 ParetoADMET v0.1
               </button>
             </>
           )}
-          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+          <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
           <a
             href="https://doi.org/10.1039/d6dd00366d"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[var(--text-heading)] transition-colors"
+            className="whitespace-nowrap hover:text-[var(--text-heading)] transition-colors"
             title={BIBTEX}
           >
             Digital Discovery (2026)
           </a>
-          <span className="hidden sm:inline text-[var(--border-20)]">·</span>
+          <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
           <a
             href="https://github.com/IlkhamFY/paretomol"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[var(--text-heading)] transition-colors"
+            className="whitespace-nowrap hover:text-[var(--text-heading)] transition-colors"
           >
-            Open Source (MIT)
+            MIT License
           </a>
         </div>
       </div>

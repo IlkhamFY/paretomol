@@ -61,14 +61,13 @@ test('marks molecules on the non-dominated front', async ({ page }) => {
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, DRUGS);
-  await expect(page.locator('#root')).toContainText(/pareto/i);
+  await expect(page.locator('#root')).toContainText(/\d+\/5 F1/);
 });
 
 test('keeps valid molecules when a line cannot be parsed', async ({ page }) => {
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, 'not-a-molecule\nCC(=O)Oc1ccccc1C(=O)O aspirin\nCN(C)C(=N)NC(=N)N metformin');
-  // One unparseable line must not discard the rest of the input.
   await expect(page.getByText(/2\s+molecules loaded/i).first()).toBeVisible();
 });
 
@@ -76,19 +75,22 @@ test('switches between synchronised views', async ({ page }) => {
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, DRUGS);
-  for (const tab of [/^Table$/, /^Radar$/, /^Scaffolds$/]) {
-    await page.getByRole('button', { name: tab }).first().click();
-    await expect(page.locator('#root')).toContainText(/aspirin/i);
-  }
+  await page.getByRole('button', { name: /^Table$/ }).first().click();
+  await expect(page.locator('#root')).toContainText(/aspirin/i);
+  await page.getByRole('button', { name: /^Properties$/ }).first().click();
+  await page.getByRole('button', { name: /^Radar$/ }).first().click();
+  await expect(page.locator('#root')).toContainText(/Property Radar/i);
+  await page.getByRole('button', { name: /^Structure$/ }).first().click();
+  await page.getByRole('button', { name: /^Scaffolds$/ }).first().click();
+  await expect(page.locator('#root')).toContainText(/aspirin/i);
 });
 
 test('survives an unreachable prediction service', async ({ page }) => {
-  // The ADMET endpoint is external; losing it must degrade the interface rather
-  // than break it.
   await page.route('**/*.hf.space/**', route => route.abort('failed'));
   await page.goto('/');
   await waitForRDKit(page);
   await analyse(page, DRUGS);
   await expect(page.getByText(/5\s+molecules loaded/i).first()).toBeVisible();
-  await expect(page.locator('#root')).toContainText(/ParetoMol/i);
+  await page.getByRole('button', { name: /^ParetoADMET$/ }).first().click();
+  await expect(page.locator('#root')).toContainText(/unavailable|error|failed|configure|retry/i);
 });

@@ -30,6 +30,7 @@ interface Props {
   excludedCount: number;
   selectedMolIdx?: number | null;
   onSelectMolecule?: (idx: number) => void;
+  onHoverMolecule?: (idx: number | null) => void;
   pinned?: Set<number>;
   onTogglePin?: (idx: number) => void;
   tradeoff?: { a: string; b: string; r: number } | null;
@@ -43,7 +44,7 @@ interface Props {
 export default function ParetoDecisionPanel({
   molecules, customPropNames, objectives, setObjectives, constraints, setConstraints,
   frontDepth, setFrontDepth, excludedBy, excludedCount,
-  selectedMolIdx, onSelectMolecule, pinned, onTogglePin, tradeoff,
+  selectedMolIdx, onSelectMolecule, onHoverMolecule, pinned, onTogglePin, tradeoff,
   uncertainty, uncertaintyEnabled = false, onToggleUncertainty, uncertaintyScale = 1, onChangeUncertaintyScale,
 }: Props) {
   const [drawer, setDrawer] = useState<DrawerMode>('closed');
@@ -165,14 +166,14 @@ export default function ParetoDecisionPanel({
         </td>
         <td className="py-1.5 pr-3">
           {obj ? (
-            <div className="inline-flex p-0.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md">
+            <div className="inline-flex items-center h-7 p-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md">
               {(['min', 'max'] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => setDirection(key, d)}
                   aria-pressed={obj.direction === d}
-                  className={`h-5 px-2 rounded text-[10px] font-medium transition-colors ${
+                  className={`h-6 px-2 rounded text-[10px] font-medium transition-colors ${
                     obj.direction === d
                       ? 'bg-[var(--surface2)] text-[var(--accent-fg)]'
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
@@ -196,7 +197,7 @@ export default function ParetoDecisionPanel({
                 if (c) setConstraints({ ...constraints, [key]: { ...c, op: nextOp } });
               }}
               aria-label={`Cutoff direction for ${labelFor(key)}`}
-              className="h-6 bg-[var(--bg)] border border-[var(--border-10)] rounded px-1 font-mono text-[11px] text-[var(--text)] outline-none"
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-1 font-mono text-[11px] text-[var(--text)]"
             >
               <option value="<=">≤</option>
               <option value=">=">≥</option>
@@ -208,7 +209,7 @@ export default function ParetoDecisionPanel({
               onChange={(e) => setCutoff(key, e.target.value, op)}
               placeholder="none"
               aria-label={`Hard cutoff for ${labelFor(key)}`}
-              className="h-6 w-[84px] bg-[var(--bg)] border border-[var(--border-10)] rounded px-2 font-mono text-[11px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent2)]"
+              className="h-7 w-[84px] bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 font-mono text-[11px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent2)]"
             />
             {removed > 0 && (
               <span
@@ -221,7 +222,7 @@ export default function ParetoDecisionPanel({
           </div>
         </td>
         <td className="py-1.5 text-right font-mono text-[11px] text-[var(--text2)] whitespace-nowrap">
-          {range ? `${fmt(range.lo)} to ${fmt(range.hi)}` : '-'}
+          {range ? `${fmt(range.lo, key)} to ${fmt(range.hi, key)}` : '-'}
         </td>
       </tr>
     );
@@ -249,7 +250,7 @@ export default function ParetoDecisionPanel({
 
           <span className="font-mono text-[11px] text-[var(--text2)] whitespace-nowrap" title={`${front1Count} of ${molecules.length} on Front 1 across ${objectives.length} objectives`}>
             {front1Count}/{molecules.length} F1
-            <span className="hidden xl:inline"> · {objectives.length} obj</span>
+            <span className="hidden 2xl:inline"> · {objectives.length} obj</span>
           </span>
 
           {cutoffCount > 0 && (
@@ -284,7 +285,7 @@ export default function ParetoDecisionPanel({
                     aria-pressed={pinned?.has(top.index) ?? false}
                     aria-label={`Pin ${topMol.name.replace(/_/g, ' ')}`}
                     title={pinned?.has(top.index) ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
-                    className={`w-6 h-6 inline-flex items-center justify-center rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
                       pinned?.has(top.index)
                         ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
                         : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
@@ -308,7 +309,7 @@ export default function ParetoDecisionPanel({
               title="Run Monte Carlo Pareto dominance using explicit _std columns, assay noise, and calibrated ADMET spread"
               className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono font-medium transition-colors whitespace-nowrap border ${
                 uncertaintyEnabled
-                  ? 'bg-[#E5B96F]/15 border-[#E5B96F]/45 text-[#E5B96F]'
+                  ? 'bg-[var(--yellow)]/15 border-[var(--yellow)]/45 text-[var(--yellow)]'
                   : 'border-transparent text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]/70'
               }`}
             >
@@ -333,7 +334,7 @@ export default function ParetoDecisionPanel({
           )}
 
           <div
-            className="inline-flex items-center p-0.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md"
+            className="inline-flex items-center h-7 p-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md"
             role="group"
             aria-label="Visible Pareto fronts"
           >
@@ -438,7 +439,7 @@ export default function ParetoDecisionPanel({
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
-                Rankings ({compromise.length})
+                Rankings
               </button>
               <button
                 type="button"
@@ -449,7 +450,7 @@ export default function ParetoDecisionPanel({
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
-                Objectives &amp; cutoffs
+                Objectives
               </button>
             </div>
             {cutoffCount > 0 && (
@@ -493,7 +494,12 @@ export default function ParetoDecisionPanel({
                         {uncertaintyEnabled && uncertainty && (
                           <th className="text-right font-medium py-1.5 pr-3 w-[82px]">P(F1)</th>
                         )}
-                        <th className="text-left font-medium py-1.5 pr-3 w-[190px]">Proximity to ideal</th>
+                        <th
+                          className="text-left font-medium py-1.5 pr-3 w-[190px]"
+                          title="Normalized Euclidean distance d to the ideal corner (lower is better; longer bar = closer to ideal)"
+                        >
+                          Proximity (d ↓)
+                        </th>
                         <th className="text-right font-medium py-1.5 w-[180px]">Bottleneck</th>
                       </tr>
                     </thead>
@@ -520,6 +526,8 @@ export default function ParetoDecisionPanel({
                           <tr
                             key={row.index}
                             onClick={() => onSelectMolecule?.(row.index)}
+                            onMouseEnter={() => onHoverMolecule?.(row.index)}
+                            onMouseLeave={() => onHoverMolecule?.(null)}
                             className={`border-b border-[var(--border-5)] last:border-b-0 cursor-pointer transition-colors ${
                               isSelected ? 'bg-[var(--surface2)]/80' : 'hover:bg-[var(--surface2)]/50'
                             }`}
@@ -543,7 +551,10 @@ export default function ParetoDecisionPanel({
                                     <Pin size={12} className={isPinned ? 'fill-current' : ''} />
                                   </button>
                                 )}
-                                <span className="text-[var(--text-heading)] font-medium truncate max-w-[24ch]">
+                                <span
+                                  className="text-[var(--text-heading)] font-medium truncate max-w-[24ch]"
+                                  title={m.name.replace(/_/g, ' ')}
+                                >
                                   {i === 0 && (
                                     <span className="font-mono text-[10px] text-[var(--accent-fg)] mr-1.5 uppercase tracking-wide">
                                       best
@@ -563,7 +574,7 @@ export default function ParetoDecisionPanel({
                             </td>
                             {uncertaintyEnabled && uncertainty && (() => {
                               const u = uncertainty.byIndex.get(row.index);
-                              if (!u) return <td className="py-1.5 pr-3 text-right font-mono text-[11px] text-[var(--text2)]">—</td>;
+                              if (!u) return <td className="py-1.5 pr-3 text-right font-mono text-[11px] text-[var(--text2)]">-</td>;
                               const color = u.tier === 'robust'
                                 ? 'text-[var(--status-pass)]'
                                 : u.tier === 'sensitive'
@@ -595,12 +606,12 @@ export default function ParetoDecisionPanel({
                               title={worstKey ? `Bottleneck objective: ${(worst * 100).toFixed(0)}% of set range from ideal` : undefined}
                             >
                               {worstKey ? (
-                                <span className="inline-flex items-center gap-1.5 text-[11px]">
-                                  <span className="text-[var(--text2)]">{labelFor(worstKey)}</span>
-                                  {worstVal !== undefined && (
-                                    <span className="font-mono text-[var(--text)]">{fmt(worstVal)}</span>
-                                  )}
-                                  <span className="font-mono text-[10px] text-[var(--text2)]/70">{(worst * 100).toFixed(0)}%</span>
+                                <span className="inline-grid grid-cols-[auto_44px_34px] items-center gap-1.5 text-[11px] tabular-nums">
+                                  <span className="text-[var(--text2)] text-right truncate max-w-[88px]">{labelFor(worstKey)}</span>
+                                  <span className="font-mono text-[var(--text)] text-right">
+                                    {worstVal !== undefined ? fmt(worstVal, worstKey) : '-'}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-[var(--text2)]/70 text-right">{(worst * 100).toFixed(0)}%</span>
                                 </span>
                               ) : (
                                 <span className="text-[var(--text2)]/50">-</span>
@@ -617,8 +628,8 @@ export default function ParetoDecisionPanel({
           )}
 
           {drawer === 'model' && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12px] border-collapse min-w-[520px]">
+            <div className="overflow-x-auto max-w-[680px]">
+              <table className="w-full text-[12px] border-collapse min-w-[460px]">
                 <thead>
                   <tr className="border-b border-[var(--border-10)] text-[var(--text2)]">
                     <th className="text-left font-medium py-1.5 pr-3">Objective</th>
@@ -650,7 +661,10 @@ export default function ParetoDecisionPanel({
   );
 }
 
-function fmt(v: number): string {
+const INT_KEYS = new Set(['HBD', 'HBA', 'RotBonds', 'Vendors', 'ZincCatalogs', 'Rings', 'AromaticRings']);
+
+function fmt(v: number, key?: string): string {
+  if (key && INT_KEYS.has(key) && Math.abs(v - Math.round(v)) < 1e-6) return Math.round(v).toString();
   if (Math.abs(v) >= 1000) return v.toFixed(0);
   if (Math.abs(v) >= 10) return v.toFixed(1);
   return v.toFixed(2);

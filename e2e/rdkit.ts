@@ -43,6 +43,8 @@ export const test = base.extend<{ page: Page }>({
     // the case worth covering: the application must still load the lines it
     // could parse.
     await page.route('**pubchem.ncbi.nlm.nih.gov/**', route => route.abort('failed'));
+    await page.route('**plausible.io/**', route => route.abort('failed'));
+    await page.route('**/goatcounter.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
 
     await use(page);
   },
@@ -64,7 +66,7 @@ export async function analyse(page: Page, smiles: string): Promise<void> {
   const box = page.locator('textarea').first();
   await box.waitFor({ state: 'visible' });
   await box.fill(smiles);
-  await page.getByRole('button', { name: /Analyze Molecules/i }).first().click();
+  await page.getByRole('button', { name: /^Analyze$/i }).first().click();
   await expect(page.getByText(/molecules? loaded/i).first()).toBeVisible({ timeout: 60_000 });
 }
 

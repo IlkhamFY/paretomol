@@ -14,7 +14,7 @@ const KeyboardShortcuts = lazy(() => import('./components/KeyboardShortcuts'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const AnalogStudioModal = lazy(() => import('./components/AnalogStudioModal'));
 import { parseFormula } from './utils/formula';
-import { autoSave, loadAutoSession, clearAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
+import { autoSave, loadAutoSession, formatSessionTime, CURRENT_SCHEMA_VERSION } from './utils/session';
 import type { SerializedMolecule } from './utils/session';
 import { packFingerprint, parseAndAnalyze, filterBySubstructure, computeParetoAndDominance } from './utils/chem';
 import { fetchRAScore, getRascoreUrl } from './utils/rascore';
@@ -49,6 +49,8 @@ export default function App() {
   const [selectedMolIdx, setSelectedMolIdx] = useState<number | null>(null);
   const [hoveredMolIdx, setHoveredMolIdx] = useState<number | null>(null);
   const [focusInputNonce, setFocusInputNonce] = useState(0);
+  const [substructureFocusNonce, setSubstructureFocusNonce] = useState(0);
+  const [restoringSession, setRestoringSession] = useState(false);
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
   const [windowDragging, setWindowDragging] = useState(false);
   const dragDepthRef = useRef(0);
@@ -61,7 +63,7 @@ export default function App() {
   const [paretoObjectives, setParetoObjectives] = useState<ParetoObjective[]>(DEFAULT_PARETO_OBJECTIVES);
   const [admetPropNames, setAdmetPropNames] = useState<string[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [docsOpen, setDocsOpen] = useState(() => window.location.search.includes('docs'));
+  const [docsOpen, setDocsOpen] = useState(() => new URLSearchParams(window.location.search).has('docs'));
   const [paretoAdmetOpen, setParetoAdmetOpen] = useState(() => new URLSearchParams(window.location.search).has('paretoadmet'));
   const [analogTargetIdx, setAnalogTargetIdx] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(380);
@@ -190,49 +192,46 @@ export default function App() {
   }, []);
 
   const restoreSession = useCallback(async () => {
-    const session = await loadAutoSession();
-    if (!session) return;
+    if (restoringSession) return;
+    setRestoringSession(true);
+    try {
+      const session = await loadAutoSession();
+      if (!session) return;
 
-    let restored: Molecule[];
-    if ((session.schemaVersion ?? 0) < CURRENT_SCHEMA_VERSION) {
-      // The stored properties were computed under superseded conventions —
-      // monoisotopic mass in place of average molecular weight, and QED with
-      // the structural-alert term pinned to zero — so replaying them would
-      // quietly resurrect corrected numbers. Descriptors are recomputed from
-      // structure; imported and predicted columns are data rather than derived
-      // quantities and are carried across unchanged.
-      const text = session.molecules.map(sm => `${sm.smiles} ${sm.name}`).join('\n');
-      const { molecules: fresh } = await parseAndAnalyze(text);
-      const previous = new Map(session.molecules.map(sm => [sm.smiles, sm]));
-      restored = fresh.map(m => ({
-        ...m,
-        customProps: { ...(previous.get(m.smiles)?.customProps ?? {}) },
-      }));
-    } else {
-      restored = session.molecules.map(sm => ({
-        ...sm,
-        svg: '',
-        props: sm.props as unknown as import('./utils/types').MolProps,
-        fpPacked: packFingerprint(sm.fingerprint),
-      }));
+      let restored: Molecule[];
+      if ((session.schemaVersion ?? 0) < CURRENT_SCHEMA_VERSION) {
+        const text = session.molecules.map(sm => `${sm.smiles} ${sm.name}`).join('\n');
+        const { molecules: fresh } = await parseAndAnalyze(text);
+        const previous = new Map(session.molecules.map(sm => [sm.smiles, sm]));
+        restored = fresh.map(m => ({
+          ...m,
+          customProps: { ...(previous.get(m.smiles)?.customProps ?? {}) },
+        }));
+      } else {
+        restored = session.molecules.map(sm => ({
+          ...sm,
+          svg: '',
+          props: sm.props as unknown as import('./utils/types').MolProps,
+          fpPacked: packFingerprint(sm.fingerprint),
+        }));
+      }
+
+      computeParetoAndDominance(restored, session.objectives ?? DEFAULT_PARETO_OBJECTIVES);
+      setMolecules(restored);
+      if (session.objectives) setParetoObjectives(session.objectives);
+      if (session.formulaColumns) setFormulaColumns(session.formulaColumns);
+      if (session.customPropNames) setCustomPropNames(session.customPropNames);
+      if (session.activeTab) setActiveTab(session.activeTab);
+      if (session.shortlist) setShortlist(new Set(session.shortlist));
+      setSessionToast(null);
+      setToast(`Restored ${restored.length} molecules`);
+    } finally {
+      setRestoringSession(false);
     }
-
-    // Ranks are always recomputed: front indices are derived from the active
-    // objectives, and a stored rank can only be stale.
-    computeParetoAndDominance(restored, session.objectives ?? DEFAULT_PARETO_OBJECTIVES);
-    setMolecules(restored);
-    if (session.objectives) setParetoObjectives(session.objectives);
-    if (session.formulaColumns) setFormulaColumns(session.formulaColumns);
-    if (session.customPropNames) setCustomPropNames(session.customPropNames);
-    if (session.activeTab) setActiveTab(session.activeTab);
-    if (session.shortlist) setShortlist(new Set(session.shortlist));
-    setSessionToast(null);
-    setToast(`Restored ${restored.length} molecules`);
-  }, [setActiveTab]);
+  }, [restoringSession, setActiveTab]);
 
   const dismissSession = useCallback(() => {
     setSessionToast(null);
-    clearAutoSession();
   }, []);
 
   useEffect(() => {
@@ -346,12 +345,15 @@ export default function App() {
         return;
       }
 
-      // Don't intercept when typing in input/textarea/select or when shortcuts modal handles it
+      // Don't intercept when typing in input/textarea/select or when any overlay/modal is open
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (paletteOpen) return;
+      if (paletteOpen || analogTargetIdx !== null || isCopilotOpen || docsOpen || paretoAdmetOpen) return;
 
-      // ? — toggle keyboard shortcuts help (works always)
+      // Never hijack browser modifier combos (Ctrl+C, Ctrl+R, Ctrl+F, Alt+Arrow, etc.)
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // ? — toggle keyboard shortcuts help
       if (e.key === '?') {
         e.preventDefault();
         setShortcutsOpen(v => !v);
@@ -361,11 +363,8 @@ export default function App() {
       // If shortcuts modal is open, let it handle Escape
       if (shortcutsOpen) return;
 
-      // Escape — close modals/panels in priority order; then clear substructure filter; then deselect
+      // Escape — close sidebar drawer; then clear substructure filter; then deselect
       if (e.key === 'Escape') {
-        if (isCopilotOpen) { setIsCopilotOpen(false); return; }
-        if (paretoAdmetOpen) { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); return; }
-        if (docsOpen) { setDocsOpen(false); return; }
         if (sidebarOpen) { setSidebarOpen(false); return; }
         if (substructureFilter) { setSubstructureFilter(''); return; }
         setSelectedMolIdx(null);
@@ -386,11 +385,11 @@ export default function App() {
         return;
       }
 
-      // s — focus substructure search input (opens sidebar on mobile first)
+      // s — focus substructure search input (opens sidebar & Substructure tool panel first)
       if (e.key === 's') {
         e.preventDefault();
         if (!sidebarOpen) setSidebarOpen(true);
-        setTimeout(() => substructureInputRef.current?.focus(), 50);
+        setSubstructureFocusNonce((n) => n + 1);
         return;
       }
 
@@ -412,6 +411,7 @@ export default function App() {
           setPropertyFilters({});
           setConstraints({});
           setPinned(new Set());
+          setActiveTab('pareto');
           clearSvgCache();
           window.history.replaceState(null, '', window.location.pathname);
         }
@@ -456,7 +456,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [molecules.length, shortcutsOpen, isCopilotOpen, sidebarOpen, activeTab, setActiveTab, substructureFilter, paretoAdmetOpen, docsOpen, paletteOpen]);
+  }, [molecules.length, shortcutsOpen, isCopilotOpen, analogTargetIdx, sidebarOpen, activeTab, setActiveTab, substructureFilter, paretoAdmetOpen, docsOpen, paletteOpen]);
 
   const handleADMETPredictions = (predictions: Map<string, Record<string, number>>) => {
     const admetKeys = new Set<string>();
@@ -795,17 +795,72 @@ export default function App() {
   );
   const rankedMolecules = decision.molecules;
 
-  // Apply substructure + property range filters (on the ranked set)
-  const filteredMolecules = useMemo<Molecule[]>(() => {
-    let result = rankedMolecules;
-    if (substructureFilter.trim() && result.length > 0) {
-      const indices = filterBySubstructure(molecules, substructureFilter);
-      const molSet = new Set(indices);
-      result = result.filter((_, i) => molSet.has(i));
+  // Apply substructure + property range filters while retaining index map back to rankedMolecules
+  const { filteredMolecules, filteredToRankedIdx, rankedToFilteredIdx } = useMemo(() => {
+    let entries = rankedMolecules.map((mol, rankedIdx) => ({ mol, rankedIdx }));
+    if (substructureFilter.trim() && entries.length > 0) {
+      const molSet = new Set(filterBySubstructure(molecules, substructureFilter));
+      entries = entries.filter(({ rankedIdx }) => molSet.has(rankedIdx));
     }
-    result = applyPropertyFilters(result, propertyFilters);
-    return result;
+    const allowedSet = new Set(applyPropertyFilters(entries.map((e) => e.mol), propertyFilters));
+    const finalEntries = entries.filter(({ mol }) => allowedSet.has(mol));
+    const toRanked = finalEntries.map((e) => e.rankedIdx);
+    const toFiltered = new Map<number, number>();
+    toRanked.forEach((ri, fi) => toFiltered.set(ri, fi));
+    return {
+      filteredMolecules: finalEntries.map((e) => e.mol),
+      filteredToRankedIdx: toRanked,
+      rankedToFilteredIdx: toFiltered,
+    };
   }, [molecules, rankedMolecules, substructureFilter, propertyFilters]);
+
+  const selectedFilteredIdx = selectedMolIdx != null ? (rankedToFilteredIdx.get(selectedMolIdx) ?? null) : null;
+  const hoveredFilteredIdx = hoveredMolIdx != null ? (rankedToFilteredIdx.get(hoveredMolIdx) ?? null) : null;
+  const pinnedFiltered = useMemo(() => {
+    const out = new Set<number>();
+    pinned.forEach((ri) => {
+      const fi = rankedToFilteredIdx.get(ri);
+      if (fi !== undefined) out.add(fi);
+    });
+    return out;
+  }, [pinned, rankedToFilteredIdx]);
+  const shortlistFiltered = useMemo(() => {
+    const out = new Set<number>();
+    shortlist.forEach((ri) => {
+      const fi = rankedToFilteredIdx.get(ri);
+      if (fi !== undefined) out.add(fi);
+    });
+    return out;
+  }, [shortlist, rankedToFilteredIdx]);
+  const compareFiltered = useMemo(
+    () => compareIndices.map((ri) => rankedToFilteredIdx.get(ri)).filter((fi): fi is number => fi !== undefined),
+    [compareIndices, rankedToFilteredIdx],
+  );
+  const handleSelectFromFiltered = useCallback((fi: number | null) => {
+    if (fi === null) { setSelectedMolIdx(null); return; }
+    const ri = filteredToRankedIdx[fi];
+    setSelectedMolIdx(ri ?? null);
+  }, [filteredToRankedIdx]);
+  const handleHoverFromFiltered = useCallback((fi: number | null) => {
+    if (fi === null) { setHoveredMolIdx(null); return; }
+    const ri = filteredToRankedIdx[fi];
+    setHoveredMolIdx(ri ?? null);
+  }, [filteredToRankedIdx]);
+  const handleTogglePinFromFiltered = useCallback((fi: number) => {
+    const ri = filteredToRankedIdx[fi];
+    if (ri !== undefined) togglePin(ri);
+  }, [filteredToRankedIdx, togglePin]);
+  const handleToggleShortlistFromFiltered = useCallback((fi: number) => {
+    const ri = filteredToRankedIdx[fi];
+    if (ri !== undefined) toggleShortlist(ri);
+  }, [filteredToRankedIdx, toggleShortlist]);
+  const handleSetCompareFromFiltered = useCallback<React.Dispatch<React.SetStateAction<number[]>>>((action) => {
+    setCompareIndices((prev) => {
+      const prevFiltered = prev.map((ri) => rankedToFilteredIdx.get(ri)).filter((fi): fi is number => fi !== undefined);
+      const nextFiltered = typeof action === 'function' ? action(prevFiltered) : action;
+      return nextFiltered.map((fi) => filteredToRankedIdx[fi]).filter((ri): ri is number => ri !== undefined);
+    });
+  }, [filteredToRankedIdx, rankedToFilteredIdx]);
 
   const handleCite = () => {
     navigator.clipboard.writeText(BIBTEX).then(
@@ -855,24 +910,35 @@ export default function App() {
     setToast(`Replaced with ${analog.name}`);
   }, []);
 
-  const paletteCommands = useMemo<PaletteCommand[]>(() => [
-    { id: 'share', label: 'Copy shareable link', hint: 'URL', run: handleShareURL },
-    { id: 'cite', label: 'Copy BibTeX citation', hint: 'Cite', run: handleCite },
-    { id: 'analog', label: 'Design analog (selected molecule)', hint: 'Edit', run: () => { if (molecules.length > 0) setAnalogTargetIdx(selectedMolIdx ?? 0); } },
-    { id: 'xlsx', label: 'Export Excel with structures (.xlsx)', hint: 'Export', run: () => { void handleExportXlsx(); } },
-    { id: 'slide', label: 'Export one-slide Pareto deck (.png)', hint: 'Export', run: () => { void handleExportSlide(); } },
-    { id: 'csv', label: 'Export table as CSV', hint: 'Export', run: handleExportCSV },
-    { id: 'sdf', label: 'Export all molecules as SDF', hint: 'Export', run: () => { if (molecules.length > 0) { downloadSDF(molecules); setToast('SDF exported (all)'); } } },
-    { id: 'sdf-pareto', label: 'Export Pareto front as SDF', hint: 'Export', run: () => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } } },
-    { id: 'figure', label: 'Export figures as PNG', hint: 'Export', run: handleExportFigure },
-    { id: 'manifest', label: 'Export reproducibility manifest', hint: 'Export', run: () => { if (molecules.length > 0) { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } } },
-    { id: 'fda', label: `${showFDARef ? 'Hide' : 'Show'} the FDA reference overlay`, hint: 'f', run: () => setShowFDARef(v => !v) },
-    { id: 'copilot', label: 'Open the copilot', hint: 'c', run: () => setIsCopilotOpen(true) },
-    { id: 'pins', label: 'Clear pinned candidates', hint: `${pinned.size} pinned`, run: clearPins },
-    { id: 'docs', label: 'Open the documentation', run: () => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); } },
-    { id: 'paretoadmet', label: 'Open ParetoADMET', run: () => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); } },
-    { id: 'shortcuts', label: 'Show keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
-  ], [handleShareURL, handleExportCSV, handleExportFigure, handleExportXlsx, handleExportSlide, molecules, rankedMolecules, selectedMolIdx, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, showFDARef, pinned.size, clearPins]);
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const hasMols = molecules.length > 0;
+    const cmds: PaletteCommand[] = [];
+    if (hasMols) {
+      cmds.push(
+        { id: 'share', label: 'Copy shareable link', hint: 'URL', run: handleShareURL },
+        { id: 'analog', label: 'Design analog (selected molecule)', hint: 'Edit', run: () => setAnalogTargetIdx(selectedMolIdx ?? 0) },
+        { id: 'xlsx', label: 'Excel with structures (.xlsx)', hint: 'Export', run: () => { void handleExportXlsx(); } },
+        { id: 'slide', label: 'One-slide Pareto deck (.png)', hint: 'Export', run: () => { void handleExportSlide(); } },
+        { id: 'csv', label: 'Table as CSV', hint: 'Export', run: handleExportCSV },
+        { id: 'sdf', label: 'All molecules as SDF', hint: 'Export', run: () => { downloadSDF(molecules); setToast('SDF exported (all)'); } },
+        { id: 'sdf-pareto', label: 'Pareto front as SDF', hint: 'Export', run: () => { const pareto = rankedMolecules.filter(m => m.paretoRank === 1); if (pareto.length > 0) { downloadSDFPareto(rankedMolecules); setToast(`SDF exported (${pareto.length} Pareto-optimal)`); } else { setToast('No Pareto-optimal molecules'); } } },
+        { id: 'figure', label: 'Figures as PNG', hint: 'Export', run: handleExportFigure },
+        { id: 'manifest', label: 'Reproducibility manifest', hint: 'Export', run: () => { downloadManifest(molecules, paretoObjectives, propertyFilters, substructureFilter, formulaColumns); setToast('Reproducibility manifest exported'); } },
+        { id: 'fda', label: 'Toggle FDA reference overlay', hint: 'f', run: () => setShowFDARef(v => !v) },
+        { id: 'copilot', label: 'Open AI Copilot', hint: 'c', run: () => setIsCopilotOpen(true) },
+      );
+      if (pinned.size > 0) {
+        cmds.push({ id: 'pins', label: 'Clear pinned candidates', hint: `${pinned.size} pinned`, run: clearPins });
+      }
+    }
+    cmds.push(
+      { id: 'cite', label: 'Copy BibTeX citation', hint: 'Cite', run: handleCite },
+      { id: 'docs', label: 'Open documentation', run: () => { setParetoAdmetOpen(false); writeParetoAdmetFlag(false); setDocsOpen(true); } },
+      { id: 'paretoadmet', label: 'Open ParetoADMET benchmark', run: () => { setDocsOpen(false); setParetoAdmetOpen(true); writeParetoAdmetFlag(true); } },
+      { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?', run: () => setShortcutsOpen(true) },
+    );
+    return cmds;
+  }, [handleShareURL, handleExportCSV, handleExportFigure, handleExportXlsx, handleExportSlide, molecules, rankedMolecules, selectedMolIdx, paretoObjectives, propertyFilters, substructureFilter, formulaColumns, pinned.size, clearPins]);
 
   return (
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">
@@ -888,28 +954,31 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
         >
           {toast}
         </div>
       )}
-      {sessionToast && molecules.length === 0 && (
-        <div className="fixed bottom-5 right-5 z-[60] px-4 py-2 bg-[var(--surface)] border border-[var(--border-10)] rounded-xl text-[12px] text-[var(--text)] surface-popover animate-fade-in flex items-center gap-3">
-          <span>Resume previous session? ({sessionToast.molCount} molecules, {sessionToast.time})</span>
-          <button
-            type="button"
-            onClick={restoreSession}
-            className="h-7 px-3 bg-[var(--accent)] text-white rounded-md text-[12px] font-medium hover:opacity-90 transition-opacity"
-          >
-            Restore
-          </button>
-          <button
-            type="button"
-            onClick={dismissSession}
-            className="h-7 px-2 text-[var(--text2)] hover:text-[var(--text-heading)] text-[12px] transition-colors"
-          >
-            Dismiss
-          </button>
+      {sessionToast && molecules.length === 0 && !isInitialLoading && (
+        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-5 sm:bottom-5 z-[55] max-w-[calc(100vw-2rem)] px-3.5 py-2 bg-[var(--surface)] rounded-xl text-[12px] text-[var(--text)] surface-popover animate-fade-in flex flex-wrap items-center justify-between gap-2.5">
+          <span className="truncate">Resume previous session? ({sessionToast.molCount} mol, {sessionToast.time})</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={restoringSession}
+              onClick={restoreSession}
+              className="h-7 px-3 bg-[var(--accent)] text-white rounded-md text-[12px] font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              {restoringSession ? 'Restoring…' : 'Restore'}
+            </button>
+            <button
+              type="button"
+              onClick={dismissSession}
+              className="h-7 px-2 text-[var(--text2)] hover:text-[var(--text-heading)] text-[12px] transition-colors"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
       {paletteOpen && (
@@ -930,7 +999,7 @@ export default function App() {
         moleculeCount={filteredMolecules.length}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onReset={() => { setMolecules([]); setSelectedMolIdx(null); setCompareIndices([]); setSubstructureFilter(''); setPropertyFilters({}); setConstraints({}); setPinned(new Set()); clearSvgCache(); window.history.replaceState(null, '', window.location.pathname); }}
+        onReset={() => { setMolecules([]); setSelectedMolIdx(null); setCompareIndices([]); setSubstructureFilter(''); setPropertyFilters({}); setConstraints({}); setPinned(new Set()); setActiveTab('pareto'); clearSvgCache(); window.history.replaceState(null, '', window.location.pathname); }}
         onShareURL={handleShareURL}
         onExportCSV={handleExportCSV}
         onExportXLSX={() => { void handleExportXlsx(); }}
@@ -955,14 +1024,14 @@ export default function App() {
         {/* Mobile sidebar backdrop */}
         {sidebarOpen && (
           <div
-            className="fixed inset-0 bg-[var(--overlay)] z-30 md:hidden"
+            className="fixed inset-x-0 top-12 bottom-0 bg-[var(--overlay)] z-30 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
 
-        {/* Sidebar — slide-over on mobile, static + resizable on desktop */}
+        {/* Sidebar — slide-over below header on mobile, static + resizable on desktop */}
         <div
-          className={`fixed inset-y-0 left-0 z-40 w-[340px] max-w-[85vw] bg-[var(--bg-deep)] transform transition-transform duration-300 ease-in-out md:relative md:inset-auto md:z-auto md:max-w-none md:translate-x-0 md:transition-none md:shrink-0 ${
+          className={`fixed top-12 bottom-0 left-0 z-40 w-[340px] max-w-[85vw] bg-[var(--bg-deep)] transform transition-transform duration-300 ease-in-out md:relative md:inset-auto md:z-auto md:max-w-none md:translate-x-0 md:transition-none md:shrink-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
           }`}
           style={{ ['--sidebar-w' as string]: `${sidebarWidth}px` } as React.CSSProperties}
@@ -971,10 +1040,12 @@ export default function App() {
             molecules={rankedMolecules}
             setMolecules={setMolecules}
             selectedMolIdx={selectedMolIdx}
-            setSelectedMolIdx={(idx) => { setSelectedMolIdx(idx); }}
+            setSelectedMolIdx={(idx) => { setSelectedMolIdx(idx); if (idx !== null && window.innerWidth < 768) setSidebarOpen(false); }}
             hoveredMolIdx={hoveredMolIdx}
             setHoveredMolIdx={setHoveredMolIdx}
             focusInputNonce={focusInputNonce}
+            substructureFocusNonce={substructureFocusNonce}
+            onCloseMobile={() => setSidebarOpen(false)}
             droppedFile={droppedFile}
             onDroppedFileConsumed={() => setDroppedFile(null)}
             compareIndices={compareIndices}
@@ -1006,10 +1077,14 @@ export default function App() {
           />
           {/* Drag handle — desktop only */}
           <div
-            className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--accent)] opacity-0 hover:opacity-40 transition-opacity z-10"
+            className="hidden md:flex items-center justify-center absolute top-0 -right-1 w-2 h-full cursor-col-resize group z-10"
             onMouseDown={(e) => {
               e.preventDefault();
               isDraggingRef.current = true;
+              const prevCursor = document.body.style.cursor;
+              document.body.style.cursor = 'col-resize';
+              const lineEl = e.currentTarget.firstElementChild as HTMLElement | null;
+              if (lineEl) lineEl.style.opacity = '1';
               const startX = e.clientX;
               const startW = sidebarWidth;
               const onMove = (ev: MouseEvent) => {
@@ -1019,25 +1094,29 @@ export default function App() {
               };
               const onUp = () => {
                 isDraggingRef.current = false;
+                document.body.style.cursor = prevCursor;
+                if (lineEl) lineEl.style.opacity = '';
                 window.removeEventListener('mousemove', onMove);
                 window.removeEventListener('mouseup', onUp);
               };
               window.addEventListener('mousemove', onMove);
               window.addEventListener('mouseup', onUp);
             }}
-          />
+          >
+            <div className="w-px h-full bg-[var(--accent2)] opacity-0 group-hover:opacity-70 transition-opacity" />
+          </div>
         </div>
 
         <div className="flex-1 bg-[var(--bg)] min-w-0 min-h-0">
           <Content
             molecules={filteredMolecules}
-            compareIndices={compareIndices}
-            selectedMolIdx={selectedMolIdx}
-            setSelectedMolIdx={setSelectedMolIdx}
-            hoveredMolIdx={hoveredMolIdx}
-            setHoveredMolIdx={setHoveredMolIdx}
+            compareIndices={compareFiltered}
+            selectedMolIdx={selectedFilteredIdx}
+            setSelectedMolIdx={handleSelectFromFiltered}
+            hoveredMolIdx={hoveredFilteredIdx}
+            setHoveredMolIdx={handleHoverFromFiltered}
             exportContainerRef={exportContainerRef}
-            setCompareIndices={setCompareIndices}
+            setCompareIndices={handleSetCompareFromFiltered}
             isInitialLoading={isInitialLoading}
             customPropNames={allCustomPropNames}
             paretoObjectives={paretoObjectives}
@@ -1056,8 +1135,8 @@ export default function App() {
             showFDARef={showFDARef}
             setShowFDARef={setShowFDARef}
             onToast={setToast}
-            shortlist={shortlist}
-            toggleShortlist={toggleShortlist}
+            shortlist={shortlistFiltered}
+            toggleShortlist={handleToggleShortlistFromFiltered}
             formulaColumns={formulaColumns}
             setFormulaColumns={setFormulaColumns}
             setParetoObjectives={setParetoObjectives}
@@ -1067,8 +1146,8 @@ export default function App() {
             setFrontDepth={setFrontDepth}
             excludedBy={decision.excludedBy}
             excludedCount={decision.excluded.length}
-            pinned={pinned}
-            togglePin={togglePin}
+            pinned={pinnedFiltered}
+            togglePin={handleTogglePinFromFiltered}
             clearPins={clearPins}
             substructureFilter={substructureFilter}
             setSubstructureFilter={(smarts) => {
@@ -1087,7 +1166,7 @@ export default function App() {
       )}
       {docsOpen && (
         <Suspense fallback={null}>
-          <DocsPage onClose={() => setDocsOpen(false)} />
+          <DocsPage onClose={() => { setDocsOpen(false); const p = new URLSearchParams(window.location.search); if (p.has('docs')) { p.delete('docs'); const q = p.toString(); window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : '')); } }} />
         </Suspense>
       )}
       {paretoAdmetOpen && (

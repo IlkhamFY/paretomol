@@ -172,7 +172,9 @@ const DistributionCard = React.memo(function DistributionCard({
               className={bin.count > 0 ? 'cursor-pointer' : undefined}
               onMouseEnter={() => setHoveredBinIdx(i)}
               onClick={() => {
-                if (bin.molIndices.length > 0) setSelectedMolIdx?.(bin.molIndices[0]);
+                if (bin.molIndices.length === 0) return;
+                const alreadySelected = selectedMolIdx !== null && bin.molIndices.includes(selectedMolIdx);
+                setSelectedMolIdx?.(alreadySelected ? null : bin.molIndices[0]);
               }}
             >
               <rect x={x} y={padT} width={barW} height={plotH} fill="transparent" />

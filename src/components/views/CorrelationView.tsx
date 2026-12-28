@@ -289,7 +289,7 @@ function CorrelationView({
               viewBox={`0 0 ${svgW} ${svgH}`}
               width={svgW}
               height={svgH}
-              className="block max-w-full h-auto select-none"
+              className="block min-w-fit h-auto select-none"
               onMouseLeave={() => setHoveredCell(null)}
             >
               {/* Column labels */}
@@ -407,9 +407,9 @@ function CorrelationView({
             {(() => {
               const W = 288;
               const H = 196;
-              const pL = 34;
+              const pL = 42;
               const pR = 12;
-              const pT = 10;
+              const pT = 14;
               const pB = 26;
               const xs = inspector.pts.map((p) => p.x);
               const ys = inspector.pts.map((p) => p.y);
@@ -425,6 +425,7 @@ function CorrelationView({
               const reg = inspector.reg;
               const lineY1 = reg ? reg.slope * minX + reg.intercept : 0;
               const lineY2 = reg ? reg.slope * maxX + reg.intercept : 0;
+              const clipId = `corr-ols-clip-${inspector.xKey}-${inspector.yKey}`.replace(/[^a-zA-Z0-9_-]/g, '_');
 
               return (
                 <svg
@@ -432,6 +433,11 @@ function CorrelationView({
                   className="w-full h-auto block select-none"
                   onMouseLeave={() => setHoveredMol(null)}
                 >
+                  <defs>
+                    <clipPath id={clipId}>
+                      <rect x={pL} y={pT} width={W - pL - pR} height={H - pT - pB} />
+                    </clipPath>
+                  </defs>
                   <rect
                     x={pL}
                     y={pT}
@@ -461,9 +467,10 @@ function CorrelationView({
                   {reg && (
                     <line
                       x1={toX(minX)}
-                      y1={Math.max(pT, Math.min(H - pB, toY(lineY1)))}
+                      y1={toY(lineY1)}
                       x2={toX(maxX)}
-                      y2={Math.max(pT, Math.min(H - pB, toY(lineY2)))}
+                      y2={toY(lineY2)}
+                      clipPath={`url(#${clipId})`}
                       stroke={inspector.activeR >= 0 ? 'rgba(214,92,86,0.75)' : 'rgba(78,152,168,0.85)'}
                       strokeWidth={1.5}
                       strokeDasharray="4 3"
@@ -478,7 +485,7 @@ function CorrelationView({
                         key={pt.molIdx}
                         className="cursor-pointer"
                         onMouseEnter={() => setHoveredMol({ name: pt.name, x: pt.x, y: pt.y })}
-                        onClick={() => setSelectedMolIdx?.(pt.molIdx)}
+                        onClick={() => setSelectedMolIdx?.(isSel ? null : pt.molIdx)}
                       >
                         {isSel && (
                           <circle cx={cx} cy={cy} r={6.5} fill="none" stroke="#2DD4BF" strokeWidth={1.6} />
@@ -495,16 +502,16 @@ function CorrelationView({
                       </g>
                     );
                   })}
-                  <text x={pL} y={H - 8} fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
+                  <text x={pL + 2} y={H - 9} textAnchor="start" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
                     {formatStatValue(minX)}
                   </text>
-                  <text x={W - pR} y={H - 8} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
+                  <text x={W - pR} y={H - 9} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
                     {formatStatValue(maxX)}
                   </text>
                   <text x={pL - 5} y={pT + 7} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
                     {formatStatValue(maxY)}
                   </text>
-                  <text x={pL - 5} y={H - pB} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
+                  <text x={pL - 5} y={H - pB - 3} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
                     {formatStatValue(minY)}
                   </text>
                 </svg>
@@ -614,9 +621,9 @@ function CorrelationView({
 
       {/* Concise Guide */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-4 py-3 text-[11px] text-[var(--text2)] flex flex-wrap gap-x-6 gap-y-1">
-        <span><strong className="text-[#F87171]">r &gt; 0.7 (red)</strong> redundant objectives</span>
-        <span><strong className="text-[#5EEAD4]">r &lt; −0.7 (teal)</strong> genuine trade-off</span>
-        <span><strong className="text-[var(--text)]">|r| &lt; 0.3 (neutral slate)</strong> independent signals</span>
+        <span><strong className="text-[#F87171]">{metricSymbol} &ge; 0.65 (red)</strong> redundant objectives</span>
+        <span><strong className="text-[#5EEAD4]">{metricSymbol} &le; −0.45 (teal)</strong> genuine trade-off</span>
+        <span><strong className="text-[var(--text)]">|{metricSymbol}| &lt; 0.3 (neutral slate)</strong> independent signals</span>
       </div>
     </div>
   );

@@ -111,8 +111,9 @@ function SvgBoxLane({
             key={pt.molIdx}
             className="cursor-pointer"
             onMouseEnter={() => onHoverPoint({ name: pt.name, value: pt.value, isPareto: pt.isPareto })}
-            onClick={() => onSelectMol?.(pt.molIdx)}
+            onClick={() => onSelectMol?.(isSel ? -1 : pt.molIdx)}
           >
+            <circle cx={cx} cy={cy} r={7} fill="transparent" />
             {isSel && (
               <circle cx={cx} cy={cy} r={5.4} fill="none" stroke="#2DD4BF" strokeWidth={1.5} />
             )}
@@ -357,7 +358,7 @@ function BoxPlotView({
                             color="#798F81"
                             selectedMolIdx={selectedMolIdx}
                             onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
-                            onSelectMol={setSelectedMolIdx}
+                            onSelectMol={(idx) => setSelectedMolIdx?.(idx == null || idx < 0 ? null : idx)}
                           />
                         )}
                         {mode !== 'all_only' && row.frontStats && (
@@ -370,7 +371,7 @@ function BoxPlotView({
                             color="#E5B96F"
                             selectedMolIdx={selectedMolIdx}
                             onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
-                            onSelectMol={setSelectedMolIdx}
+                            onSelectMol={(idx) => setSelectedMolIdx?.(idx == null || idx < 0 ? null : idx)}
                           />
                         )}
                       </svg>

@@ -1,28 +1,29 @@
 <p align="center">
-  <img src=".github/logo-light.svg#gh-light-mode-only" alt="ParetoMol" height="68">
-  <img src=".github/logo-dark.svg#gh-dark-mode-only" alt="ParetoMol" height="68">
+  <img src=".github/logo-dark.svg" alt="ParetoMol" height="68">
 </p>
 
-<p align="center"><strong>Multi-objective Pareto analysis of drug-like molecules. Entirely in your browser.</strong></p>
+<p align="center"><strong>Multi-objective Pareto analysis of drug-like molecules. Local-first in your browser.</strong></p>
 
 <p align="center"><a href="https://paretomol.com"><img src="https://img.shields.io/badge/Live-paretomol.com-798F81?style=flat-square" alt="Live"></a>&nbsp;&nbsp;<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-7E9A89?style=flat-square" alt="MIT"></a></p>
 
 ---
 
-Paste SMILES, upload SDF/CSV, or fetch from ChEMBL. ParetoMol computes physicochemical properties, identifies the Pareto-optimal subset across your chosen objectives, and provides 15 interactive views — Pareto fronts, BOILED-Egg, radar, MPO, scoring, make-ability, chemical space, parallel coordinates, activity cliffs, scaffolds, similarity, statistics, and more. Optionally predict 41 ADMET endpoints (Chemprop D-MPNN) and fold them back into the Pareto analysis: **load → analyze → predict → re-Pareto → filter → export**.
+Paste SMILES, upload SDF/CSV/TSV, or fetch from ChEMBL. ParetoMol computes physicochemical properties in WebAssembly, identifies the Pareto-optimal subset across your chosen objectives, and provides 15 interactive views: Pareto fronts, uncertainty-aware fronts (`±σ`), BOILED-Egg, radar, MPO, scoring, make-ability & pricing, chemical space, parallel coordinates, activity cliffs, scaffolds & matched molecular pairs (MMP), similarity, statistics, and more. Predict 41 ADMET endpoints via ParetoADMET hybrid mode (NV-KERMT-70M oral Space + ADMET-AI + DrugBank approved percentiles) and fold them back into Pareto analysis.
 
-All computation runs client-side via [RDKit.js](https://github.com/rdkit/rdkit-js) WebAssembly. No backend, no accounts, no tracking — your molecules never leave the browser.
+All chemistry, descriptors, Pareto ranking, MPO scoring, MMP analysis, and analog editing run client-side via [RDKit.js](https://github.com/rdkit/rdkit-js) WebAssembly. No accounts required. PubChem 3D conformers and vendor counts load automatically unless **Strict offline** is enabled; ADMET, make-ability, live pricing, and BYOK Copilot calls run only on demand. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter) that never receive molecules or SMILES.
 
 ## Features
 
-- **Pareto analysis** — non-dominated sorting over any property set; add/remove objectives, toggle min/max, instant updates
-- **ADMET** — 41 endpoints via a free Hugging Face Space (no API key), one-click personal Space deploy, or self-hosted local server. An optional KERMT backend accepts a fine-tuned Space URL you supply; the public NVIDIA checkpoint is a backbone only and is not used to invent scores. `training/kermt-admet` fine-tunes oral-profile heads, and `spaces/kermt-api` serves that checkpoint on CPU once it is mounted. PAINS / Brenk / NIH structural alerts included
-- **Filtering** — SMARTS substructure search and property range sliders with mini histograms, applied across all views
-- **Data in** — SMILES, SDF, CSV/TSV, clipboard paste, drag-and-drop, ChEMBL target fetch, assay-data merge by SMILES or name
-- **Data out** — CSV, JSON, SDF (all or Pareto subset), per-tab PNG, LZ-compressed share URL, BibTeX
-- **AI Copilot** — bring your own key (Gemini, OpenAI, Anthropic); context-aware streaming chat, keys stored in localStorage only
+- **Decision model & uncertainty-aware Pareto** — non-dominated sorting over any property set with hard cutoffs, multi-front depth (`F1` / `1-2` / `1-3` / `All`), utopia-knee compromise rankings, pinned candidates, and Monte Carlo `±σ` robustness classification (`robust` / `sensitive` / `contender`)
+- **ADMET & DrugBank percentiles** — ParetoADMET hybrid default (4 fine-tuned oral endpoints on `ilkhamfy-peppareto-api.hf.space` + ADMET-AI for the remaining 38), DrugBank approved percentile badges & `Raw | DrugBank %` safety radar toggle, one-click personal Space deploy, and PAINS / Brenk / NIH structural alerts
+- **MPO, fragments & MMP** — inline `0–100` MPO desirability column (`Off | Oral | CNS | Active`) with hover breakdowns and `(k/n)` partial-data flags; clickable common-fragment filters with median Δ shifts; client-side single-cut Matched Molecular Pairs (`MMP & R-Groups`) table flagging Pareto-dominating swaps
+- **Analog Studio** — local RDKit 2D atom-click editor (element swap, substituent attachment, undo/redo, live Pareto front shift & parent-to-analog scatter)
+- **Make-ability & live pricing** — exact Ertl SA score, RAScore, SCScore, PubChem vendor counts & top supplier links, ZINC-22 catalogs (placeholder prices filtered), plus optional live USD quotes via `spaces/price-api/` or browser-direct BYOK MolPort API
+- **Filtering & navigation** — SMARTS substructure search, range sliders with mini histograms, Command Palette (`⌘K` / `/`), and dark-only precision UI
+- **Data in & out** — SMILES, SDF, CSV/TSV, drag-and-drop, ChEMBL target fetch (`Binding / Functional / All`), assay-data merge; export **Excel with embedded 2D structures (`.xlsx`)**, **one-slide 16:9 Pareto deck (`.png`)**, editable **SVG**, PNG, CSV, SDF (all or Pareto), JSON, Summary Report (`.md`), Reproducibility Manifest (`.json`), LZ share URL, and BibTeX
+- **AI Copilot** — instant local summary/trade-off answers without a key, or bring your own key (Gemini, OpenAI, Anthropic; non-streaming JSON requests stored in localStorage only)
 
-Tested to 2,000 molecules. ~100 KB gzipped initial bundle. Full mobile support. Press `?` in the app for keyboard shortcuts.
+Tested to 2,000 molecules. Full mobile support. Workspace packages live in `packages/@paretomol/{core,cli,mcp}`. Press `?` in the app for keyboard shortcuts.
 
 ParetoADMET v0.1 is the 22-endpoint TDC ADMET ensemble in [`paretoadmet/`](paretoadmet/). Training code, Slurm templates, and five-seed test predictions live there; the 81,895 test predictions are also on [Hugging Face](https://huggingface.co/datasets/ilkhamfy/paretoadmet-predictions).
 
@@ -33,7 +34,7 @@ git clone https://github.com/IlkhamFY/paretomol.git
 cd paretomol && npm install && npm run dev
 ```
 
-TypeScript strict mode. `npm run build` must pass before committing.
+TypeScript strict mode. `npm run build` and `npm test` must pass before committing.
 
 ## Citation
 If you use ParetoMol, please cite:
@@ -54,4 +55,4 @@ If you use ParetoMol, please cite:
 }
 ```
 
-Paper: [Yabbarov & Vargas-Hernández, Digital Discovery 2026, 5, 4231–4247](https://doi.org/10.1039/d6dd00366d).
+Paper: [Yabbarov & Vargas-Hernández, Digital Discovery 2026, 5, 4231-4247](https://doi.org/10.1039/d6dd00366d).

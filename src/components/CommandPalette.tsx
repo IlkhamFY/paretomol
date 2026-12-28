@@ -31,13 +31,17 @@ const EXAMPLE_SETS: { key: string; label: string }[] = [
   { key: 'diverse', label: 'Diverse chemical space' },
 ];
 
-/** Subsequence match, the behaviour every palette has trained people to expect. */
+/** Weighted match: prefix > substring > word-boundary > tight subsequence. */
 function score(query: string, text: string): number | null {
   if (!query) return 0;
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
   const t = text.toLowerCase();
+  if (t.startsWith(q)) return 0;
   const direct = t.indexOf(q);
-  if (direct >= 0) return direct === 0 ? 0 : 1 + direct / 100;
+  if (direct >= 0) return 1 + direct / 100;
+  const words = t.split(/[\s\-_/·]+/);
+  if (words.some((w) => w.startsWith(q))) return 3;
+  // Require tight subsequence matching so "erlo" doesn't match unrelated sentences.
   let qi = 0;
   let gaps = 0;
   let last = -1;
@@ -48,7 +52,8 @@ function score(query: string, text: string): number | null {
       qi++;
     }
   }
-  return qi === q.length ? 50 + gaps / 100 : null;
+  if (qi !== q.length || gaps > Math.max(2, q.length)) return null;
+  return 50 + gaps / 10;
 }
 
 interface CommandPaletteProps {
@@ -140,8 +145,8 @@ function CommandPaletteDialog({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
-      if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, Math.max(0, results.length - 1))); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); return; }
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -157,21 +162,37 @@ function CommandPaletteDialog({
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
 
+  const activeId = results[active] ? `palette-opt-${results[active].id}` : undefined;
+
   return (
     <div
-      className="fixed inset-0 z-[90] bg-[var(--overlay)] flex items-start justify-center pt-[12vh] px-4 animate-fade-in"
+      className="fixed inset-0 z-[90] bg-[var(--overlay)] backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4 animate-fade-in"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="w-full max-w-[640px] bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl overflow-hidden">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="w-full max-w-[640px] bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl overflow-hidden"
+      >
         <input
           ref={inputRef}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="command-palette-list"
+          aria-activedescendant={activeId}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
           placeholder="Search views, example sets, molecules and commands"
           aria-label="Search views, example sets, molecules and commands"
-          className="w-full bg-transparent border-b border-[var(--border-10)] px-4 py-4 text-[15px] text-[var(--text)] placeholder-[var(--text2)] outline-none"
+          className="w-full bg-transparent border-b border-[var(--border-10)] px-4 py-4 text-[15px] text-[var(--text)] placeholder-[var(--text2)] outline-none focus-visible:outline-none"
         />
-        <div ref={listRef} className="max-h-[52vh] overflow-y-auto custom-scrollbar py-1">
+        <div
+          id="command-palette-list"
+          ref={listRef}
+          role="listbox"
+          className="max-h-[52vh] overflow-y-auto custom-scrollbar pt-1 pb-2"
+        >
           {results.length === 0 && (
             <p className="px-4 py-6 text-[13px] text-[var(--text2)]">No match for “{query}”.</p>
           )}
@@ -185,6 +206,9 @@ function CommandPaletteDialog({
                   </div>
                 )}
                 <button
+                  id={`palette-opt-${item.id}`}
+                  role="option"
+                  aria-selected={i === active}
                   data-active={i === active}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => { item.run(); onClose(); }}
@@ -192,9 +216,9 @@ function CommandPaletteDialog({
                     i === active ? 'bg-[var(--surface2)]' : 'hover:bg-[var(--surface2)]/60'
                   }`}
                 >
-                  <span className="text-[13px] text-[var(--text-heading)] truncate">{item.label}</span>
+                  <span className="text-[13px] text-[var(--text-heading)] truncate" title={item.label}>{item.label}</span>
                   {item.hint && (
-                    <span className="text-[12px] text-[var(--text2)] truncate max-w-[55%] text-right">{item.hint}</span>
+                    <span className="text-[12px] text-[var(--text2)] truncate max-w-[55%] text-right" title={item.hint}>{item.hint}</span>
                   )}
                 </button>
               </div>

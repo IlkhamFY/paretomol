@@ -6,6 +6,9 @@ interface ShortcutGroup {
   shortcuts: { keys: string[]; desc: string }[];
 }
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+const MOD_K_KEY = IS_MAC ? '⌘K' : 'Ctrl K';
+
 const GROUPS: ShortcutGroup[] = [
   {
     title: 'Navigation',
@@ -21,7 +24,7 @@ const GROUPS: ShortcutGroup[] = [
   {
     title: 'Actions',
     shortcuts: [
-      { keys: ['⌘K', '/'], desc: 'Open command palette' },
+      { keys: [MOD_K_KEY, '/'], desc: 'Open command palette' },
       { keys: ['c'], desc: 'Open AI Copilot' },
       { keys: ['s'], desc: 'Focus substructure search' },
       { keys: ['f'], desc: 'Toggle FDA reference overlay' },
@@ -50,6 +53,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === '?') {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
@@ -75,7 +79,9 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <h2 className="text-[15px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="w-7 h-7 flex items-center justify-center text-[var(--text2)] hover:text-[var(--text-heading)] rounded-md hover:bg-[var(--surface2)] transition-colors"
             title="Close (Esc)"
           >

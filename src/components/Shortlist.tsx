@@ -57,7 +57,7 @@ export function ShortlistTrigger({
     <button
       type="button"
       onClick={onToggle}
-      className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
         isOpen
           ? 'bg-[var(--accent)]/12 border-[var(--accent)]/40 text-[var(--text-heading)]'
           : 'bg-[var(--surface)] border-[var(--border-10)] text-[var(--text)] hover:border-[var(--border-20)]'
@@ -111,7 +111,7 @@ export function ShortlistPanel({
   if (shortlist.size === 0) return null;
 
   return (
-    <div className="mb-3 p-2 rounded-xl bg-[var(--surface)] border border-[var(--border-10)] surface-popover animate-fade-in">
+    <div className="mb-3 p-2 rounded-xl bg-[var(--surface)] surface-popover animate-fade-in">
       <div className="flex items-center justify-between px-1.5 pb-1.5 mb-1 border-b border-[var(--border-5)]">
         <span className="text-[11px] font-medium text-[var(--text-heading)]">
           Shortlist ({shortlist.size})
@@ -144,10 +144,10 @@ export function ShortlistPanel({
                   dangerouslySetInnerHTML={{ __html: themedSvg(getMolSvg(m.smiles)) }}
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[12px] font-medium text-[var(--text-heading)] truncate">
+                  <div className="text-[12px] font-medium text-[var(--text-heading)] truncate" title={m.name.replace(/_/g, ' ')}>
                     {m.name.replace(/_/g, ' ')}
                   </div>
-                  <div className={`text-[10px] truncate ${hasRisk ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`}>
+                  <div className={`text-[10px] truncate ${hasRisk ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`} title={rationale}>
                     {rationale}
                   </div>
                 </div>

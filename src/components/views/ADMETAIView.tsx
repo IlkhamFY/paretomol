@@ -100,9 +100,11 @@ interface RadarChartProps {
 
 const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles, mode = 'raw' }: RadarChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const usePct = mode === 'percentile' && !!percentiles && presentRadarKeys(percentiles).length >= 3;
+  const usePct = mode === 'percentile' && !!percentiles && presentRadarKeys(percentiles).filter((k) => Number.isFinite(pred[k])).length >= 3;
   const radarKeys = useMemo(
-    () => (usePct && percentiles ? presentRadarKeys(percentiles) : presentRadarKeys(pred)),
+    () => (usePct && percentiles
+      ? presentRadarKeys(percentiles).filter((k) => Number.isFinite(pred[k]))
+      : presentRadarKeys(pred).filter((k) => Number.isFinite(pred[k]))),
     [usePct, percentiles, pred],
   );
 
@@ -112,8 +114,16 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const W = canvas.width;
-    const H = canvas.height;
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const W = 240;
+    const H = 220;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${W}px`;
+      canvas.style.height = `${H}px`;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = W / 2;
     const cy = H / 2;
     const R = Math.min(cx, cy) - 36;
@@ -139,10 +149,11 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
       ctx.stroke();
       // ring label
       if (r % 2 === 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
         ctx.font = '9px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${(r / rings * 100).toFixed(0)}%`, cx + 3, cy - rr + 10);
+        const lbl = usePct ? `${(r / rings * 100).toFixed(0)}%` : `${(r / rings).toFixed(1)}`;
+        ctx.fillText(lbl, cx + 3, cy - rr + 10);
       }
     }
 
@@ -196,29 +207,26 @@ const ADMETRadarChart = React.memo(function ADMETRadarChart({ pred, percentiles,
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Red overlay for concerning values
-    const concernPts = vals.map((v, i) => {
-      const isConcern = isConcernAt(radarKeys[i], v);
-      const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
-      const r = isConcern ? R * v : 0;
-      return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
-    });
-
-    if (vals.some((v, i) => isConcernAt(radarKeys[i], v))) {
+    // Red overlay ONLY on concerning wedges so safe spokes stay sage green
+    for (let i = 0; i < n; i++) {
+      if (!isConcernAt(radarKeys[i], vals[i])) continue;
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const next = pts[(i + 1) % n];
+      const midPrevX = (cx + prev.x) / 2;
+      const midPrevY = (cy + prev.y) / 2;
+      const midNextX = (cx + next.x) / 2;
+      const midNextY = (cy + next.y) / 2;
       ctx.beginPath();
-      concernPts.forEach((p, i) => {
-        const isConcern = isConcernAt(radarKeys[i], vals[i]);
-        if (i === 0) {
-          ctx.moveTo(isConcern ? p.x : pts[i].x, isConcern ? p.y : pts[i].y);
-        } else {
-          ctx.lineTo(isConcern ? p.x : pts[i].x, isConcern ? p.y : pts[i].y);
-        }
-      });
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(midPrevX, midPrevY);
+      ctx.lineTo(curr.x, curr.y);
+      ctx.lineTo(midNextX, midNextY);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.22)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
     }
 
@@ -698,6 +706,18 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   );
   const [radarMode, setRadarMode] = useState<'raw' | 'percentile'>('raw');
 
+  useEffect(() => {
+    if (drawerMolIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setDrawerMolIdx(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerMolIdx]);
+
   // Check health on mount; refresh tier state after to pick up detectLocalServer() result from App.tsx
   useEffect(() => {
     if (backend === 'paretoadmet' && !getKermtEndpoint()) {
@@ -949,7 +969,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
        apiStatus === 'checking' ? 'Checking...' :
        apiStatus === 'error' ? (tierState.tier === 'personal' ? 'Space sleeping' : 'Error') : 'Not started'}
       {tierState.tier === 'personal' && (
-        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#5F7367]/20 text-[#5F7367] border border-[#5F7367]/30">
+        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30">
           Your Space
         </span>
       )}
@@ -988,7 +1008,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         {usesAdmetAI(backend) && tierState.tier === 'shared' && (
           <button
             onClick={() => setShowTierModal(true)}
-            className="px-2 py-1 text-[10px] text-[#5F7367] border border-[#5F7367]/40 rounded hover:bg-[#5F7367]/10 transition-colors"
+            className="px-2 py-1 text-[10px] text-[var(--accent-fg)] border border-[var(--accent)]/40 rounded hover:bg-[var(--accent)]/10 transition-colors"
             title="Deploy your own ADMET-AI Space for unlimited predictions"
           >
             Get Unlimited
@@ -1253,9 +1273,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
                     }`}
                   >
-                    <td className="sticky left-0 bg-[var(--bg)] z-10 px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-[var(--border-5)] whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        {mol.name}
+                    <td className={`sticky left-0 z-10 max-w-[180px] truncate px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-r border-[var(--border-5)] whitespace-nowrap ${
+                      selectedMolIdx === idx ? 'bg-[#1d2825]' : 'bg-[var(--bg)] group-hover:bg-[var(--surface2)]'
+                    }`} title={mol.name.replace(/_/g, ' ')}>
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        {mol.name.replace(/_/g, ' ')}
                         {!adDomain.inDomain && (
                           <span
                             className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#f59e0b]/20 text-[#f59e0b] cursor-help"
@@ -1350,7 +1372,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       {selectedMol && selectedPred && (() => {
         const selectedSources = sources.get(selectedMol.smiles);
         const selectedPercentiles = percentiles.get(selectedMol.smiles);
-        const hasRadarPercentiles = !!selectedPercentiles && presentRadarKeys(selectedPercentiles).length >= 3;
+        const hasRadarPercentiles = !!selectedPercentiles && presentRadarKeys(selectedPercentiles).filter((k) => Number.isFinite(selectedPred[k])).length >= 3;
         const risk = summarizeRisk(selectedPred);
         const safetyMsgs: Record<string, string> = {
           hERG: 'high cardiotoxicity risk',
@@ -1389,24 +1411,25 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           />
           {/* Drawer */}
           <div className="fixed top-0 right-0 h-full w-[420px] max-w-[90vw] z-[81] bg-[var(--bg)] border-l border-[var(--border-5)] shadow-2xl overflow-y-auto custom-scrollbar">
-          <div className="p-5 space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="text-[14px] font-semibold text-[var(--text)]">{selectedMol.name}</div>
+          <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 bg-[var(--bg)] border-b border-[var(--border-5)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="text-[14px] font-semibold text-[var(--text-heading)] truncate">{selectedMol.name.replace(/_/g, ' ')}</div>
                 {!adDomain.inDomain && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
+                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
                     Outside AD
                   </span>
                 )}
               </div>
               <button
+                type="button"
+                aria-label="Close ADMET detail drawer"
                 onClick={() => setDrawerMolIdx(null)}
-                className="text-[var(--text2)] hover:text-[var(--text)] text-[12px] px-2 py-1 rounded hover:bg-[var(--surface)] transition-colors"
+                className="shrink-0 w-7 h-7 inline-flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
               >
-                Close ✕
+                ×
               </button>
-            </div>
+          </div>
+          <div className="p-5 space-y-4">
 
             {/* OOD warnings */}
             {!adDomain.inDomain && (
@@ -1471,19 +1494,19 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                 <span className="text-[12px] font-semibold" style={{ color: riskColor }}>{riskLevel}</span>
                 <span className="text-[11px] text-[var(--text2)]">
                   {!risk.evaluatedToxicity
-                    ? '— toxicity endpoints were not evaluated for this model'
+                    ? '· toxicity endpoints were not evaluated for this model'
                     : safetyEndpoints.length === 0
-                    ? '— no safety concerns flagged'
-                    : `— ${safetyEndpoints.length} concern${safetyEndpoints.length > 1 ? 's' : ''} flagged`}
+                    ? '· no safety concerns flagged'
+                    : `· ${safetyEndpoints.length} concern${safetyEndpoints.length > 1 ? 's' : ''} flagged`}
                 </span>
               </div>
               {safetyEndpoints.length > 0 && (
                 <ul className="space-y-1">
                   {safetyEndpoints.map(({ key, label, value, concern }) => (
                     <li key={key} className="flex items-center gap-1.5 text-[11px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] flex-shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-fail)] flex-shrink-0" />
                       <span className="font-semibold text-[var(--text)]">{label}: {(value * 100).toFixed(1)}%</span>
-                      <span className="text-[var(--text2)]">— {concern}</span>
+                      <span className="text-[var(--text2)]">({concern})</span>
                     </li>
                   ))}
                 </ul>

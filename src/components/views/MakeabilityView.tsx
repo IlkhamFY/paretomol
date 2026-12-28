@@ -257,74 +257,80 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
           {computeError}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Make-ability &amp; cost</h3>
-          <p className="text-[12px] text-[var(--text2)] mt-0.5">
-            How hard is each compound to make, and can you buy it?
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Make-ability &amp; cost</h3>
+            <p className="text-[12px] text-[var(--text2)] mt-0.5">
+              How hard is each compound to make, and can you buy it?
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onComputeScores && (
+              <button
+                onClick={runCompute}
+                disabled={computing}
+                title="Exact Ertl SA score, RAScore, and SCScore computed automatically and added as Pareto objectives. Click to recompute. Free, no API key."
+                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-[var(--accent)]/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                {computing ? 'Computing…' : anyScored ? 'Refresh SA / RA / SC' : 'Compute SA / RA / SC'}
+              </button>
+            )}
+            {onExportScores && (
+              <button
+                onClick={onExportScores}
+                disabled={computing}
+                title="Download CSV with SA / RA / SC scores appended in original order."
+                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                Export CSV
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowLiveConfig((prev) => !prev)}
+              title="Configure a spaces/price-api URL or BYOK MolPort API key for live USD pack prices."
+              className={`h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border shrink-0 inline-flex items-center gap-1.5 ${
+                showLiveConfig
+                  ? 'border-[var(--accent)] text-[var(--text-heading)] bg-[var(--surface2)]'
+                  : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)]'
+              }`}
+            >
+              {liveConfigured && <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-pass)]" aria-hidden="true" />}
+              Live $ API
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {onComputeScores && (
-            <button
-              onClick={runCompute}
-              disabled={computing}
-              title="The exact Ertl SA score, RAScore (retrosynthetic accessibility), and SCScore (synthetic complexity) — computed automatically when you open this tab, added as Pareto objectives. Click to recompute. Free, no API key."
-              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-[#5F7367]/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              {computing ? 'Computing…' : anyScored ? 'Refresh SA / RA / SC' : 'Compute SA / RA / SC'}
-            </button>
-          )}
-          {onExportScores && (
-            <button
-              onClick={onExportScores}
-              disabled={computing}
-              title="Download these molecules as a CSV with SA / RA / SC added — your imported columns kept, in original order. Pandas-ready (no header comment). Same numbers shown here; computed in your browser."
-              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              Export scored CSV
-            </button>
-          )}
-          {onCheckBuyability && (
-            <button
-              onClick={runBuyability}
-              disabled={checkingBuy}
-              title="Commercial availability (vendor count) per molecule via PubChem; adds 'Vendors' as a Pareto objective. Free, no API key."
-              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              {checkingBuy ? 'Checking buyability…' : anyVendors ? 'Refresh buyability' : 'Check buyability'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowLiveConfig((prev) => !prev)}
-            title="Configure a spaces/price-api URL or BYOK MolPort API key to pull live USD pack prices directly into every card."
-            className={`px-3 py-1.5 rounded text-[11px] font-medium transition-colors border shrink-0 flex items-center gap-1.5 ${
-              showLiveConfig
-                ? 'border-[var(--accent)] text-[var(--text-heading)] bg-[var(--surface2)]'
-                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)]'
-            }`}
-          >
-            {liveConfigured && <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-pass)]" aria-hidden="true" />}
-            Live $ API
-          </button>
-          {onCheckAvailability && (
-            <button
-              onClick={runAvailability}
-              disabled={checkingZinc}
-              title="ZINC-22 catalog availability (in-stock + make-on-demand, e.g. Enamine REAL); adds 'ZINC catalogs' as a plottable axis. Free, no API key. Can take 1–3 min."
-              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              {checkingZinc ? 'Searching ZINC…' : 'Check availability (ZINC)'}
-            </button>
-          )}
-          <div className="flex items-center gap-1 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onCheckBuyability && (
+              <button
+                onClick={runBuyability}
+                disabled={checkingBuy}
+                title="Commercial availability (vendor count) per molecule via PubChem; adds Vendors as a Pareto objective."
+                className="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                {checkingBuy ? 'Checking buyability…' : anyVendors ? 'Refresh buyability' : 'Check buyability'}
+              </button>
+            )}
+            {onCheckAvailability && (
+              <button
+                onClick={runAvailability}
+                disabled={checkingZinc}
+                title="ZINC-22 catalog availability (in-stock + make-on-demand). Free, no API key. Can take 1 to 3 min."
+                className="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                {checkingZinc ? 'Searching ZINC…' : 'Check ZINC'}
+              </button>
+            )}
+          </div>
+          <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--surface)] border border-[var(--border-10)] text-[11px]">
             {SORTS.map(s => (
               <button
                 key={s.id}
                 onClick={() => setSort(s.id)}
                 disabled={s.id === 'available' && !anyVendors}
-                className={`px-2.5 py-1 rounded transition-colors disabled:opacity-30 ${
+                className={`h-6 px-2.5 rounded transition-colors disabled:opacity-30 whitespace-nowrap ${
                   sort === s.id
                     ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
@@ -351,18 +357,18 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             type="url"
             value={priceUrlDraft}
             onChange={(e) => setPriceUrlDraft(e.target.value)}
-            placeholder="Price Space URL (https://your-space.hf.space)"
+            placeholder="Price API URL (https://...)"
             aria-label="Price Space URL"
-            className="flex-1 min-w-[160px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/60 focus:outline-none focus:border-[var(--accent)]"
           />
           <span className="text-[10px] text-[var(--text2)]/70">or</span>
           <input
             type="password"
             value={molportKeyDraft}
             onChange={(e) => setMolportKeyDraft(e.target.value)}
-            placeholder="MolPort API Key (BYOK, stored locally)"
+            placeholder="MolPort API Key (local BYOK)"
             aria-label="MolPort API Key"
-            className="flex-1 min-w-[150px] px-2.5 py-1 rounded text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/50 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/60 focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="button"
@@ -401,7 +407,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               <>
                 <div className="text-[12px] font-medium text-[var(--text-heading)]">{diffMap.name} is too small to score</div>
                 <div className="text-[11px] text-[var(--text2)] mt-1 leading-relaxed">
-                  At {diffMap.heavy} heavy atom{diffMap.heavy === 1 ? '' : 's'}, {diffMap.name} is below where the Ertl SA score is reliable — it's calibrated on drug-like molecules and mis-scores very small or unusual ones{diffMap.saText ? ` (hence ${diffMap.saText})` : ''}. Read it as a basic building block, not a synthesis target.
+                  At {diffMap.heavy} heavy atom{diffMap.heavy === 1 ? '' : 's'}, {diffMap.name} is below where the Ertl SA score is reliable (it is calibrated on drug-like molecules and mis-scores very small ones{diffMap.saText ? `, hence ${diffMap.saText}` : ''}). Read it as a basic building block, not a synthesis target.
                 </div>
               </>
             ) : diffMap.tier === 'hard' ? (
@@ -419,15 +425,15 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 <div className="text-[12px] font-medium text-[var(--text-heading)]">{diffMap.name} is simple to make</div>
                 <div className="text-[11px] text-[var(--text2)] mt-1 leading-relaxed">
                   {diffMap.driverParts.length > 0
-                    ? <>It has {diffMap.driverParts.join(' and ')}{diffMap.saText ? `, but at ${diffMap.saText} it's a routine target` : ' — a routine target'}.</>
-                    : <>No stereocentres or saturated rings{diffMap.saText ? ` — at ${diffMap.saText} there's nothing structural to simplify` : ''}.</>}
+                    ? <>It has {diffMap.driverParts.join(' and ')}{diffMap.saText ? `, but at ${diffMap.saText} it's a routine target` : ' (a routine target)'}.</>
+                    : <>No stereocentres or saturated rings{diffMap.saText ? `: at ${diffMap.saText} there's nothing structural to simplify` : ''}.</>}
                 </div>
               </>
             ) : (
               <>
                 <div className="text-[12px] font-medium text-[var(--text-heading)]">{diffMap.name}'s difficulty isn't structural</div>
                 <div className="text-[11px] text-[var(--text2)] mt-1 leading-relaxed">
-                  No stereocentres or saturated rings — at {diffMap.saText} the complexity comes from size or unusual fragments rather than 3D shape, so there's no single region to simplify.
+                  No stereocentres or saturated rings: at {diffMap.saText} the complexity comes from size or unusual fragments rather than 3D shape, so there's no single region to simplify.
                 </div>
               </>
             )}
@@ -436,7 +442,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
       )}
 
       {/* Ranked list */}
-      <div className="space-y-1.5 max-h-[calc(100vh-320px)] overflow-y-auto custom-scrollbar">
+      <div className="space-y-1.5 pb-6">
         {rows.map(r => {
           const isSelected = selectedMolIdx === r.idx;
           const ease = Math.min(1, Math.max(0, (10 - r.make) / 9)); // 1 = trivially easy
@@ -467,16 +473,16 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
                   )}
                   {r.call === 'buy' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[#3b82f6] bg-[#3b82f6]/12 px-1.5 py-0.5 rounded" title="Readily purchasable — buy rather than synthesize">buy</span>
+                    <span className="shrink-0 text-[9px] font-medium text-[#60A5FA] bg-[#60A5FA]/12 px-1.5 py-0.5 rounded" title="Readily purchasable: buy rather than synthesize">buy</span>
                   )}
                   {r.call === 'make' && (
                     <span className="shrink-0 text-[9px] font-medium text-[var(--text2)] bg-[var(--surface2)] px-1.5 py-0.5 rounded" title="No commercial vendors found, but tractable to synthesize">make</span>
                   )}
                   {r.call === 'hard' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[#b45309] bg-[#b45309]/12 px-1.5 py-0.5 rounded" title="No commercial vendors found and high predicted synthetic difficulty">hard to source</span>
+                    <span className="shrink-0 text-[9px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded" title="No commercial vendors found and high predicted synthetic difficulty">hard to source</span>
                   )}
                   {r.disagree && (
-                    <span className="shrink-0 text-[9px] font-medium text-[#b45309] bg-[#b45309]/12 px-1.5 py-0.5 rounded" title={r.disagreeReason}>scores disagree</span>
+                    <span className="shrink-0 text-[9px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded" title={r.disagreeReason}>scores disagree</span>
                   )}
                 </div>
                 {/* Make-ability bar (fuller = easier) */}
@@ -546,27 +552,31 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                   );
                 })()}
                 {!r.vendorsKnown ? (
-                  <span className="text-[11px] text-[var(--text2)]/40" title="Use Check buyability above">—</span>
-                ) : r.buyable ? (
+                  <span className="text-[11px] text-[var(--text2)]/40" title="Use Check buyability above">-</span>
+                ) : r.buyable && r.cid ? (
                   <a
-                    href={`https://pubchem.ncbi.nlm.nih.gov/compound/${r.cid ?? ''}#section=Chemical-Vendors`}
+                    href={`https://pubchem.ncbi.nlm.nih.gov/compound/${r.cid}#section=Chemical-Vendors`}
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
-                    title={`${r.vendors} commercial vendors on PubChem — click for suppliers & prices`}
-                    className="text-[11px] text-[#3b82f6] hover:underline"
+                    title={`${r.vendors} commercial vendor${r.vendors === 1 ? '' : 's'} on PubChem; click for suppliers`}
+                    className="text-[11px] text-[#60A5FA] hover:underline tabular-nums"
                   >
-                    {r.vendors} vendors
+                    {r.vendors} vendor{r.vendors === 1 ? '' : 's'}
                   </a>
+                ) : r.buyable ? (
+                  <span className="text-[11px] text-[#60A5FA] tabular-nums">
+                    {r.vendors} vendor{r.vendors === 1 ? '' : 's'}
+                  </span>
                 ) : (
-                  <span className="text-[11px] text-[var(--text2)]" title="No commercial vendors found on PubChem — likely must be synthesized">not buyable</span>
+                  <span className="text-[11px] text-[var(--text2)]" title="No commercial vendors found on PubChem; likely must be synthesized">not buyable</span>
                 )}
-                {r.mol.cost?.purchasable && (
+                {r.mol.cost?.purchasable && r.mol.cost.zincId && (
                   <a
-                    href={`https://cartblanche22.docking.org/substance/${r.mol.cost.zincId ?? ''}`}
+                    href={`https://cartblanche22.docking.org/substance/${r.mol.cost.zincId}`}
                     target="_blank" rel="noopener noreferrer"
                     onClick={e => e.stopPropagation()}
-                    title={`Found in ${r.mol.cost.catalogs} ZINC vendor catalog${r.mol.cost.catalogs === 1 ? '' : 's'} (Enamine, eMolecules, …), in-stock + make-on-demand. ZINC list prices are nominal placeholders — request a vendor quote for real pricing.`}
-                    className="block mt-0.5 text-[10px] text-[#3b82f6]/90 hover:underline"
+                    title={`Found in ${r.mol.cost.catalogs} ZINC vendor catalog${r.mol.cost.catalogs === 1 ? '' : 's'} (Enamine, eMolecules, …). ZINC list prices are nominal placeholders; request a vendor quote for real pricing.`}
+                    className="block mt-0.5 text-[10px] text-[#60A5FA]/90 hover:underline tabular-nums"
                   >
                     ZINC{r.mol.cost.catalogs > 0 ? ` · ${r.mol.cost.catalogs}` : ''}
                   </a>

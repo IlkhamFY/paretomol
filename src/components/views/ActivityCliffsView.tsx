@@ -495,6 +495,11 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
 
       {/* List mode */}
       {viewMode === 'list' && (
+        cliffs.length === 0 ? (
+          <div className="py-10 text-center rounded-md border border-[var(--border-5)] bg-[var(--bg)] text-[12px] text-[var(--text2)]">
+            No activity cliffs found at this similarity threshold. Lower the threshold or add more analogs.
+          </div>
+        ) : (
         <div className="space-y-3 max-h-[600px] overflow-y-auto custom-scrollbar">
           {cliffs.map((c, idx) => {
             const mA = molecules[c.i];
@@ -508,7 +513,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                 <div className="flex items-center gap-3 mb-3 flex-wrap">
                   <span className="text-[11px] text-[var(--text2)] font-mono w-6">#{idx + 1}</span>
                   <div className="flex items-center gap-3 text-[12px]">
-                    <span className="text-[var(--text2)]">Tanimoto: <span className="font-mono text-[var(--text-heading)]">{(c.tanimoto * 100).toFixed(0)}%</span></span>
+                    <span className="text-[var(--text2)]">{simMetric === 'selfies-ted' ? 'Similarity' : 'Tanimoto'}: <span className="font-mono text-[var(--text-heading)]">{(c.tanimoto * 100).toFixed(0)}%</span></span>
                     <span className="text-[var(--text2)]">Cliff: <span className="font-mono text-[#f97316]">{c.cliffScore.toFixed(2)}</span></span>
                     <span className="text-[var(--text2)]">Differs in: <span className="text-[var(--text)]">{c.topDifferingProps.join(', ')}</span></span>
                   </div>
@@ -516,7 +521,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                     <button
                       type="button"
                       onClick={() => onComparePair(c.i, c.j)}
-                      className="ml-auto px-2 py-1 text-[11px] font-medium bg-[#5F7367]/30 text-[var(--accent2)] rounded hover:bg-[#5F7367]/50 hover:text-[var(--text-heading)] transition-colors"
+                      className="ml-auto px-2 py-1 text-[11px] font-medium bg-[var(--accent)]/30 text-[var(--accent-fg)] rounded hover:bg-[var(--accent)]/50 hover:text-[var(--text-heading)] transition-colors"
                     >
                       Compare
                     </button>
@@ -524,8 +529,8 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                 </div>
                 {/* Side-by-side structure cards */}
                 <div className="grid grid-cols-2 gap-3">
-                  {[{ mol: mA, color: '#14b8a6' }, { mol: mB, color: '#06b6d4' }].map(({ mol, color }) => (
-                    <div key={mol.smiles} className="rounded bg-[var(--surface)] border border-[var(--border-5)] p-2 text-center">
+                  {[{ mol: mA, color: '#2DD4BF', tag: 'a' }, { mol: mB, color: '#38BDF8', tag: 'b' }].map(({ mol, color, tag }) => (
+                    <div key={`${mol.smiles}-${tag}`} className="rounded bg-[var(--surface)] border border-[var(--border-5)] p-2 text-center">
                       <div
                         className="flex justify-center h-[100px] items-center mb-1 [&>svg]:max-h-full"
                         dangerouslySetInnerHTML={{ __html: getMolSvg(mol.smiles) }}
@@ -549,6 +554,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
             );
           })}
         </div>
+        )
       )}
     </div>
   );

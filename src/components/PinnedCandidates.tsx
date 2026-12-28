@@ -85,6 +85,7 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
               <button
                 type="button"
                 onClick={() => onSelectMolecule?.(i)}
+                title={molecules[i].name.replace(/_/g, ' ')}
                 className="text-[11px] text-[var(--text)] hover:text-[var(--text-heading)] truncate max-w-[16ch] transition-colors"
               >
                 {molecules[i].name.replace(/_/g, ' ')}
@@ -132,6 +133,7 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
                     <button
                       type="button"
                       onClick={() => onSelectMolecule?.(i)}
+                      title={molecules[i].name.replace(/_/g, ' ')}
                       className="text-[12px] font-semibold text-[var(--text-heading)] hover:text-[var(--accent-fg)] text-left truncate max-w-[18ch] block transition-colors"
                     >
                       {molecules[i].name.replace(/_/g, ' ')}

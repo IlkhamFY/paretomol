@@ -186,7 +186,9 @@ const StatisticsView = React.memo(function StatisticsView({
                 <X size={10} className="shrink-0 opacity-75" />
               </button>
             ) : (
-              <span className="text-[11px] text-[var(--text2)]">Click any bar or dot to pin</span>
+              <span className="text-[11px] text-[var(--text2)]">
+                {subTab === 'correlations' ? 'Click any cell to inspect pair' : 'Click any bar or dot to pin'}
+              </span>
             )}
           </div>
         </div>

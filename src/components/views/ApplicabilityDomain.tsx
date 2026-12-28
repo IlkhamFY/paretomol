@@ -11,7 +11,7 @@ import { loadDomainReference, assessDomain, type DomainResult } from '../../util
 const VERDICT_LABEL: Record<DomainResult['verdict'], string> = {
   typical: 'typical',
   edge: 'edge of domain',
-  novel: 'novel — extrapolation',
+  novel: 'novel (extrapolation)',
 };
 
 export default function ApplicabilityDomain({ molecules }: { molecules: Molecule[] }) {
@@ -45,19 +45,19 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
 
       <p className="text-[11px] text-[var(--text2)] leading-relaxed">
         {flagged === 0
-          ? 'All compounds sit within the structural and property space of approved oral drugs — the ADMET predictions are interpolations.'
-          : `${flagged} of ${results.size} compound${results.size === 1 ? '' : 's'} sit outside the approved-drug reference (low structural similarity and/or extreme physicochemical properties); their ADMET predictions are extrapolations — interpret with caution.`}
+          ? 'All compounds sit within the structural and property space of approved oral drugs: predictions are interpolations.'
+          : `${flagged} of ${results.size} compound${results.size === 1 ? '' : 's'} sit outside the approved-drug reference (low similarity and/or extreme properties); treat predictions as extrapolations.`}
       </p>
 
       {flagged > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {molecules.map(m => {
+          {molecules.map((m, idx) => {
             const r = results.get(m.smiles);
             if (!r || r.verdict === 'typical') return null;
             return (
               <span
-                key={m.smiles}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-[#b45309] bg-[#b45309]/12"
+                key={`${m.smiles}-${idx}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-[var(--status-warn)] bg-[var(--status-warn-bg)]"
                 title={`Nearest approved drug: Tanimoto ${r.nn.toFixed(2)}${r.outProps.length ? ` · outside range: ${r.outProps.join(', ')}` : ''}`}
               >
                 {m.name.replace(/_/g, ' ')} · {VERDICT_LABEL[r.verdict]}
@@ -68,7 +68,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
       )}
 
       <p className="text-[10px] text-[var(--text2)]/60 leading-snug">
-        A proxy for the model domain — nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical extremity — not the exact ADMET-AI training set.
+        Domain proxy: nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical range, not the exact ADMET-AI training set.
       </p>
     </div>
   );

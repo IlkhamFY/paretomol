@@ -66,7 +66,11 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
 
   const selectProfile = (key: ProfileKey) => {
     setProfile(key);
-    if (key !== 'custom') setWeights({ ...PROFILES[key].weights });
+    if (key === 'custom') {
+      setShowWeights(true);
+      return;
+    }
+    setWeights({ ...PROFILES[key].weights });
   };
 
   const updateWeight = (key: keyof Weights, val: number) => {
@@ -226,7 +230,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
       )}
 
       {/* Ranked list */}
-      <div className="space-y-1.5 max-h-[calc(100vh-320px)] overflow-y-auto custom-scrollbar">
+      <div className="space-y-1.5 pb-6">
         {ranked.map((r, ri) => {
           const pct = maxScore > 0 ? (1 - r.score / maxScore) * 100 : 100;
           const isSelected = selectedMolIdx === r.idx;
@@ -283,17 +287,29 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                     }}
                   />
                 </div>
-                {/* Property breakdown — compact inline */}
-                <div className="flex items-center gap-2 mt-1 text-[10px] text-[var(--text2)]">
+                {/* Property breakdown — bottleneck first, including ADMET terms */}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[10px] text-[var(--text2)] tabular-nums">
                   {(Object.entries(r.terms) as [string, number][])
-                    .sort((a, b) => a[1] - b[1])
-                    .slice(0, 3)
-                    .map(([k, _t]) => {
-                      const val = r.mol.props[k as keyof Molecule['props']];
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 4)
+                    .map(([k]) => {
+                      const val = (k in r.mol.props
+                        ? r.mol.props[k as keyof Molecule['props']]
+                        : r.mol.customProps?.[k]);
                       const unit = PROP_UNIT[k] || '';
+                      const isWorst = k === r.worstKey;
+                      const formatted = typeof val === 'number' && Number.isFinite(val)
+                        ? (Number.isInteger(val) && Math.abs(val) < 1000 && k !== 'hERG' && k !== 'AMES' && k !== 'DILI' && k !== 'ClinTox'
+                          ? String(val)
+                          : (k in r.mol.props ? val.toFixed(1) : val.toFixed(2)))
+                        : '-';
                       return (
-                        <span key={k} className={k === r.worstKey ? 'text-[var(--text2)]' : ''}>
-                          {PROP_SHORT[k] || k} {typeof val === 'number' ? (Number.isInteger(val) ? val : val.toFixed(1)) : val}{unit ? ` ${unit}` : ''}
+                        <span
+                          key={k}
+                          title={isWorst ? 'Limiting (worst) Chebyshev term' : undefined}
+                          className={isWorst ? 'text-[var(--status-warn)] font-medium' : ''}
+                        >
+                          {PROP_SHORT[k] || k} {formatted}{unit ? ` ${unit}` : ''}
                         </span>
                       );
                     })

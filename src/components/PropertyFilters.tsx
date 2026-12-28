@@ -1,6 +1,7 @@
 import { useMemo, useCallback, useRef } from 'react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import { getMolValue } from '../utils/propertyFilters';
+import { labelFor } from '../utils/propertyLabels';
 
 interface PropertyFiltersProps {
   molecules: Molecule[];
@@ -58,14 +59,14 @@ function DualRangeSlider({
     [dataMin, dataMax]
   );
 
-  // Track mouse drag on thumb
+  // Track pointer drag on thumb (mouse + touch)
   const startDrag = useCallback(
-    (which: 'min' | 'max') => (e: React.MouseEvent) => {
+    (which: 'min' | 'max') => (e: React.PointerEvent) => {
       e.preventDefault();
       const track = trackRef.current;
       if (!track) return;
 
-      const move = (ev: MouseEvent) => {
+      const move = (ev: PointerEvent) => {
         const rect = track.getBoundingClientRect();
         const pct = ((ev.clientX - rect.left) / rect.width) * 100;
         const val = fromPercent(pct);
@@ -77,15 +78,21 @@ function DualRangeSlider({
       };
 
       const up = () => {
-        window.removeEventListener('mousemove', move);
-        window.removeEventListener('mouseup', up);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
       };
 
-      window.addEventListener('mousemove', move);
-      window.addEventListener('mouseup', up);
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
     },
     [fromPercent, currentMin, currentMax, onChange]
   );
+
+  const nudge = (which: 'min' | 'max', delta: number) => {
+    const step = (dataMax - dataMin) / 40 || 0.1;
+    if (which === 'min') onChange(Math.max(dataMin, Math.min(currentMin + delta * step, currentMax)), currentMax);
+    else onChange(currentMin, Math.min(dataMax, Math.max(currentMax + delta * step, currentMin)));
+  };
 
   const leftPct = toPercent(currentMin);
   const rightPct = toPercent(currentMax);
@@ -96,20 +103,34 @@ function DualRangeSlider({
       <div className="absolute inset-x-0 h-[3px] bg-[var(--border-10)] rounded-full" />
       {/* Active range */}
       <div
-        className="absolute h-[3px] bg-[#5F7367] rounded-full"
+        className="absolute h-[3px] bg-[var(--accent)] rounded-full"
         style={{ left: `${leftPct}%`, right: `${100 - rightPct}%` }}
       />
       {/* Min thumb */}
       <div
-        className="absolute w-3.5 h-3.5 rounded-full bg-[#5F7367] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
+        role="slider"
+        tabIndex={0}
+        aria-label="Minimum value"
+        aria-valuemin={dataMin}
+        aria-valuemax={currentMax}
+        aria-valuenow={currentMin}
+        className="absolute w-3.5 h-3.5 rounded-full bg-[var(--accent)] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
         style={{ left: `${leftPct}%` }}
-        onMouseDown={startDrag('min')}
+        onPointerDown={startDrag('min')}
+        onKeyDown={(e) => { if (e.key === 'ArrowRight') nudge('min', 1); else if (e.key === 'ArrowLeft') nudge('min', -1); }}
       />
       {/* Max thumb */}
       <div
-        className="absolute w-3.5 h-3.5 rounded-full bg-[#5F7367] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
+        role="slider"
+        tabIndex={0}
+        aria-label="Maximum value"
+        aria-valuemin={currentMin}
+        aria-valuemax={dataMax}
+        aria-valuenow={currentMax}
+        className="absolute w-3.5 h-3.5 rounded-full bg-[var(--accent)] border-2 border-[var(--bg)] shadow-sm cursor-ew-resize z-10 -translate-x-1/2 hover:scale-110 transition-transform"
         style={{ left: `${rightPct}%` }}
-        onMouseDown={startDrag('max')}
+        onPointerDown={startDrag('max')}
+        onKeyDown={(e) => { if (e.key === 'ArrowRight') nudge('max', 1); else if (e.key === 'ArrowLeft') nudge('max', -1); }}
       />
     </div>
   );
@@ -143,7 +164,7 @@ function MiniHistogram({
           <div
             key={i}
             className={`flex-1 rounded-sm transition-colors ${
-              inRange ? 'bg-[#5F7367]/70' : 'bg-[var(--border-10)]'
+              inRange ? 'bg-[var(--accent)]/70' : 'bg-[var(--border-10)]'
             }`}
             style={{ height: `${height}%` }}
           />
@@ -175,9 +196,9 @@ function PropertyFilterRow({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="text-[var(--text)] font-medium">{prop.key}</span>
+        <span className="text-[var(--text)] font-medium truncate" title={prop.key}>{labelFor(prop.key)}</span>
         <span className="text-[var(--text2)] font-mono text-[10px]">
-          {fmt(prop.currentMin)} — {fmt(prop.currentMax)}
+          {fmt(prop.currentMin)} to {fmt(prop.currentMax)}
         </span>
       </div>
       <MiniHistogram
@@ -194,10 +215,6 @@ function PropertyFilterRow({
         currentMax={prop.currentMax}
         onChange={handleChange}
       />
-      <div className="flex justify-between text-[9px] text-[var(--text2)]/60 font-mono">
-        <span>{fmt(prop.dataMin)}</span>
-        <span>{fmt(prop.dataMax)}</span>
-      </div>
     </div>
   );
 }
@@ -293,7 +310,7 @@ export default function PropertyFilters({
         <span className="flex items-center gap-1.5">
           Range Filters
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-[#5F7367]/20 text-[#9db8a5] border border-[#5F7367]/30 text-[10px] normal-case tracking-normal">
+            <span className="px-1.5 py-0.5 rounded bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30 text-[10px] normal-case tracking-normal">
               {activeCount} active
             </span>
           )}

@@ -245,12 +245,16 @@ export default function Mol3DViewer({
       } ${className}`}
       style={{ height }}
     >
-      {status === 'loading' && !frameless && (
+      {status === 'loading' && (
         <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'skeleton-shimmer'}`}>
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-5)]">
-            <div className="w-3 h-3 border-[1.5px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
-            <span className="text-[10px] text-[var(--text2)]">Loading 3D…</span>
-          </div>
+          {frameless ? (
+            <div className="w-16 h-16 rounded-full border border-[var(--border-10)] bg-[var(--surface)]/30 animate-pulse" />
+          ) : (
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-5)]">
+              <div className="w-3 h-3 border-[1.5px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <span className="text-[10px] text-[var(--text2)]">Loading 3D…</span>
+            </div>
+          )}
         </div>
       )}
       {status === 'error' && !frameless && (
@@ -274,7 +278,7 @@ export default function Mol3DViewer({
             <button
               type="button"
               onClick={cycleStyle}
-              title={`Style: ${STYLE_LABELS[styleMode]} — switch to ${STYLE_LABELS[nextStyle]}`}
+              title={`Style: ${STYLE_LABELS[styleMode]} · switch to ${STYLE_LABELS[nextStyle]}`}
               aria-label={`Switch 3D style to ${STYLE_LABELS[nextStyle]}`}
               className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
             >

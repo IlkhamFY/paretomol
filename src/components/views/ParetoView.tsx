@@ -27,6 +27,7 @@ import { PROP_TO_FDA } from '../../utils/fda_reference';
 import { getMolSvg } from '../../utils/chem';
 import type { Constraints } from '../../utils/decisionModel';
 import { computeProbabilisticFront, type UncertaintyAnalysis } from '../../utils/paretoUncertainty';
+import { computeScatterAxisScale, formatScatterTick, isIntegerAxis } from '../../utils/scatterScale';
 import ParetoDecisionPanel from '../ParetoDecisionPanel';
 
 ChartJS.register(
@@ -76,14 +77,14 @@ const AXIS_LABELS: Record<string, string> = {
 const labelFor = (k: string) => AXIS_LABELS[k] ?? k;
 
 const FILTER_COLORS: Record<string, string> = {
-  lipinski: '#15803d',
-  veber: '#15803d',
-  ghose: '#15803d',
-  leadlike: '#15803d',
+  lipinski: '#4ADE80',
+  veber: '#4ADE80',
+  ghose: '#4ADE80',
+  leadlike: '#4ADE80',
 };
 
 function ParetoView({
-  molecules, onSelectMolecule, selectedMolIdx, hoveredMolIdx: _hoveredMolIdx, onHoverMolecule: _onHoverMolecule, fdaData, customPropNames = [], paretoObjectives = [],
+  molecules, onSelectMolecule, selectedMolIdx, hoveredMolIdx, onHoverMolecule, fdaData, customPropNames = [], paretoObjectives = [],
   setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
   excludedBy = {}, excludedCount = 0, pinned, onTogglePin,
 }: {
@@ -178,6 +179,7 @@ function ParetoView({
           excludedCount={excludedCount}
           selectedMolIdx={selectedMolIdx}
           onSelectMolecule={onSelectMolecule}
+          onHoverMolecule={onHoverMolecule}
           pinned={pinned}
           onTogglePin={onTogglePin}
           tradeoff={reading?.tradeoff ?? null}
@@ -272,8 +274,9 @@ function ParetoView({
           </button>{' '}
           <span className="font-mono text-[11px] text-[var(--text2)]/80">(Tanimoto {designHint.tanimoto.toFixed(2)})</span>
           {designHint.betterOn.length > 0 && (
-            <>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></>
-          )}.
+            <span>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></span>
+          )}
+          <span>.</span>
         </div>
       )}
 
@@ -316,7 +319,7 @@ function ParetoView({
               </div>
             </div>
             <div className="flex-1 relative min-w-0 min-h-0">
-               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} fdaData={fdaData} frontDepth={frontDepth} pinned={pinned} uncertainty={uncertainty} />
+               <ScatterChart key={`scatter-${axis.x}-${axis.y}-${i}-${expandedIdx}`} molecules={molecules} xKey={axis.x as string} yKey={axis.y as string} activeFilter={activeFilter} onSelectMolecule={onSelectMolecule} selectedMolIdx={selectedMolIdx} hoveredMolIdx={hoveredMolIdx} fdaData={fdaData} frontDepth={frontDepth} pinned={pinned} uncertainty={uncertainty} />
             </div>
           </div>
           );
@@ -389,13 +392,55 @@ function getMolPropValue(m: Molecule, key: string): number {
   return m.customProps?.[key] ?? 0;
 }
 
-function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, fdaData, frontDepth = 1, pinned, uncertainty = null }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number>; uncertainty?: UncertaintyAnalysis | null }) {
+function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, selectedMolIdx, hoveredMolIdx = null, fdaData, frontDepth = 1, pinned, uncertainty = null }: { molecules: Molecule[]; xKey: string; yKey: string; activeFilter: string | null; onSelectMolecule?: (idx: number) => void; selectedMolIdx?: number | null; hoveredMolIdx?: number | null; fdaData?: FDADrug[]; frontDepth?: number; pinned?: Set<number>; uncertainty?: UncertaintyAnalysis | null }) {
   const chartRef = useRef<ChartJS<'scatter', PointData[]> | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
   const selectedMolIdxRef = useRef(selectedMolIdx);
+  const hoveredMolIdxRef = useRef(hoveredMolIdx);
   const frontDepthRef = useRef(frontDepth);
   const pinnedRef = useRef(pinned);
   const uncertaintyRef = useRef(uncertainty);
   const [isZoomed, setIsZoomed] = useState(false);
+
+  // Keep Chart.js canvas strictly matched to card content box so plots never overflow
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      chartRef.current?.resize();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const xScaleCfg = useMemo(() => {
+    const vals = molecules.map((m) => getMolPropValue(m, xKey));
+    const fdaXKey = PROP_TO_FDA[xKey];
+    if (fdaData && fdaXKey) {
+      fdaData.forEach((d) => { const v = d[fdaXKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
+    }
+    return computeScatterAxisScale(vals, xKey);
+  }, [molecules, xKey, fdaData]);
+
+  const yScaleCfg = useMemo(() => {
+    const vals = molecules.map((m) => getMolPropValue(m, yKey));
+    const fdaYKey = PROP_TO_FDA[yKey];
+    if (fdaData && fdaYKey) {
+      fdaData.forEach((d) => { const v = d[fdaYKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
+    }
+    return computeScatterAxisScale(vals, yKey);
+  }, [molecules, yKey, fdaData]);
+
+  const overlapCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!isIntegerAxis(xKey) || !isIntegerAxis(yKey)) return counts;
+    for (const m of molecules) {
+      const k = `${Math.round(getMolPropValue(m, xKey))},${Math.round(getMolPropValue(m, yKey))}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return counts;
+  }, [molecules, xKey, yKey]);
+  const overlapCountsRef = useRef(overlapCounts);
   const data = useMemo(() => {
     const passData: PointData[] = [];
     const failData: PointData[] = [];
@@ -480,13 +525,15 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
   // Force chart redraw when selection, front depth or pins change
   useEffect(() => {
     selectedMolIdxRef.current = selectedMolIdx;
+    hoveredMolIdxRef.current = hoveredMolIdx;
     frontDepthRef.current = frontDepth;
     pinnedRef.current = pinned;
     uncertaintyRef.current = uncertainty;
+    overlapCountsRef.current = overlapCounts;
     if (chartRef.current) {
-      chartRef.current.update('none'); // 'none' = no animation
+      chartRef.current.update('none');
     }
-  }, [selectedMolIdx, frontDepth, pinned, uncertainty]);
+  }, [selectedMolIdx, hoveredMolIdx, frontDepth, pinned, uncertainty, overlapCounts]);
 
   // Custom plugin: gold ring for fronts within depth + teal pulse for selected.
   // Uses refs so the plugin instance is stable but always reads latest state.
@@ -495,9 +542,12 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
     afterDatasetsDraw(chart) {
       const ctx = chart.ctx;
       const selIdx = selectedMolIdxRef.current;
+      const hovIdx = hoveredMolIdxRef.current;
       const depth = frontDepthRef.current;
       const pins = pinnedRef.current;
       const unc = uncertaintyRef.current;
+      const overlaps = overlapCountsRef.current;
+      const drawnCounts = new Set<string>();
       const { left, top, width, height } = chart.chartArea;
       ctx.save();
       ctx.beginPath();
@@ -554,6 +604,25 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
             ctx.setLineDash([4, 3]);
             ctx.stroke();
             ctx.setLineDash([]);
+          } else if (hovIdx != null && raw.molIndex === hovIdx) {
+            ctx.beginPath();
+            ctx.arc(ex, ey, 14, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(247, 246, 244, 0.7)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+
+          if (raw.molIndex >= 0 && overlaps.size > 0) {
+            const key = `${Math.round(raw.x)},${Math.round(raw.y)}`;
+            const count = overlaps.get(key) ?? 0;
+            if (count >= 2 && !drawnCounts.has(key)) {
+              drawnCounts.add(key);
+              ctx.font = '600 9px monospace';
+              ctx.fillStyle = '#E8E6E3';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(count), ex, ey);
+            }
           }
         });
       }
@@ -563,12 +632,12 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
   }), []);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative w-full h-full min-w-0">
       <div
         ref={tooltipRef}
         id="pareto-tooltip"
-        className="absolute z-10 pointer-events-none hidden md:block px-3 py-2 bg-[var(--bg)] border border-[var(--border-10)] rounded-lg shadow-xl text-left max-w-[220px]"
-        style={{ opacity: 0 }}
+        className="absolute z-20 pointer-events-none hidden md:block px-3 py-2 bg-[var(--bg)] border border-[var(--border-10)] rounded-lg shadow-xl text-left min-w-[180px] max-w-[230px]"
+        style={{ opacity: 0, visibility: 'hidden' }}
       />
       {isZoomed && (
         <button
@@ -578,6 +647,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           Reset zoom
         </button>
       )}
+      <div ref={canvasWrapRef} className="relative w-full h-full min-w-0 overflow-hidden">
       <Scatter
         ref={chartRef}
         key={`${xKey}-${yKey}`}
@@ -618,7 +688,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                 const raw = dp?.raw as { label?: string; molIndex?: number } | undefined;
                 const molIndex = raw?.molIndex ?? -1;
                 const m = molIndex >= 0 && molIndex < molecules.length ? molecules[molIndex] : null;
-                const { offsetLeft: posX, offsetTop: posY } = ctx.chart.canvas;
+                const { offsetLeft: posX, offsetTop: posY, clientWidth: canvasW, clientHeight: canvasH } = ctx.chart.canvas;
                 const caretX = ctx.tooltip.caretX ?? 0;
                 const caretY = ctx.tooltip.caretY ?? 0;
                 if (m) {
@@ -627,31 +697,33 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                   const uncLine = u
                     ? `<div class="text-[10px] mb-1.5 font-mono ${u.tier === 'robust' ? 'text-[#4ade80]' : u.tier === 'sensitive' ? 'text-[#fbbf24]' : u.tier === 'contender' ? 'text-[#2dd4bf]' : 'text-[var(--text2)]'}">P(Front 1): ${u.pFront1}% · ${u.tier}</div>`
                     : '';
+                  const fmtVal = (key: string, v: number) => isIntegerAxis(key) ? String(Math.round(v)) : v.toFixed(2);
                   el.innerHTML = `
                     <div class="text-[12px]">
-                      <div class="font-semibold text-[var(--text-heading)] mb-1">${(m.name || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[var(--text2)] mb-1">${xKey}: ${getMolPropValue(m, xKey).toFixed(2)} &middot; ${yKey}: ${getMolPropValue(m, yKey).toFixed(2)}</div>
+                      <div class="font-semibold text-[var(--text-heading)] mb-1 truncate">${(m.name || '').replace(/_/g, ' ').replace(/</g, '&lt;')}</div>
+                      <div class="text-[var(--text2)] text-[11px] font-mono mb-1.5 whitespace-nowrap">${labelFor(xKey)}: ${fmtVal(xKey, getMolPropValue(m, xKey))} · ${labelFor(yKey)}: ${fmtVal(yKey, getMolPropValue(m, yKey))}</div>
                       ${uncLine}
                       <img src="${svgDataUrl}" alt="" class="w-24 h-[72px] object-contain bg-[var(--bg-deep)] rounded" />
                     </div>
                   `;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
                 } else if (raw && (raw.molIndex as number) < 0) {
-                  // FDA reference dot
                   el.innerHTML = `
                     <div class="text-[12px]">
                       <div class="font-semibold text-[var(--text2)] mb-0.5">${(raw.label || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[#6b7280] text-[10px]">FDA reference</div>
+                      <div class="text-[var(--text2)]/70 text-[10px]">FDA reference</div>
                     </div>
                   `;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
                 } else {
                   el.innerHTML = `<div class="text-[12px] text-[var(--text)]">${(raw?.label || '').replace(/</g, '&lt;')}</div>`;
-                  el.style.left = posX + caretX + 10 + 'px';
-                  el.style.top = posY + caretY - 10 + 'px';
                 }
+                const tipW = el.offsetWidth || 190;
+                const tipH = el.offsetHeight || 110;
+                const rawLeft = caretX + tipW + 16 > canvasW ? caretX - tipW - 12 : caretX + 12;
+                const rawTop = caretY + tipH + 12 > canvasH ? caretY - tipH - 8 : caretY - 10;
+                const left = Math.max(6, Math.min(Math.max(6, canvasW - tipW - 6), rawLeft));
+                const top = Math.max(6, Math.min(Math.max(6, canvasH - tipH - 6), rawTop));
+                el.style.left = `${posX + left}px`;
+                el.style.top = `${posY + top}px`;
                 el.style.visibility = 'visible';
                 el.style.opacity = '1';
               },
@@ -677,40 +749,33 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
             x: {
               title: { display: true, text: labelFor(xKey), color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
               grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--border-10').trim() },
-              ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              ...((() => {
-                const vals = molecules.map(m => getMolPropValue(m, xKey));
-                const fdaXKey = PROP_TO_FDA[xKey as string];
-                if (fdaData && fdaXKey) {
-                  fdaData.forEach(d => { const v = d[fdaXKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
-                }
-                if (vals.length === 0) return {};
-                const min = Math.min(...vals);
-                const max = Math.max(...vals);
-                const pad = (max - min) * 0.15 || 1;
-                return { min: min - pad, max: max + pad };
-              })()),
+              ticks: {
+                color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim(),
+                maxTicksLimit: 7,
+                ...(xScaleCfg.stepSize !== undefined ? { stepSize: xScaleCfg.stepSize } : {}),
+                ...(xScaleCfg.precision !== undefined ? { precision: xScaleCfg.precision } : {}),
+                callback: (val: string | number) => formatScatterTick(Number(val), xKey),
+              },
+              min: xScaleCfg.min,
+              max: xScaleCfg.max,
             },
             y: {
               title: { display: true, text: labelFor(yKey), color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
               grid: { color: getComputedStyle(document.documentElement).getPropertyValue('--border-10').trim() },
-              ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim() },
-              ...((() => {
-                const vals = molecules.map(m => getMolPropValue(m, yKey));
-                const fdaYKey = PROP_TO_FDA[yKey as string];
-                if (fdaData && fdaYKey) {
-                  fdaData.forEach(d => { const v = d[fdaYKey as keyof FDADrug]; if (typeof v === 'number') vals.push(v); });
-                }
-                if (vals.length === 0) return {};
-                const min = Math.min(...vals);
-                const max = Math.max(...vals);
-                const pad = (max - min) * 0.15 || 1;
-                return { min: min - pad, max: max + pad };
-              })()),
-            }
+              ticks: {
+                color: getComputedStyle(document.documentElement).getPropertyValue('--canvas-sublabel').trim(),
+                maxTicksLimit: 7,
+                ...(yScaleCfg.stepSize !== undefined ? { stepSize: yScaleCfg.stepSize } : {}),
+                ...(yScaleCfg.precision !== undefined ? { precision: yScaleCfg.precision } : {}),
+                callback: (val: string | number) => formatScatterTick(Number(val), yKey),
+              },
+              min: yScaleCfg.min,
+              max: yScaleCfg.max,
+            },
           }
         }}
       />
+      </div>
     </div>
   );
 }

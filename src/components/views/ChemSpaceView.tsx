@@ -308,9 +308,9 @@ function ChemSpaceView({
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
         tooltipRef.current.style.display = 'block';
-        tooltipRef.current.style.left = `${Math.min(x + 12, rect.width - 140)}px`;
+        tooltipRef.current.style.left = `${Math.max(6, Math.min(x + 12, rect.width - 190))}px`;
         tooltipRef.current.style.top = `${Math.max(y - 36, 4)}px`;
-        tooltipRef.current.textContent = molecules[hit.idx].name;
+        tooltipRef.current.textContent = molecules[hit.idx].name.replace(/_/g, ' ');
       } else {
         tooltipRef.current.style.display = 'none';
       }
@@ -395,19 +395,19 @@ function ChemSpaceView({
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       {/* Header */}
-      <div className="mb-4 flex items-start justify-between gap-4 flex-wrap">
+      <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
           <p className="text-[12px] text-[var(--text2)] mt-0.5">
-            2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits) — points closer together = more structurally similar
+            2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits). Closer points are more structurally similar.
             {projection === 'tsne' && molecules.length < 4 && (
-              <span className="ml-2 text-[#f59e0b]">(t-SNE requires ≥ 4 molecules — showing PCA fallback)</span>
+              <span className="ml-2 text-[var(--status-warn)]">(t-SNE requires ≥ 4 molecules; showing PCA fallback)</span>
             )}
           </p>
         </div>
 
         {/* Dropdowns */}
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           {/* Fingerprint selector */}
           <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
             <label htmlFor="fp-radius" className="whitespace-nowrap">Fingerprint</label>
@@ -482,7 +482,7 @@ function ChemSpaceView({
       {/* Canvas area */}
       <div
         ref={containerRef}
-        className="w-full h-[500px] relative rounded-md overflow-hidden bg-[var(--bg)]"
+        className="w-full h-[400px] relative rounded-md overflow-hidden bg-[var(--bg)]"
       >
         {/* Spinner */}
         {isComputing && (
@@ -514,23 +514,49 @@ function ChemSpaceView({
           onWheel={handleWheel}
         />
 
-        {/* Zoom controls */}
-        <div className="absolute bottom-3 right-3 flex flex-col gap-1 z-10">
+        {/* Zoom controls (matching EggView) */}
+        <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)]/95 backdrop-blur-md surface-popover">
+          {zoom !== 1 && (
+            <button
+              type="button"
+              onClick={resetView}
+              className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[12px]"
+              title="Reset zoom"
+              aria-label="Reset zoom"
+            >↺</button>
+          )}
           <button
-            onClick={() => setZoom(z => Math.min(z * 1.3, 12))}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[14px] font-bold hover:border-[var(--accent)] transition-colors"
-            title="Zoom in"
-          >+</button>
-          <button
-            onClick={() => setZoom(z => Math.max(z / 1.3, 0.5))}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[14px] font-bold hover:border-[var(--accent)] transition-colors"
+            type="button"
+            onClick={() => {
+              const rect = containerRef.current?.getBoundingClientRect();
+              const cx = (rect?.width ?? 400) / 2;
+              const cy = (rect?.height ?? 400) / 2;
+              setZoom((prev) => {
+                const next = Math.max(prev / 1.3, 0.5);
+                setOffset((o) => ({ x: cx - (cx - o.x) * (next / prev), y: cy - (cy - o.y) * (next / prev) }));
+                return next;
+              });
+            }}
+            className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[14px] font-medium"
             title="Zoom out"
+            aria-label="Zoom out"
           >−</button>
           <button
-            onClick={resetView}
-            className="w-7 h-7 flex items-center justify-center bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[var(--text)] text-[11px] hover:border-[var(--accent)] transition-colors"
-            title="Reset zoom"
-          >⊙</button>
+            type="button"
+            onClick={() => {
+              const rect = containerRef.current?.getBoundingClientRect();
+              const cx = (rect?.width ?? 400) / 2;
+              const cy = (rect?.height ?? 400) / 2;
+              setZoom((prev) => {
+                const next = Math.min(prev * 1.3, 12);
+                setOffset((o) => ({ x: cx - (cx - o.x) * (next / prev), y: cy - (cy - o.y) * (next / prev) }));
+                return next;
+              });
+            }}
+            className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[14px] font-medium"
+            title="Zoom in"
+            aria-label="Zoom in"
+          >+</button>
         </div>
 
         {/* Zoom level badge */}
@@ -549,8 +575,8 @@ function ChemSpaceView({
 
       {/* Footer explanation */}
       <div className="mt-4 text-[11px] text-[var(--text2)] leading-relaxed">
-        <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints — clusters indicate scaffold families.
-        Click a point to select that molecule. Hover to see its name. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>. Use the "Projection" dropdown to switch between UMAP, PCA, and t-SNE. Use "Color by" to highlight different properties.
+        <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints; clusters indicate scaffold families.
+        Click a point to select that molecule. Hover to see its name. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>.
       </div>
     </div>
   );

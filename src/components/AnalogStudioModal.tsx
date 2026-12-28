@@ -61,17 +61,39 @@ export default function AnalogStudioModal({
   const [analogName, setAnalogName] = useState(`${parent.name}_analog`);
 
   const current = history[historyPos] ?? { smiles: parent.smiles, molblock: '' };
+  const hasChanges = (initialState?.smiles ?? parent.smiles) !== current.smiles;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
       if (e.key === 'Escape') {
         e.stopPropagation();
         onClose();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isInput) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          setHistoryPos((prev) => {
+            if (prev >= history.length - 1) return prev;
+            const next = prev + 1;
+            setSmilesInput(history[next].smiles);
+            return next;
+          });
+        } else {
+          setHistoryPos((prev) => {
+            if (prev <= 0) return prev;
+            const next = prev - 1;
+            setSmilesInput(history[next].smiles);
+            return next;
+          });
+        }
       }
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, history]);
 
   const parsed2D = useMemo(() => parseMolblock2D(current.molblock), [current.molblock]);
 
@@ -369,15 +391,18 @@ export default function AnalogStudioModal({
     const maxY = allY.length ? Math.max(...allY) : 1;
     const W = 320;
     const H = 136;
-    const pL = 34;
+    const pL = 38;
     const pR = 12;
-    const pT = 10;
-    const pB = 22;
+    const pT = 12;
+    const pB = 26;
     const toX = (v: number) => pL + ((v - minX) / (maxX - minX || 1)) * (W - pL - pR);
     const toY = (v: number) => pT + ((maxY - v) / (maxY - minY || 1)) * (H - pT - pB);
+    const fmtTick = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[136px] block rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[142px] block rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
+        <line x1={pL} y1={pT} x2={pL} y2={H - pB} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
+        <line x1={pL} y1={H - pB} x2={W - pR} y2={H - pB} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
         {pts.map((pt, i) => (
           <circle
             key={i}
@@ -388,7 +413,7 @@ export default function AnalogStudioModal({
             fillOpacity={pt.isParent ? 0.95 : pt.isF1 ? 0.85 : 0.45}
           />
         ))}
-        {px !== null && py !== null && ax !== null && ay !== null && (
+        {px !== null && py !== null && ax !== null && ay !== null && hasChanges && (
           <line
             x1={toX(px)}
             y1={toY(py)}
@@ -397,15 +422,36 @@ export default function AnalogStudioModal({
             stroke="#2DD4BF"
             strokeWidth={1.6}
             strokeDasharray="3 2"
+            className="transition-all duration-200"
           />
         )}
         {ax !== null && ay !== null && (
-          <circle cx={toX(ax)} cy={toY(ay)} r={5.2} fill="#2DD4BF" stroke="#0E0D0C" strokeWidth={1.2} />
+          <circle
+            cx={toX(ax)}
+            cy={toY(ay)}
+            r={5.2}
+            fill="#2DD4BF"
+            stroke="#0E0D0C"
+            strokeWidth={1.2}
+            className="transition-all duration-200"
+          />
         )}
-        <text x={(pL + W - pR) / 2} y={H - 5} textAnchor="middle" fontSize={9.5} fill="#9C9893">
+        <text x={pL} y={H - 13} textAnchor="start" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+          {fmtTick(minX)}
+        </text>
+        <text x={W - pR} y={H - 13} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+          {fmtTick(maxX)}
+        </text>
+        <text x={pL - 4} y={pT + 6} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+          {fmtTick(maxY)}
+        </text>
+        <text x={pL - 4} y={H - pB} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+          {fmtTick(minY)}
+        </text>
+        <text x={(pL + W - pR) / 2} y={H - 3} textAnchor="middle" fontSize={9.5} fill="#9C9893">
           {labelFor(xk)}
         </text>
-        <text x={11} y={(pT + H - pB) / 2} textAnchor="middle" fontSize={9.5} fill="#9C9893" transform={`rotate(-90 11 ${(pT + H - pB) / 2})`}>
+        <text x={9} y={(pT + H - pB) / 2} textAnchor="middle" fontSize={9.5} fill="#9C9893" transform={`rotate(-90 9 ${(pT + H - pB) / 2})`}>
           {labelFor(yk)}
         </text>
       </svg>
@@ -415,10 +461,10 @@ export default function AnalogStudioModal({
   const statusMeta = impact
     ? {
         jumped_to_front: { label: 'Jumps onto Front 1 ↑', tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35' },
-        stayed_on_front: { label: `Stays on Front 1 · dominates ${impact.dominatesCount}`, tone: 'text-[#E5B96F] bg-[#E5B96F]/12 border-[#E5B96F]/35' },
+        stayed_on_front: { label: `Stays on Front 1 · dominates ${impact.dominatesCount}`, tone: 'text-[var(--yellow)] bg-[var(--yellow)]/12 border-[var(--yellow)]/35' },
         improved_rank: { label: `Improves rank (F${impact.parentRank} → F${impact.analogRank})`, tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35' },
         dropped_off_front: { label: `Drops off Front 1 (F1 → F${impact.analogRank})`, tone: 'text-[var(--status-warn)] bg-[var(--status-warn-bg)] border-[var(--status-warn)]/35' },
-        unchanged: { label: `Rank F${impact.analogRank ?? '—'} (unchanged)`, tone: 'text-[var(--text2)] bg-[var(--surface2)] border-[var(--border-10)]' },
+        unchanged: { label: `Rank F${impact.analogRank ?? '-'} (unchanged)`, tone: 'text-[var(--text2)] bg-[var(--surface2)] border-[var(--border-10)]' },
       }[impact.status]
     : null;
 
@@ -437,18 +483,18 @@ export default function AnalogStudioModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--overlay)] backdrop-blur-[2px] p-3 sm:p-5"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Analog Studio"
-        className="w-full max-w-5xl max-h-[92vh] overflow-y-auto custom-scrollbar bg-[var(--surface)] border border-[var(--border-10)] rounded-xl shadow-2xl flex flex-col"
+        className="w-full max-w-5xl max-h-[90vh] overflow-hidden bg-[var(--surface)] surface-popover rounded-xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[var(--border-5)] flex items-center justify-between gap-3">
+        {/* Sticky Header */}
+        <div className="shrink-0 px-5 py-3 border-b border-[var(--border-5)] flex items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="min-w-0">
             <h2 className="text-[15px] font-semibold text-[var(--text-heading)] flex items-center gap-2">
               Analog Studio
@@ -462,8 +508,8 @@ export default function AnalogStudioModal({
               type="button"
               onClick={handleUndo}
               disabled={historyPos <= 0}
-              className="p-1.5 rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] disabled:opacity-30"
-              title="Undo"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 transition-colors"
+              title="Undo (Ctrl+Z)"
               aria-label="Undo"
             >
               <Undo2 size={13} />
@@ -472,8 +518,8 @@ export default function AnalogStudioModal({
               type="button"
               onClick={handleRedo}
               disabled={historyPos >= history.length - 1}
-              className="p-1.5 rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] disabled:opacity-30"
-              title="Redo"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 transition-colors"
+              title="Redo (Ctrl+Shift+Z)"
               aria-label="Redo"
             >
               <Redo2 size={13} />
@@ -481,7 +527,8 @@ export default function AnalogStudioModal({
             <button
               type="button"
               onClick={handleReset}
-              className="p-1.5 rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)]"
+              disabled={!hasChanges}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] disabled:opacity-30 transition-colors"
               title="Reset to parent"
               aria-label="Reset to parent"
             >
@@ -490,7 +537,7 @@ export default function AnalogStudioModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] ml-1"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] ml-1 transition-colors"
               aria-label="Close Analog Studio"
             >
               <X size={16} />
@@ -498,8 +545,8 @@ export default function AnalogStudioModal({
           </div>
         </div>
 
-        {/* Main 2-column body */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5 p-5">
+        {/* Scrollable 2-column body */}
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5 p-5">
           {/* Left: Interactive 2D Editor */}
           <div className="space-y-3 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-[var(--text2)]">
@@ -527,16 +574,17 @@ export default function AnalogStudioModal({
                   key={sym}
                   type="button"
                   onClick={() => handleSwapElement(sym)}
-                  className="px-2.5 py-1 rounded text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
+                  className="h-7 px-2.5 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
                   style={{ color: atomColor(sym) }}
                 >
                   {sym}
                 </button>
               ))}
+              <span className="h-4 w-px bg-[var(--border-10)] mx-1" />
               <button
                 type="button"
                 onClick={handleDeleteAtom}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors ml-auto"
+                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors"
                 title="Delete selected atom"
               >
                 <Trash2 size={11} />
@@ -553,7 +601,7 @@ export default function AnalogStudioModal({
                   type="button"
                   onClick={() => handleAttachGroup(g.id)}
                   title={g.title}
-                  className="px-2 py-1 rounded text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors"
+                  className="h-7 px-2 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors"
                 >
                   {g.label}
                 </button>
@@ -570,12 +618,12 @@ export default function AnalogStudioModal({
                   if (e.key === 'Enter') handleApplySmiles();
                 }}
                 aria-label="Analog SMILES"
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded text-[11px] font-mono bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                className="flex-1 min-w-0 h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
               />
               <button
                 type="button"
                 onClick={handleApplySmiles}
-                className="px-3 py-1.5 rounded text-[11px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] shrink-0"
+                className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] transition-colors shrink-0"
               >
                 Apply
               </button>
@@ -598,7 +646,17 @@ export default function AnalogStudioModal({
               </div>
             )}
 
-            {renderMiniScatter()}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] text-[var(--text2)]">
+                <span>Live Pareto shift</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-heading)]" /> Parent
+                  <ArrowRight size={10} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--selection)]" /> Analog
+                </span>
+              </div>
+              {renderMiniScatter()}
+            </div>
 
             {/* Delta Table */}
             <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg overflow-hidden">
@@ -615,7 +673,8 @@ export default function AnalogStudioModal({
                   {deltaRows.map((row) => {
                     const pVal = parent.props[row.key] as number;
                     const aVal = analogMol ? (analogMol.props[row.key] as number) : null;
-                    const delta = aVal !== null ? aVal - pVal : null;
+                    const rawDelta = aVal !== null ? aVal - pVal : null;
+                    const delta = rawDelta !== null && Math.abs(rawDelta) < 1e-6 ? 0 : rawDelta;
                     const isBetter =
                       delta !== null && Math.abs(delta) > 1e-4 && row.lowerBetter !== undefined
                         ? (row.lowerBetter ? delta < 0 : delta > 0)
@@ -625,7 +684,7 @@ export default function AnalogStudioModal({
                         <td className="py-1 pl-3 font-sans text-[var(--text2)]">{row.label}</td>
                         <td className="py-1 px-2 text-right text-[var(--text2)]">{pVal.toFixed(row.dec)}</td>
                         <td className="py-1 px-2 text-right text-[var(--text-heading)]">
-                          {aVal !== null ? aVal.toFixed(row.dec) : '—'}
+                          {aVal !== null ? aVal.toFixed(row.dec) : '-'}
                         </td>
                         <td
                           className={`py-1 pr-3 text-right ${
@@ -637,8 +696,8 @@ export default function AnalogStudioModal({
                           }`}
                         >
                           {delta !== null
-                            ? `${delta >= 0 ? '+' : ''}${delta.toFixed(row.dec)}`
-                            : '—'}
+                            ? (delta === 0 ? '0' : `${delta > 0 ? '+' : ''}${delta.toFixed(row.dec)}`)
+                            : '-'}
                         </td>
                       </tr>
                     );
@@ -655,16 +714,16 @@ export default function AnalogStudioModal({
                 <span className={`px-2 py-0.5 rounded ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
                   Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[var(--text2)] ml-auto">
-                  Parent <ArrowRight size={10} /> Analog
-                </span>
+                {!hasChanges && (
+                  <span className="text-[var(--text2)] ml-auto">Edit an atom to enable save</span>
+                )}
               </div>
             )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-[var(--border-5)] flex flex-wrap items-center justify-between gap-3">
+        {/* Sticky Footer */}
+        <div className="shrink-0 px-5 py-3 border-t border-[var(--border-5)] flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)]">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <label htmlFor="analog-name-input" className="text-[11px] text-[var(--text2)] shrink-0">
               Name
@@ -674,23 +733,23 @@ export default function AnalogStudioModal({
               type="text"
               value={analogName}
               onChange={(e) => setAnalogName(e.target.value)}
-              className="flex-1 max-w-[260px] px-2.5 py-1.5 rounded text-[12px] bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--accent)]"
+              className="flex-1 max-w-[260px] h-8 px-2.5 rounded-md text-[12px] bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--accent)]"
             />
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleReplace}
-              disabled={!analogMol}
-              className="px-3 py-1.5 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 transition-colors"
+              disabled={!analogMol || !hasChanges}
+              className="h-8 px-3 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Replace parent
             </button>
             <button
               type="button"
               onClick={handleAdd}
-              disabled={!analogMol}
-              className="px-3.5 py-1.5 rounded-md text-[12px] font-medium bg-[var(--accent)] text-white hover:bg-[var(--accent2)] disabled:opacity-40 transition-colors"
+              disabled={!analogMol || !hasChanges}
+              className="h-8 px-3.5 rounded-md text-[12px] font-medium bg-[var(--accent)] text-white hover:bg-[var(--accent2)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Add to workspace
             </button>
