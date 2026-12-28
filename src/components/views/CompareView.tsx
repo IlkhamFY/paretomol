@@ -350,12 +350,12 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
       {/* Structures */}
       <div className="grid grid-cols-2 gap-4 mb-8">
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-[var(--selection)]/40">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-selection/40">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m1.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m1.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m1.smiles}</div>
         </div>
-        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-[var(--yellow)]/40">
+        <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-yellow/40">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m2.smiles) }} />
           <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px]">{m2.name}</div>
           <div className="text-[10px] text-[var(--text2)] font-mono mt-1 break-all px-2">{m2.smiles}</div>
@@ -383,16 +383,16 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
             const fmt = p.key === 'FrCSP3' ? 3 : 1;
 
             return (
-              <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-[var(--bg)]/50 py-1 hover:bg-[var(--bg)]">
+              <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-bg/50 py-1 hover:bg-[var(--bg)]">
                 <div className={`text-right font-mono text-[12px] pr-2 ${winner === 1 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v1.toFixed(fmt)}
                 </div>
                 <div className="relative h-4 flex justify-end items-center mr-2">
-                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[var(--status-pass)]' : 'bg-[var(--selection)]/75'}`} style={{ width: `${pct1}%` }} />
+                  <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[var(--status-pass)]' : 'bg-selection/75'}`} style={{ width: `${pct1}%` }} />
                 </div>
                 <div className="text-center text-[12px] text-[var(--text2)] truncate px-1">{p.label}</div>
                 <div className="relative h-4 flex justify-start items-center ml-2">
-                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[var(--status-pass)]' : 'bg-[var(--yellow)]/75'}`} style={{ width: `${pct2}%` }} />
+                  <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[var(--status-pass)]' : 'bg-yellow/75'}`} style={{ width: `${pct2}%` }} />
                 </div>
                 <div className={`text-left font-mono text-[12px] pl-2 ${winner === 2 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {v2.toFixed(fmt)}

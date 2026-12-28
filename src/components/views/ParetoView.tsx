@@ -243,7 +243,7 @@ function ParetoView({
           </span>
           {frontDepth > 1 && (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-[var(--yellow)]/70 bg-transparent" />
+              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-yellow/70 bg-transparent" />
               Fronts 2+
             </span>
           )}
@@ -272,7 +272,7 @@ function ParetoView({
           >
             {molecules[designHint.index].name.replace(/_/g, ' ')}
           </button>{' '}
-          <span className="font-mono text-[11px] text-[var(--text2)]/80">(Tanimoto {designHint.tanimoto.toFixed(2)})</span>
+          <span className="font-mono text-[11px] text-text2/80">(Tanimoto {designHint.tanimoto.toFixed(2)})</span>
           {designHint.betterOn.length > 0 && (
             <span>, better on <span className="text-[var(--text)]">{designHint.betterOn.map(labelFor).join(', ')}</span></span>
           )}
@@ -710,7 +710,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                   el.innerHTML = `
                     <div class="text-[12px]">
                       <div class="font-semibold text-[var(--text2)] mb-0.5">${(raw.label || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-[var(--text2)]/70 text-[10px]">FDA reference</div>
+                      <div class="text-text2/70 text-[10px]">FDA reference</div>
                     </div>
                   `;
                 } else {

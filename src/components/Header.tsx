@@ -168,7 +168,7 @@ export default function Header({
 
   return (
     <header
-      className={`h-12 shrink-0 px-3 sm:px-4 md:px-5 border-b border-[var(--border-5)] bg-[var(--bg)]/90 backdrop-blur-md relative z-30 ${
+      className={`h-12 shrink-0 px-3 sm:px-4 md:px-5 border-b border-[var(--border-5)] bg-bg/90 backdrop-blur-md relative z-30 ${
         moleculeCount > 0
           ? 'flex items-center justify-between gap-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-3'
           : 'flex items-center justify-between gap-2'
@@ -189,7 +189,7 @@ export default function Header({
         <button
           type="button"
           onClick={onReset}
-          className="flex items-center gap-2 text-left px-1 -ml-1 h-7 rounded-md hover:bg-[var(--surface2)]/60 transition-colors whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 text-left px-1 -ml-1 h-7 rounded-md hover:bg-surface2/60 transition-colors whitespace-nowrap shrink-0"
           title="Reset to start"
         >
           <span className="text-[16px] font-semibold tracking-[-0.02em] leading-none">
@@ -292,7 +292,7 @@ export default function Header({
                   >
                     {exportGroups.map((group, gi) => (
                       <div key={group.label} className={gi > 0 ? 'mt-1 pt-1 border-t border-[var(--border-5)]' : ''}>
-                        <div className="px-2.5 py-1 text-[10px] uppercase tracking-[0.06em] font-medium text-[var(--text2)]/70">
+                        <div className="px-2.5 py-1 text-[10px] uppercase tracking-[0.06em] font-medium text-text2/70">
                           {group.label}
                         </div>
                         {group.items.map((a) => (

@@ -201,7 +201,7 @@ function CommandPaletteDialog({
             return (
               <div key={item.id}>
                 {header && (
-                  <div className="px-4 pt-3 pb-1 text-[10px] uppercase tracking-[1.2px] font-medium text-[var(--text2)]/70">
+                  <div className="px-4 pt-3 pb-1 text-[10px] uppercase tracking-[1.2px] font-medium text-text2/70">
                     {header}
                   </div>
                 )}
@@ -213,7 +213,7 @@ function CommandPaletteDialog({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => { item.run(); onClose(); }}
                   className={`w-full flex items-center justify-between gap-4 px-4 py-2 text-left transition-colors ${
-                    i === active ? 'bg-[var(--surface2)]' : 'hover:bg-[var(--surface2)]/60'
+                    i === active ? 'bg-[var(--surface2)]' : 'hover:bg-surface2/60'
                   }`}
                 >
                   <span className="text-[13px] text-[var(--text-heading)] truncate" title={item.label}>{item.label}</span>

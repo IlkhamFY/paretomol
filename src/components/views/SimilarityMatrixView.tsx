@@ -53,7 +53,7 @@ function TopPairsList({ molecules, matrix, onComparePair }: { molecules: Molecul
           <button
             key={idx}
             onClick={() => onComparePair?.(p.i, p.j)}
-            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-[var(--accent)]/40 transition-colors text-left"
+            className="flex items-center justify-between p-2.5 bg-[var(--bg)] border border-[var(--border-5)] rounded-md hover:border-accent/40 transition-colors text-left"
           >
             <div className="flex-1 min-w-0">
               <div className="text-[12px] text-[var(--text)] truncate">{molecules[p.i].name}</div>

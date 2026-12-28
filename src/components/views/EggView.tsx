@@ -646,8 +646,8 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         <div className="flex flex-wrap items-center gap-1.5">
           {([
             ['bbb', 'BBB', grouped.bbb.length, 'bg-[var(--yellow)]'],
-            ['gia', 'GI absorbed', grouped.gia.length, 'bg-[var(--text)]/70'],
-            ['outside', 'Outside', grouped.outside.length, 'bg-[var(--text2)]/50'],
+            ['gia', 'GI absorbed', grouped.gia.length, 'bg-text/70'],
+            ['outside', 'Outside', grouped.outside.length, 'bg-text2/50'],
           ] as const).map(([key, label, count, dotClass]) => {
             const active = zoneFilter === key;
             const muted = zoneFilter !== null && !active;
@@ -672,7 +672,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
           })}
           {fdaData && fdaData.length > 0 && (
             <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] text-[var(--text2)] border border-[var(--border-5)] bg-[var(--bg)]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--text2)]/50" />
+              <span className="w-1.5 h-1.5 rounded-full bg-text2/50" />
               <span>FDA</span>
               <span className="font-mono text-[10px]">{fdaData.length}</span>
             </span>
@@ -728,7 +728,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
         })()}
 
         {/* Apple-Maps-style floating zoom control */}
-        <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)]/95 backdrop-blur-md surface-popover">
+        <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-surface/95 backdrop-blur-md surface-popover">
           {isZoomed && (
             <button
               type="button"
@@ -776,8 +776,8 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
               key={zone}
               className={`rounded-lg border p-3 transition-colors ${
                 isFocused
-                  ? 'border-[var(--border-20)] bg-[var(--surface2)]/40'
-                  : 'border-[var(--border-5)] bg-[var(--bg)]/60'
+                  ? 'border-[var(--border-20)] bg-surface2/40'
+                  : 'border-[var(--border-5)] bg-bg/60'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
@@ -785,7 +785,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
                 <span className="font-mono text-[10px] text-[var(--text2)]">{items.length}</span>
               </div>
               {items.length === 0 ? (
-                <p className="text-[11px] text-[var(--text2)]/60">None</p>
+                <p className="text-[11px] text-text2/60">None</p>
               ) : (
                 <div className="flex flex-wrap gap-1 max-h-[140px] overflow-y-auto custom-scrollbar">
                   {items.map(({ mol, idx }) => {

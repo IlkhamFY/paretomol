@@ -253,7 +253,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
     <div className="space-y-5">
       {/* Header */}
       {computeError && (
-        <div className="px-3 py-2 rounded-md border border-[var(--status-fail)]/30 bg-[var(--status-fail-bg)] text-[11px] text-[var(--status-fail)]">
+        <div className="px-3 py-2 rounded-md border border-status-fail/30 bg-[var(--status-fail-bg)] text-[11px] text-[var(--status-fail)]">
           {computeError}
         </div>
       )}
@@ -271,7 +271,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 onClick={runCompute}
                 disabled={computing}
                 title="Exact Ertl SA score, RAScore, and SCScore computed automatically and added as Pareto objectives. Click to recompute. Free, no API key."
-                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-[var(--accent)]/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-accent/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 {computing ? 'Computing…' : anyScored ? 'Refresh SA / RA / SC' : 'Compute SA / RA / SC'}
               </button>
@@ -359,22 +359,22 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             onChange={(e) => setPriceUrlDraft(e.target.value)}
             placeholder="Price API URL (https://...)"
             aria-label="Price Space URL"
-            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/60 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
           />
-          <span className="text-[10px] text-[var(--text2)]/70">or</span>
+          <span className="text-[10px] text-text2/70">or</span>
           <input
             type="password"
             value={molportKeyDraft}
             onChange={(e) => setMolportKeyDraft(e.target.value)}
             placeholder="MolPort API Key (local BYOK)"
             aria-label="MolPort API Key"
-            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-[var(--text2)]/60 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="button"
             onClick={handleSaveLiveConfig}
             disabled={fetchingLive}
-            className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-[var(--accent)]/20 disabled:opacity-40 shrink-0 transition-colors"
+            className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-accent/20 disabled:opacity-40 shrink-0 transition-colors"
           >
             {fetchingLive ? 'Fetching…' : 'Save & Fetch live $'}
           </button>
@@ -416,7 +416,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 <div className="text-[11px] text-[var(--text2)] mt-1 leading-relaxed">
                   The amber regions drive synthetic difficulty{diffMap.saText ? ` (${diffMap.saText})` : ''}: {diffMap.driverParts.join(' · ')}.
                 </div>
-                <div className="text-[10px] text-[var(--text2)]/60 mt-1.5 leading-snug">
+                <div className="text-[10px] text-text2/60 mt-1.5 leading-snug">
                   Amber marks the make-ability drivers: stereocentres (exact CIP atoms) and non-aromatic (saturated/fused) ring systems. Simplifying these is usually what lowers the SA score.
                 </div>
               </>
@@ -454,7 +454,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[var(--selection-bg)] border-[var(--selection)]/40 ring-1 ring-[var(--selection)]/20'
+                  ? 'bg-[var(--selection-bg)] border-selection/40 ring-1 ring-selection/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
@@ -511,14 +511,14 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 ) : (
                   <>
                     <div className="text-[13px] font-mono text-[var(--text)]">{r.make.toFixed(1)}</div>
-                    <div className="text-[9px] text-[var(--text2)]/70" title="Fast client-side estimate">est.</div>
+                    <div className="text-[9px] text-text2/70" title="Fast client-side estimate">est.</div>
                   </>
                 )}
                 {typeof r.mol.customProps.RAScore === 'number' && (
-                  <div className="text-[10px] font-mono text-[var(--text2)]/70" title="Retrosynthetic accessibility (RAScore): 0 hard – 1 easy">RA {r.mol.customProps.RAScore.toFixed(2)}</div>
+                  <div className="text-[10px] font-mono text-text2/70" title="Retrosynthetic accessibility (RAScore): 0 hard – 1 easy">RA {r.mol.customProps.RAScore.toFixed(2)}</div>
                 )}
                 {typeof r.mol.customProps.SCScore === 'number' && (
-                  <div className="text-[10px] font-mono text-[var(--text2)]/70" title="Synthetic complexity (SCScore): 1 simple – 5 complex">SC {r.mol.customProps.SCScore.toFixed(1)}</div>
+                  <div className="text-[10px] font-mono text-text2/70" title="Synthetic complexity (SCScore): 1 simple – 5 complex">SC {r.mol.customProps.SCScore.toFixed(1)}</div>
                 )}
               </div>
 
@@ -552,7 +552,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                   );
                 })()}
                 {!r.vendorsKnown ? (
-                  <span className="text-[11px] text-[var(--text2)]/40" title="Use Check buyability above">-</span>
+                  <span className="text-[11px] text-text2/40" title="Use Check buyability above">-</span>
                 ) : r.buyable && r.cid ? (
                   <a
                     href={`https://pubchem.ncbi.nlm.nih.gov/compound/${r.cid}#section=Chemical-Vendors`}

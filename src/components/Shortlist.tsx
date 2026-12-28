@@ -59,7 +59,7 @@ export function ShortlistTrigger({
       onClick={onToggle}
       className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
         isOpen
-          ? 'bg-[var(--accent)]/12 border-[var(--accent)]/40 text-[var(--text-heading)]'
+          ? 'bg-accent/10 border-accent/40 text-[var(--text-heading)]'
           : 'bg-[var(--surface)] border-[var(--border-10)] text-[var(--text)] hover:border-[var(--border-20)]'
       }`}
       title="Toggle shortlist panel"
@@ -132,7 +132,7 @@ export function ShortlistPanel({
           return (
             <div
               key={idx}
-              className="flex items-center gap-2.5 py-1.5 px-1.5 rounded-lg hover:bg-[var(--surface2)]/70 transition-colors"
+              className="flex items-center gap-2.5 py-1.5 px-1.5 rounded-lg hover:bg-surface2/70 transition-colors"
             >
               <button
                 type="button"

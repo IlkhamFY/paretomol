@@ -992,7 +992,7 @@ export default function App() {
     <div className="h-screen max-w-[100vw] overflow-hidden bg-[var(--bg-deep)] flex flex-col font-sans text-[var(--text)]">
       {windowDragging && (
         <div className="fixed inset-0 z-[90] bg-[var(--overlay)] backdrop-blur-md flex items-center justify-center pointer-events-none animate-fade-in">
-          <div className="px-8 py-6 rounded-2xl bg-[var(--surface)]/95 border-2 border-dashed border-[var(--accent)] shadow-2xl text-center">
+          <div className="px-8 py-6 rounded-2xl bg-surface/95 border-2 border-dashed border-[var(--accent)] shadow-2xl text-center">
             <div className="text-[16px] font-semibold text-[var(--text-heading)]">Drop file to analyze</div>
             <div className="text-[12px] text-[var(--text2)] mt-1">Supports SDF, CSV, TSV, and plain SMILES (.txt)</div>
           </div>
@@ -1002,7 +1002,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] max-w-[calc(100vw-2rem)] text-center px-4 py-2 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] max-w-[calc(100vw-2rem)] text-center px-4 py-2 bg-[var(--surface)] border border-accent/50 rounded-full text-[12px] font-medium text-[var(--text-heading)] shadow-xl animate-fade-in"
         >
           {toast}
         </div>

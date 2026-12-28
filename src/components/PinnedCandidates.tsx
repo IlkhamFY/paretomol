@@ -125,7 +125,7 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
                         type="button"
                         onClick={() => togglePin(i)}
                         aria-label={`Unpin ${molecules[i].name}`}
-                        className="absolute top-1 right-1 w-5 h-5 inline-flex items-center justify-center rounded bg-[var(--surface)]/90 border border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--status-fail)] transition-colors"
+                        className="absolute top-1 right-1 w-5 h-5 inline-flex items-center justify-center rounded bg-surface/90 border border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--status-fail)] transition-colors"
                       >
                         <X size={10} />
                       </button>
@@ -158,7 +158,7 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
                     <td className="py-1.5 pr-4 text-[var(--text2)]">
                       {row.label}
                       {row.direction && (
-                        <span className="ml-1 font-mono text-[10px] text-[var(--text2)]/60">
+                        <span className="ml-1 font-mono text-[10px] text-text2/60">
                           {row.direction === 'min' ? '↓' : '↑'}
                         </span>
                       )}
@@ -168,7 +168,7 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
                       return (
                         <td key={k} className="py-1.5 pr-4 font-mono">
                           {v === undefined ? (
-                            <span className="text-[var(--text2)]/50">-</span>
+                            <span className="text-text2/50">-</span>
                           ) : (
                             <span className={isBest ? 'text-[var(--text-heading)] font-semibold' : 'text-[var(--text)]'}>
                               {v.toFixed(row.digits)}

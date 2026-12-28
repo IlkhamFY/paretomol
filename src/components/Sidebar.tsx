@@ -724,7 +724,7 @@ export default function Sidebar({
           onDragLeave={onDragLeave}
           className={`w-full flex items-center justify-between px-2.5 h-8 rounded-lg border text-[11px] font-medium cursor-pointer select-none transition-colors ${
             isDragging
-              ? 'border-dashed border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-heading)]'
+              ? 'border-dashed border-[var(--accent)] bg-accent/10 text-[var(--text-heading)]'
               : 'border-[var(--border-5)] bg-[var(--surface)] text-[var(--text2)] hover:border-[var(--border-20)] hover:text-[var(--text-heading)]'
           }`}
         >
@@ -743,13 +743,13 @@ export default function Sidebar({
               type="button"
               onClick={() => setInputCollapsed(true)}
               title="Collapse input"
-              className="w-full flex items-center justify-between mb-2 text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium hover:text-[var(--text)] transition-colors"
+              className="w-full flex items-center justify-between mb-2 text-[11px] uppercase tracking-[1.2px] text-text2/70 font-medium hover:text-[var(--text)] transition-colors"
             >
               <span>Input SMILES</span>
               <ChevronDown size={13} className="rotate-180 text-[var(--text2)]" />
             </button>
           ) : (
-            <div className="mb-2 text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium">
+            <div className="mb-2 text-[11px] uppercase tracking-[1.2px] text-text2/70 font-medium">
               Input SMILES
             </div>
           )}
@@ -762,7 +762,7 @@ export default function Sidebar({
             onDragEnter={onDragEnter}
             onDragLeave={onDragLeave}
             className={`w-full h-[140px] bg-[var(--surface)] border rounded-lg text-[var(--text)] font-mono text-[12px] p-3 resize-y outline-none transition-colors focus:border-[var(--accent)] ${
-              isDragging ? 'border-[var(--accent)] border-dashed bg-[var(--accent)]/10' : 'border-[var(--border-10)]'
+              isDragging ? 'border-[var(--accent)] border-dashed bg-accent/10' : 'border-[var(--border-10)]'
             }`}
             placeholder={"SMILES name (one per line)\nCC(=O)Oc1ccccc1C(=O)O aspirin\nCC(C)Cc1ccc(cc1)C(C)C(=O)O ibuprofen\n\nor drop a CSV, SDF, or TSV file"}
           />
@@ -883,7 +883,7 @@ export default function Sidebar({
                 className="w-full text-left px-3 py-2 bg-[var(--surface)] border border-[var(--border-5)] rounded-md text-[12px] text-[var(--text2)] hover:border-[var(--accent)] hover:text-[var(--text)] transition-colors"
               >
                 <span className="text-[var(--text)] font-medium">Merge assay data</span>
-                <span className="block text-[10px] text-[var(--text2)]/70 mt-0.5">Add IC50, Ki, pIC50 columns to loaded molecules</span>
+                <span className="block text-[10px] text-text2/70 mt-0.5">Add IC50, Ki, pIC50 columns to loaded molecules</span>
               </button>
               {assayStatus && (
                 <div className={`mt-1 text-[11px] ${assayStatus.startsWith('No') || assayStatus.startsWith('CSV') ? 'text-[var(--red)]' : 'text-[var(--green)]'}`}>
@@ -935,7 +935,7 @@ export default function Sidebar({
       {molecules.length === 0 ? (
         <>
           <div className="mt-3">
-            <div className="text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 mb-2 font-medium">
+            <div className="text-[11px] uppercase tracking-[1.2px] text-text2/70 mb-2 font-medium">
               Quick Load
             </div>
             {Object.entries({
@@ -1054,7 +1054,7 @@ export default function Sidebar({
             >
               <span>{label}</span>
               {count > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono bg-[var(--accent)]/15 text-[var(--accent-fg)]">
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono bg-accent/15 text-[var(--accent-fg)]">
                   {count}
                 </span>
               )}
@@ -1093,8 +1093,8 @@ export default function Sidebar({
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === key ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                         obj.direction === 'min'
-                          ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
-                          : 'bg-[var(--selection-bg)] border-[var(--selection)]/40 text-[var(--selection)]'
+                          ? 'bg-accent/15 border-accent/40 text-[var(--accent-fg)]'
+                          : 'bg-[var(--selection-bg)] border-selection/40 text-[var(--selection)]'
                       }`}
                     >
                       {obj.direction}
@@ -1124,8 +1124,8 @@ export default function Sidebar({
                       onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === 'QED' ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                         obj.direction === 'min'
-                          ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
-                          : 'bg-[var(--selection-bg)] border-[var(--selection)]/40 text-[var(--selection)]'
+                          ? 'bg-accent/15 border-accent/40 text-[var(--accent-fg)]'
+                          : 'bg-[var(--selection-bg)] border-selection/40 text-[var(--selection)]'
                       }`}
                     >
                       {obj.direction}
@@ -1138,7 +1138,7 @@ export default function Sidebar({
             {customPropNames.filter(k => !admetPropNames.includes(k)).length > 0 && (
               <>
                 <div className="border-t border-[var(--border-5)] pt-1 mt-1">
-                  <span className="text-[10px] text-[var(--text2)]/60 uppercase tracking-wider">Custom</span>
+                  <span className="text-[10px] text-text2/60 uppercase tracking-wider">Custom</span>
                 </div>
                 {customPropNames.filter(k => !admetPropNames.includes(k)).map(key => {
                   const obj = paretoObjectives.find(o => o.key === key);
@@ -1164,8 +1164,8 @@ export default function Sidebar({
                           onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === key ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                           className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                             obj.direction === 'min'
-                              ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
-                              : 'bg-[var(--selection-bg)] border-[var(--selection)]/40 text-[var(--selection)]'
+                              ? 'bg-accent/15 border-accent/40 text-[var(--accent-fg)]'
+                              : 'bg-[var(--selection-bg)] border-selection/40 text-[var(--selection)]'
                           }`}
                         >
                           {obj.direction}
@@ -1186,7 +1186,7 @@ export default function Sidebar({
               return (
                 <>
                   <div className="border-t border-[var(--border-5)] pt-1 mt-1">
-                    <span className="text-[10px] text-[var(--status-warn)]/75 uppercase tracking-wider">ADMET Predictions</span>
+                    <span className="text-[10px] text-status-warn/75 uppercase tracking-wider">ADMET Predictions</span>
                   </div>
                   <div className="flex flex-wrap gap-1 mt-1 mb-1">
                     {ADMET_PRESETS.map(preset => {
@@ -1217,8 +1217,8 @@ export default function Sidebar({
                           }}
                           className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                             allActive
-                              ? 'bg-[var(--status-warn-bg)] border-[var(--status-warn)]/40 text-[var(--status-warn)]'
-                              : 'bg-[var(--surface2)] border-[var(--border-10)] text-[var(--text2)] hover:border-[var(--status-warn)]/40'
+                              ? 'bg-[var(--status-warn-bg)] border-status-warn/40 text-[var(--status-warn)]'
+                              : 'bg-[var(--surface2)] border-[var(--border-10)] text-[var(--text2)] hover:border-status-warn/40'
                           }`}
                         >
                           {preset.label}
@@ -1250,8 +1250,8 @@ export default function Sidebar({
                             onClick={() => setParetoObjectives(paretoObjectives.map(o => o.key === key ? { ...o, direction: o.direction === 'min' ? 'max' : 'min' } : o))}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors ${
                               obj.direction === 'min'
-                                ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent-fg)]'
-                                : 'bg-[var(--status-warn-bg)] border-[var(--status-warn)]/40 text-[var(--status-warn)]'
+                                ? 'bg-accent/15 border-accent/40 text-[var(--accent-fg)]'
+                                : 'bg-[var(--status-warn-bg)] border-status-warn/40 text-[var(--status-warn)]'
                             }`}
                           >
                             {obj.direction}
@@ -1297,7 +1297,7 @@ export default function Sidebar({
                   }
                 }}
                 placeholder="SMARTS (e.g. c1ccccc1)"
-                className={`w-full bg-[var(--surface)] border rounded px-2 py-1.5 text-[12px] font-mono text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent)] transition-colors ${
+                className={`w-full bg-[var(--surface)] border rounded px-2 py-1.5 text-[12px] font-mono text-[var(--text)] placeholder-text2/60 outline-none focus:border-[var(--accent)] transition-colors ${
                   substructureError ? 'border-[var(--red)]' : 'border-[var(--border-5)]'
                 }`}
               />
@@ -1324,7 +1324,7 @@ export default function Sidebar({
                 {substructureMatchCount}/{molecules.length} molecules match
               </span>
             ) : (
-              <span className="text-[var(--text2)]/60">Press Enter to filter</span>
+              <span className="text-text2/60">Press Enter to filter</span>
             )}
           </div>
         </div>
@@ -1346,7 +1346,7 @@ export default function Sidebar({
       {molecules.length > 0 && hygiene.hasIssues && !hygieneDismissed && (
         <div
           role="status"
-          className="mt-2 px-2.5 py-1.5 rounded-lg bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 flex items-center justify-between gap-2 text-[11px] shrink-0"
+          className="mt-2 px-2.5 py-1.5 rounded-lg bg-[var(--status-warn-bg)] border border-status-warn/30 flex items-center justify-between gap-2 text-[11px] shrink-0"
         >
           <span className="text-[var(--status-warn)] min-w-0 truncate" title="Detected salts/mixtures, duplicate SMILES, or net-charged species">
             {[
@@ -1368,7 +1368,7 @@ export default function Sidebar({
               type="button"
               onClick={() => setHygieneDismissed(true)}
               aria-label="Dismiss hygiene banner"
-              className="w-5 h-5 inline-flex items-center justify-center rounded text-[var(--status-warn)]/80 hover:text-[var(--status-warn)] transition-colors"
+              className="w-5 h-5 inline-flex items-center justify-center rounded text-status-warn/80 hover:text-[var(--status-warn)] transition-colors"
             >
               <X size={12} />
             </button>
@@ -1585,14 +1585,16 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
         isFilteredOut ? 'opacity-35 hover:opacity-75 ' : ''
       }${
         isCompared
-          ? 'bg-[var(--selection-bg)] border-[var(--selection)]/60'
+          ? 'bg-[var(--selection-bg)] border-selection/55 ring-1 ring-selection/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
           : isSelected
-            ? 'bg-[var(--surface2)] border-[var(--accent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_18px_-6px_rgba(0,0,0,0.3)]'
+            ? m.paretoRank === 1
+              ? 'bg-[#20211E] border-status-pass/45 ring-1 ring-status-pass/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(74,222,128,0.22),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
+              : 'bg-[#21201E] border-accent-fg/45 ring-1 ring-accent-fg/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(157,184,165,0.20),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
             : isHovered
-              ? 'bg-[var(--surface2)]/50 border-[var(--border-10)]'
+              ? 'bg-surface2/50 border-[var(--border-10)]'
               : m.paretoRank === 1
-                ? 'bg-[var(--surface)] border-[var(--border-5)] border-l-2 border-l-[var(--status-pass)]/70 hover:border-[var(--border-10)]'
-                : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-[var(--surface2)]/40'
+                ? 'bg-[var(--surface)] border-[var(--border-5)] border-l-2 border-l-status-pass/70 hover:border-[var(--border-10)]'
+                : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-surface2/40'
       }`}
     >
       <div className="flex gap-3">
@@ -1609,7 +1611,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                 onClick={(e) => { e.stopPropagation(); onEditAnalog(index); }}
                 title="Design analog in place (local RDKit editor)"
                 aria-label={`Design analog from ${m.name}`}
-                className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-[var(--text2)]/50 hover:text-[var(--selection)] hover:bg-[var(--surface2)] transition-colors"
+                className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-text2/50 hover:text-[var(--selection)] hover:bg-[var(--surface2)] transition-colors"
               >
                 <Pencil size={11} />
               </button>
@@ -1621,7 +1623,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
               className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
                 isCompared
                   ? 'text-[var(--selection)] bg-[var(--selection-bg)]'
-                  : 'text-[var(--text2)]/50 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+                  : 'text-text2/50 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
               }`}
             >
               <GitCompareArrows size={12} />
@@ -1634,7 +1636,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                 className={`shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md transition-colors ${
                   isShortlisted
                     ? 'text-[var(--status-warn)]'
-                    : 'text-[var(--text2)]/50 hover:text-[var(--status-warn)] hover:bg-[var(--surface2)]'
+                    : 'text-text2/50 hover:text-[var(--status-warn)] hover:bg-[var(--surface2)]'
                 }`}
               >
                 <Star size={12} className={isShortlisted ? 'fill-current' : ''} />
@@ -1677,7 +1679,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                     {checkingPrices ? 'Checking…' : 'Check $'}
                   </button>
                 ) : (
-                  <span className="font-mono text-[var(--text2)]/60">—</span>
+                  <span className="font-mono text-text2/60">—</span>
                 )
               ) : priceDisplay.url ? (
                 <a
@@ -1715,9 +1717,9 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
         </div>
       </div>
 
-      <div className="mt-2.5 flex gap-1 flex-wrap">
+      <div className="mt-2.5 flex gap-1 flex-wrap items-center">
         {m.paretoRank === 1 && (
-          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-pass-bg)] text-[var(--status-pass)]">
+          <span className="px-1.5 py-[2px] rounded-md text-[9.5px] font-medium bg-[var(--status-pass-bg)] text-[var(--status-pass)] leading-tight whitespace-nowrap">
             Pareto
           </span>
         )}
@@ -1727,13 +1729,13 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
             aria-pressed={highlightAlerts}
             onClick={(e) => { e.stopPropagation(); setHighlightAlerts((v) => !v); }}
             title={`${cardAlerts.map((a) => `${a.ruleSet}: ${a.name}`).join('\n')}\nClick to highlight problem atoms`}
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium border transition-colors ${
+            className={`inline-flex items-center gap-1 px-1.5 py-[2px] rounded-md text-[9.5px] font-medium leading-tight border transition-colors whitespace-nowrap ${
               highlightAlerts
-                ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-[var(--status-fail)]/40'
-                : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-[var(--status-warn)]/40'
+                ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-status-fail/40'
+                : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-status-warn/40'
             }`}
           >
-            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: highlightAlerts ? 'var(--status-fail)' : 'var(--status-warn)' }} />
+            <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: highlightAlerts ? 'var(--status-fail)' : 'var(--status-warn)' }} />
             {cardAlerts.length} alert{cardAlerts.length === 1 ? '' : 's'}
           </button>
         )}
@@ -1764,20 +1766,20 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
             <span
               key={fname}
               title={tooltipLines.join('\n')}
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium cursor-help select-none ${
+              className={`inline-flex items-center gap-1 px-1.5 py-[2px] rounded-md text-[9.5px] font-medium leading-tight cursor-help select-none whitespace-nowrap ${
                 res.pass
                   ? 'bg-[var(--surface2)] text-[var(--text)]'
                   : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${res.pass ? 'bg-[var(--status-pass)]' : 'bg-[var(--status-fail)]'}`} />
+              <span className={`w-1 h-1 rounded-full shrink-0 ${res.pass ? 'bg-[var(--status-pass)]' : 'bg-[var(--status-fail)]'}`} />
               {short}
             </span>
           );
         })}
         {([['PAINS_alert', 'PAINS'], ['BRENK_alert', 'Brenk'], ['NIH_alert', 'NIH']] as const).map(([key, label]) =>
           m.customProps?.[key] === 1 ? (
-            <span key={key} title={`${label} structural alert`} className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)]">
+            <span key={key} title={`${label} structural alert`} className="px-1.5 py-[2px] rounded-md text-[9.5px] font-medium leading-tight bg-[var(--status-warn-bg)] text-[var(--status-warn)] whitespace-nowrap">
               {label}
             </span>
           ) : null
@@ -1786,7 +1788,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
 
       {isSelected && highlightAlerts && cardAlerts && cardAlerts.length > 0 && (
         <div
-          className="mt-2 px-2 py-1.5 rounded-md bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 text-[10px] text-[var(--status-fail)] space-y-0.5"
+          className="mt-2 px-2 py-1.5 rounded-md bg-[var(--status-fail-bg)] border border-status-fail/30 text-[10px] text-[var(--status-fail)] space-y-0.5"
           onClick={(e) => e.stopPropagation()}
         >
           {Array.from(new Set(cardAlerts.map((a) => `${a.ruleSet}: ${a.name}`))).map((label) => (
@@ -1824,7 +1826,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                         <div className="h-full rounded-full bg-[var(--accent-fg)]" style={{ width: `${pct}%`, opacity: 0.85 }} />
                       </div>
                       <span className="text-[var(--text)] w-6 shrink-0 text-right font-mono">{pct}%</span>
-                      <span className="text-[var(--text2)]/80 w-7 shrink-0">{k === 'RotBonds' ? 'RotB' : k}</span>
+                      <span className="text-text2/80 w-7 shrink-0">{k === 'RotBonds' ? 'RotB' : k}</span>
                     </div>
                   );
                 })}

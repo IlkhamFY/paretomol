@@ -145,7 +145,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
               </p>
             </div>
             {error && (
-              <div className="p-3 bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 rounded text-[11px] text-[var(--status-fail)]">
+              <div className="p-3 bg-[var(--status-fail-bg)] border border-status-fail/30 rounded text-[11px] text-[var(--status-fail)]">
                 {error}
               </div>
             )}

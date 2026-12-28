@@ -41,7 +41,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-[var(--surface2)]/40 transition-colors text-left"
+        className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-surface2/40 transition-colors text-left"
       >
         <span className="inline-flex items-center gap-2 min-w-0">
           <span
@@ -55,7 +55,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
         </span>
         <svg
           width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          className={`text-[var(--text2)]/50 transition-transform shrink-0 ${expanded ? 'rotate-180' : ''}`}
+          className={`text-text2/50 transition-transform shrink-0 ${expanded ? 'rotate-180' : ''}`}
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -90,7 +90,7 @@ export default function ApplicabilityDomain({ molecules }: { molecules: Molecule
             </div>
           )}
 
-          <p className="text-[10px] text-[var(--text2)]/60 leading-snug">
+          <p className="text-[10px] text-text2/60 leading-snug">
             Domain proxy: nearest-neighbour ECFP4 Tanimoto to ~150 approved oral drugs plus physicochemical range, not the exact ADMET-AI training set.
           </p>
         </div>

@@ -304,7 +304,7 @@ function BoxPlotView({
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full min-w-[520px]">
             <thead>
-              <tr className="border-b border-[var(--border-10)] bg-[var(--surface2)]/40 text-[10px] uppercase tracking-[0.05em] text-[var(--text2)]">
+              <tr className="border-b border-[var(--border-10)] bg-surface2/40 text-[10px] uppercase tracking-[0.05em] text-[var(--text2)]">
                 <th className="py-2 pl-3 pr-1.5 text-left font-medium w-[92px]">Property</th>
                 <th className="py-2 px-1.5 text-left font-medium min-w-[140px]">Distribution</th>
                 <th className="py-2 px-1.5 text-right font-medium w-[52px]">{mode === 'front_vs_rest' ? 'Rest' : 'All'}</th>
@@ -335,7 +335,7 @@ function BoxPlotView({
                 return (
                   <tr
                     key={row.key}
-                    className="border-b border-[var(--border-5)] last:border-b-0 hover:bg-[var(--surface2)]/25 transition-colors"
+                    className="border-b border-[var(--border-5)] last:border-b-0 hover:bg-surface2/25 transition-colors"
                     onMouseLeave={() => setHovered(null)}
                   >
                     <td className="py-2 pl-3 pr-1.5 text-[12px] font-medium text-[var(--text-heading)] whitespace-nowrap">
@@ -410,14 +410,14 @@ function BoxPlotView({
                                 className={`text-[10px] px-1 rounded ${
                                   row.mwu.sig !== 'ns'
                                     ? 'bg-[#E5B96F]/15 text-[#E5B96F]'
-                                    : 'text-[var(--text2)]/60'
+                                    : 'text-text2/60'
                                 }`}
                               >
                                 {row.mwu.sig}
                               </span>
                             </span>
                           ) : (
-                            <span className="text-[var(--text2)]/60">—</span>
+                            <span className="text-text2/60">—</span>
                           )}
                         </td>
                       </>

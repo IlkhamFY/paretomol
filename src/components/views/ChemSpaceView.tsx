@@ -486,11 +486,11 @@ function ChemSpaceView({
       >
         {/* Spinner */}
         {isComputing && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-[var(--bg)]/80 backdrop-blur-sm">
-            <div className="w-6 h-6 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-bg/80 backdrop-blur-sm">
+            <div className="w-6 h-6 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
             <p className="text-[13px] text-[var(--text2)]">{spinnerLabel}</p>
             {projection !== 'pca' && (
-              <p className="text-[11px] text-[var(--text2)]/60">This takes 2–5 seconds for large sets</p>
+              <p className="text-[11px] text-text2/60">This takes 2–5 seconds for large sets</p>
             )}
           </div>
         )}
@@ -515,7 +515,7 @@ function ChemSpaceView({
         />
 
         {/* Zoom controls (matching EggView) */}
-        <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)]/95 backdrop-blur-md surface-popover">
+        <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-surface/95 backdrop-blur-md surface-popover">
           {zoom !== 1 && (
             <button
               type="button"

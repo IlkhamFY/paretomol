@@ -102,7 +102,7 @@ export function CardSkeleton({ count = 6 }: { count?: number }) {
 export function DeferredOverlay({ isStale }: { isStale: boolean }) {
   if (!isStale) return null;
   return (
-    <div className="absolute inset-0 bg-[var(--bg)]/60 z-20 flex items-center justify-center backdrop-blur-[1px] rounded-lg transition-opacity duration-200">
+    <div className="absolute inset-0 bg-bg/60 z-20 flex items-center justify-center backdrop-blur-[1px] rounded-lg transition-opacity duration-200">
       <div className="flex items-center gap-3 text-[var(--text2)] text-[13px]">
         <div className="w-4 h-4 border-2 border-[#5F7367]/30 border-t-[#5F7367] rounded-full animate-spin" />
         <span>Updating view…</span>

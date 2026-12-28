@@ -119,7 +119,7 @@ export default function Content({
     if (isInitialLoading) {
       return (
         <div className="flex flex-col items-center justify-center h-full text-[var(--text2)] text-center gap-3">
-          <div className="w-5 h-5 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
           <p className="text-[13px]">Loading molecules…</p>
         </div>
       );

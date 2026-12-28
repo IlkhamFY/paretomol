@@ -141,7 +141,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
               onClick={() => toggleFilter(fname)}
               className={`h-7 px-2.5 text-[11px] rounded-full border transition-colors ${
                 activeFilters.has(fname)
-                  ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35 text-[var(--status-pass)]'
+                  ? 'bg-[var(--status-pass-bg)] border-status-pass/35 text-[var(--status-pass)]'
                   : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
               }`}
             >
@@ -210,7 +210,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 value={nameSearch}
                 onChange={(e) => { setNameSearch(e.target.value); setPage(0); }}
                 placeholder="Filter by name..."
-                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md h-7 px-2.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent)] transition-colors w-[180px]"
+                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md h-7 px-2.5 text-[12px] text-[var(--text)] placeholder-text2/60 outline-none focus:border-[var(--accent)] transition-colors w-[180px]"
               />
               {nameSearch && (
                 <button
@@ -320,7 +320,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 {customPropNames.map(cp => {
                   const isFormula = formulaColumns?.some(fc => fc.name === cp);
                   return (
-                    <th key={cp} className={`${thClass(cp)} text-right text-[var(--selection)]/80 hover:text-[var(--selection)]`} onClick={() => handleSort(cp)}>
+                    <th key={cp} className={`${thClass(cp)} text-right text-selection/80 hover:text-[var(--selection)]`} onClick={() => handleSort(cp)}>
                       <span className="inline-flex items-center gap-1 justify-end">
                         {cp}<SortIndicator active={sort?.key === cp} dir={sort?.dir ?? 1} />
                         {isFormula && setFormulaColumns && (
@@ -328,7 +328,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                             type="button"
                             aria-label={`Remove ${cp}`}
                             onClick={(e) => { e.stopPropagation(); setFormulaColumns((formulaColumns ?? []).filter(fc => fc.name !== cp)); }}
-                            className="text-[var(--text2)]/50 hover:text-[var(--status-fail)] ml-0.5 inline-flex items-center"
+                            className="text-text2/50 hover:text-[var(--status-fail)] ml-0.5 inline-flex items-center"
                             title="Remove computed column"
                           >
                             <X size={10} />
@@ -400,7 +400,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     })}
 
                     {customPropNames.map(cp => (
-                      <td key={cp} className="p-3 font-mono text-right tabular-nums text-[var(--selection)]/85">
+                      <td key={cp} className="p-3 font-mono text-right tabular-nums text-selection/85">
                         {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : '-'}
                       </td>
                     ))}
@@ -446,7 +446,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                               </span>
                               {mpo.partial && (
                                 <span
-                                  className="text-[10px] font-mono text-[var(--text2)]/80"
+                                  className="text-[10px] font-mono text-text2/80"
                                   title={`Computed from ${mpo.present} of ${mpo.total} components`}
                                 >
                                   ({mpo.present}/{mpo.total})
@@ -454,7 +454,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                               )}
                             </span>
                           ) : (
-                            <span className="text-[var(--text2)]/50 font-mono text-[11px]">—</span>
+                            <span className="text-text2/50 font-mono text-[11px]">—</span>
                           )}
                         </td>
                       );
@@ -496,7 +496,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 <button
                   key={p}
                   onClick={() => setPage(p)}
-                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-[var(--accent)]/20 border-[var(--accent)]/50 text-[var(--accent-fg)]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
+                  className={`px-2 py-1 rounded border transition-colors ${p === page ? 'bg-accent/20 border-accent/50 text-[var(--accent-fg)]' : 'bg-[var(--surface2)] border-[var(--border-5)] hover:border-[var(--accent)]'}`}
                 >{p + 1}</button>
               );
             })}

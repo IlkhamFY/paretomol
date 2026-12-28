@@ -29,7 +29,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             <p className="text-sm text-[var(--text2)] mb-4 font-mono break-all">
               {this.state.error.message}
             </p>
-            <p className="text-xs text-[var(--text2)]/80 mb-6">
+            <p className="text-xs text-text2/80 mb-6">
               If this happens after clicking &quot;Analyze Molecules&quot;, RDKit may have failed to load. Check your connection and try refreshing.
             </p>
             <button

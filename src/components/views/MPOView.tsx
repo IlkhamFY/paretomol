@@ -314,7 +314,7 @@ function MPOView({
               title="Include hERG/AMES/DILI/QED desirability in the MPO geometric mean"
               className={`px-2.5 py-1 text-[10px] font-medium rounded border transition-colors ${
                 includeAdmet
-                  ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)] border-[var(--accent)]/30'
+                  ? 'bg-accent/20 text-[var(--accent-fg)] border-accent/30'
                   : 'text-[var(--text2)] border-[var(--border-5)] hover:text-[var(--text)]'
               }`}
             >
@@ -329,7 +329,7 @@ function MPOView({
                 onClick={() => setCurveType(ct)}
                 className={`px-2.5 py-1 text-[10px] font-medium transition-colors ${
                   curveType === ct
-                    ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]'
+                    ? 'bg-accent/20 text-[var(--accent-fg)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
@@ -350,7 +350,7 @@ function MPOView({
         </div>
       </div>
 
-      <p className="text-[11px] text-[var(--text2)]/70 -mt-3 italic">{PROFILES[profileName].desc}</p>
+      <p className="text-[11px] text-text2/70 -mt-3 italic">{PROFILES[profileName].desc}</p>
 
       {/* Range editor */}
       {showRangeEditor && (
@@ -380,9 +380,9 @@ function MPOView({
                     min={meta.min}
                     max={meta.max}
                     onChange={e => updateBoundary(key, field, e.target.value)}
-                    className={`w-20 text-center text-[12px] font-mono rounded px-2 py-1 border bg-[var(--surface)] outline-none focus:border-[var(--accent)]/60 transition-colors ${
+                    className={`w-20 text-center text-[12px] font-mono rounded px-2 py-1 border bg-[var(--surface)] outline-none focus:border-accent/60 transition-colors ${
                       field === 'idealMin' || field === 'idealMax'
-                        ? 'border-[var(--accent)]/30 text-[var(--accent-fg)]'
+                        ? 'border-accent/30 text-[var(--accent-fg)]'
                         : 'border-[var(--border-5)] text-[var(--text2)]'
                     }`}
                   />
@@ -411,7 +411,7 @@ function MPOView({
         <button
           onClick={() => setSortBy('mpo')}
           className={`px-2 py-0.5 rounded transition-colors ${
-            sortBy === 'mpo' ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
+            sortBy === 'mpo' ? 'bg-accent/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
           }`}
         >
           MPO score
@@ -421,7 +421,7 @@ function MPOView({
             key={k}
             onClick={() => setSortBy(k)}
             className={`px-2 py-0.5 rounded transition-colors ${
-              sortBy === k ? 'bg-[var(--accent)]/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
+              sortBy === k ? 'bg-accent/20 text-[var(--accent-fg)]' : 'text-[var(--text2)] hover:text-[var(--text)]'
             }`}
           >
             {PROP_META[k].short}
@@ -440,9 +440,9 @@ function MPOView({
               key={r.idx}
               className={`rounded-md border transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/10'
+                  ? 'border-[var(--accent)] bg-accent/10'
                   : r.mol.paretoRank === 1
-                    ? 'border-[var(--accent)]/20 bg-[var(--accent)]/5 hover:bg-[var(--accent)]/10'
+                    ? 'border-accent/20 bg-accent/5 hover:bg-accent/10'
                     : 'border-[var(--border-5)] bg-[var(--bg)] hover:bg-[var(--surface)]'
               }`}
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
@@ -547,7 +547,7 @@ function MPOView({
                           key={k}
                           className={`flex flex-col gap-1 p-2.5 rounded border ${
                             isWorst && r.worstD < 0.5
-                              ? 'border-[var(--status-fail)]/30 bg-[var(--status-fail-bg)]'
+                              ? 'border-status-fail/30 bg-[var(--status-fail-bg)]'
                               : 'border-[var(--border-5)] bg-[var(--surface)]'
                           }`}
                         >
@@ -563,7 +563,7 @@ function MPOView({
                           </div>
                           <DesirCurve d={d} value={val} profile={ap} curveType={curveType} />
                           <div className="flex items-center justify-between">
-                            <span className="text-[9px] text-[var(--text2)]/60">
+                            <span className="text-[9px] text-text2/60">
                               ideal [{ap.idealMin}-{ap.idealMax}]
                             </span>
                             <span className="text-[11px] font-mono font-medium" style={{ color: col }}>
@@ -597,7 +597,7 @@ function MPOView({
                                 {d.toFixed(2)}
                               </span>
                               {raw != null && (
-                                <span className="text-[9px] text-[var(--text2)]/70">{raw.toFixed(2)}</span>
+                                <span className="text-[9px] text-text2/70">{raw.toFixed(2)}</span>
                               )}
                             </div>
                           );
@@ -648,7 +648,7 @@ function MPOView({
       )}
 
       {/* Footer */}
-      <div className="text-[10px] text-[var(--text2)]/50 border-t border-[var(--border-5)] pt-3">
+      <div className="text-[10px] text-text2/50 border-t border-[var(--border-5)] pt-3">
         Score = geometric mean of {includeAdmet && admetPresent ? '6 physicochemical + ADMET safety' : '6'} {curveType === 'sigmoid' ? 'sigmoid' : 'linear'} desirability functions (d floored at 0.01).
         Green &ge; 0.8 &middot; Yellow &ge; 0.5 &middot; Orange &ge; 0.2 &middot; Red &lt; 0.2.
         Bottleneck = lowest individual desirability.{!admetPresent && ' Run ADMET predictions to unlock "+ ADMET" scoring.'}

@@ -150,7 +150,7 @@ const StatisticsView = React.memo(function StatisticsView({
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-3.5 py-3 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.06em] text-[var(--text2)]">
             <span>Diversity</span>
-            <span className="font-mono text-[var(--text2)]/80 whitespace-nowrap">1 − Tanimoto</span>
+            <span className="font-mono text-text2/80 whitespace-nowrap">1 − Tanimoto</span>
           </div>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[19px] font-mono font-semibold text-[var(--text-heading)]">
@@ -178,7 +178,7 @@ const StatisticsView = React.memo(function StatisticsView({
               <button
                 type="button"
                 onClick={() => setSelectedMolIdx?.(null)}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--selection-bg)] border border-[var(--selection)]/35 text-[11px] text-[var(--selection)] max-w-full"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--selection-bg)] border border-selection/35 text-[11px] text-[var(--selection)] max-w-full"
                 title="Click to clear selected molecule highlight"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--selection)] shrink-0" />

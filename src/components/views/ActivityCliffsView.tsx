@@ -436,7 +436,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
               <span className="w-3 h-3 rounded-full inline-block" style={{ background: '#6b7280' }} />
               Dominated
             </span>
-            <span className="text-[var(--text2)]/60">Node size ∝ {nodeProp} · Edge opacity ∝ similarity · Click to select</span>
+            <span className="text-text2/60">Node size ∝ {nodeProp} · Edge opacity ∝ similarity · Click to select</span>
           </div>
           <div className="rounded-lg overflow-hidden border border-[var(--border-5)] bg-[var(--bg)]">
             <NetworkCanvas
@@ -476,7 +476,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                     const cliff = cliffs.find(c => c.i === networkSelectedIdx || c.j === networkSelectedIdx);
                     if (cliff) onComparePair(cliff.i, cliff.j);
                   }}
-                  className="ml-auto h-7 px-3 text-[11px] font-medium bg-[var(--accent)]/30 text-[var(--accent-fg)] rounded-md hover:bg-[var(--accent)]/50 transition-colors"
+                  className="ml-auto h-7 px-3 text-[11px] font-medium bg-accent/30 text-[var(--accent-fg)] rounded-md hover:bg-accent/50 transition-colors"
                 >
                   Compare cliff pair
                 </button>
@@ -521,7 +521,7 @@ function ActivityCliffsView({ molecules, onComparePair }: ActivityCliffsViewProp
                     <button
                       type="button"
                       onClick={() => onComparePair(c.i, c.j)}
-                      className="ml-auto px-2 py-1 text-[11px] font-medium bg-[var(--accent)]/30 text-[var(--accent-fg)] rounded hover:bg-[var(--accent)]/50 hover:text-[var(--text-heading)] transition-colors"
+                      className="ml-auto px-2 py-1 text-[11px] font-medium bg-accent/30 text-[var(--accent-fg)] rounded hover:bg-accent/50 hover:text-[var(--text-heading)] transition-colors"
                     >
                       Compare
                     </button>

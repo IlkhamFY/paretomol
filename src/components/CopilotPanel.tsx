@@ -286,7 +286,7 @@ export default function CopilotPanel({ isOpen, onClose, molecules, selectedMolId
               <div className="text-[12px] text-[var(--text)] bg-[var(--bg)] rounded-xl px-3 py-2 border border-[var(--border-5)]">{r.user}</div>
               <div className="text-[11px] text-[var(--text2)] font-medium pt-1">Copilot</div>
               <div className={`text-[12px] leading-relaxed bg-[var(--bg)] rounded-xl px-3 py-2 border whitespace-pre-wrap ${
-                r.error ? 'text-[var(--status-fail)] border-[var(--status-fail)]/30' : 'text-[var(--text)] border-[var(--border-5)]'
+                r.error ? 'text-[var(--status-fail)] border-status-fail/30' : 'text-[var(--text)] border-[var(--border-5)]'
               }`}>
                 {r.text}
               </div>

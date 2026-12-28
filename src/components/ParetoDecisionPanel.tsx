@@ -184,7 +184,7 @@ export default function ParetoDecisionPanel({
               ))}
             </div>
           ) : (
-            <span className="text-[var(--text2)]/40">-</span>
+            <span className="text-text2/40">-</span>
           )}
         </td>
         <td className="py-1.5 pr-3">
@@ -209,7 +209,7 @@ export default function ParetoDecisionPanel({
               onChange={(e) => setCutoff(key, e.target.value, op)}
               placeholder="none"
               aria-label={`Hard cutoff for ${labelFor(key)}`}
-              className="h-7 w-[84px] bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 font-mono text-[11px] text-[var(--text)] placeholder-[var(--text2)]/60 outline-none focus:border-[var(--accent2)]"
+              className="h-7 w-[84px] bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 font-mono text-[11px] text-[var(--text)] placeholder-text2/60 outline-none focus:border-[var(--accent2)]"
             />
             {removed > 0 && (
               <span
@@ -241,7 +241,7 @@ export default function ParetoDecisionPanel({
                 className={`inline-flex items-center gap-1.5 h-7 px-2 -ml-1 rounded-md text-[12px] transition-colors min-w-0 whitespace-nowrap ${
                   selectedMolIdx === top.index
                     ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text)] hover:bg-[var(--surface2)]/70'
+                    : 'text-[var(--text)] hover:bg-surface2/70'
                 }`}
                 title={`Select top compromise (${topMol.name.replace(/_/g, ' ')}, distance ${top.distance.toFixed(3)})`}
               >
@@ -258,7 +258,7 @@ export default function ParetoDecisionPanel({
                   title={pinned?.has(top.index) ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
                   className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 ${
                     pinned?.has(top.index)
-                      ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
+                      ? 'text-[var(--accent-fg)] bg-accent/15'
                       : 'text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
                   }`}
                 >
@@ -293,7 +293,7 @@ export default function ParetoDecisionPanel({
             className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
               drawer === 'model'
                 ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--text-heading)]'
-                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-[var(--surface2)]/70'
+                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-surface2/70'
             }`}
           >
             <SlidersHorizontal size={12} />
@@ -309,7 +309,7 @@ export default function ParetoDecisionPanel({
               className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11.5px] font-medium border transition-colors whitespace-nowrap ${
                 drawer === 'rankings'
                   ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--text-heading)]'
-                  : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-[var(--surface2)]/70'
+                  : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] hover:bg-surface2/70'
               }`}
             >
               <span>Rankings</span>
@@ -327,7 +327,7 @@ export default function ParetoDecisionPanel({
               title="Run Monte Carlo Pareto dominance using explicit _std columns, assay noise, and calibrated ADMET spread"
               className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap border ${
                 uncertaintyEnabled
-                  ? 'bg-[var(--yellow)]/15 border-[var(--yellow)]/45 text-[var(--yellow)]'
+                  ? 'bg-yellow/15 border-yellow/45 text-[var(--yellow)]'
                   : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
               }`}
             >
@@ -411,7 +411,7 @@ export default function ParetoDecisionPanel({
         <div
           className={`mx-3 mb-2 px-2.5 py-1.5 rounded-md border flex flex-wrap items-center justify-between gap-2 text-[11px] ${
             allExcluded
-              ? 'bg-[var(--status-warn-bg)] border-[var(--status-warn)]/30 text-[var(--status-warn)]'
+              ? 'bg-[var(--status-warn-bg)] border-status-warn/30 text-[var(--status-warn)]'
               : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--accent-fg)]'
           }`}
         >
@@ -535,7 +535,7 @@ export default function ParetoDecisionPanel({
                             onMouseEnter={() => onHoverMolecule?.(row.index)}
                             onMouseLeave={() => onHoverMolecule?.(null)}
                             className={`border-b border-[var(--border-5)] last:border-b-0 cursor-pointer transition-colors ${
-                              isSelected ? 'bg-[var(--surface2)]/80' : 'hover:bg-[var(--surface2)]/50'
+                              isSelected ? 'bg-surface2/80' : 'hover:bg-surface2/50'
                             }`}
                           >
                             <td className="py-1.5 pr-3">
@@ -550,8 +550,8 @@ export default function ParetoDecisionPanel({
                                     title={isPinned ? 'Unpin' : pinsFull ? `Max ${MAX_PINS} pinned candidates` : 'Pin for comparison'}
                                     className={`w-6 h-6 shrink-0 inline-flex items-center justify-center rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
                                       isPinned
-                                        ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15'
-                                        : 'text-[var(--text2)]/60 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
+                                        ? 'text-[var(--accent-fg)] bg-accent/15'
+                                        : 'text-text2/60 hover:text-[var(--text-heading)] hover:bg-[var(--surface2)]'
                                     }`}
                                   >
                                     <Pin size={12} className={isPinned ? 'fill-current' : ''} />
@@ -575,7 +575,7 @@ export default function ParetoDecisionPanel({
                                 F{row.front}
                               </span>
                               {frontDepth > 1 && (
-                                <span className="text-[var(--text2)]/60 ml-1">/{frontCounts.get(row.front ?? 1) ?? 0}</span>
+                                <span className="text-text2/60 ml-1">/{frontCounts.get(row.front ?? 1) ?? 0}</span>
                               )}
                             </td>
                             {uncertaintyEnabled && uncertainty && (() => {
@@ -617,10 +617,10 @@ export default function ParetoDecisionPanel({
                                   <span className="font-mono text-[var(--text)] text-right">
                                     {worstVal !== undefined ? fmt(worstVal, worstKey) : '-'}
                                   </span>
-                                  <span className="font-mono text-[10px] text-[var(--text2)]/70 text-right">{(worst * 100).toFixed(0)}%</span>
+                                  <span className="font-mono text-[10px] text-text2/70 text-right">{(worst * 100).toFixed(0)}%</span>
                                 </span>
                               ) : (
-                                <span className="text-[var(--text2)]/50">-</span>
+                                <span className="text-text2/50">-</span>
                               )}
                             </td>
                           </tr>
@@ -648,7 +648,7 @@ export default function ParetoDecisionPanel({
                   {activeRows.map(renderObjectiveRow)}
                   {inactiveRows.length > 0 && (
                     <tr>
-                      <td colSpan={4} className="pt-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-[var(--text2)]/70">
+                      <td colSpan={4} className="pt-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-text2/70">
                         Available properties
                       </td>
                     </tr>

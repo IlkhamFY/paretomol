@@ -93,7 +93,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                   onClick={() => setGroup(g)}
                   className={`px-2.5 py-1 text-[11px] rounded-md border transition-colors ${
                     group === g
-                      ? 'bg-[var(--accent)]/10 border-[var(--accent)] text-[var(--accent)]'
+                      ? 'bg-accent/10 border-[var(--accent)] text-[var(--accent)]'
                       : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)]'
                   }`}
                 >
@@ -162,7 +162,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
             Live ADMET predictions inside ParetoMol continue running on admet-ai-api in v0.1 while full 22-endpoint ParetoADMET weights are prepared for v1.0.
           </p>
 
-          <div className="border-t border-[var(--border-5)] pt-8 mt-12 text-[12px] text-[var(--text2)]/50 text-center space-x-2">
+          <div className="border-t border-[var(--border-5)] pt-8 mt-12 text-[12px] text-text2/50 text-center space-x-2">
             <span>ParetoADMET</span>
             <span>·</span>
             <a href="https://paretomol.com" className="hover:text-[var(--text2)] transition-colors">ParetoMol</a>

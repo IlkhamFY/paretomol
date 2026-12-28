@@ -248,10 +248,10 @@ export default function Mol3DViewer({
       {status === 'loading' && (
         <div className={`absolute inset-0 flex items-center justify-center z-10 ${frameless ? 'bg-transparent' : 'skeleton-shimmer'}`}>
           {frameless ? (
-            <div className="w-16 h-16 rounded-full border border-[var(--border-10)] bg-[var(--surface)]/30 animate-pulse" />
+            <div className="w-16 h-16 rounded-full border border-[var(--border-10)] bg-surface/30 animate-pulse" />
           ) : (
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-5)]">
-              <div className="w-3 h-3 border-[1.5px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface/80 backdrop-blur-sm border border-[var(--border-5)]">
+              <div className="w-3 h-3 border-[1.5px] border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
               <span className="text-[10px] text-[var(--text2)]">Loading 3D…</span>
             </div>
           )}
@@ -270,7 +270,7 @@ export default function Mol3DViewer({
       {status === 'ready' && !hideControls && (
         <>
           {!frameless && (
-            <span className="absolute bottom-1.5 left-2 text-[9px] font-medium tracking-wide uppercase text-[var(--text2)]/70 pointer-events-none">
+            <span className="absolute bottom-1.5 left-2 text-[9px] font-medium tracking-wide uppercase text-text2/70 pointer-events-none">
               {is3D ? '3D' : '2D'}
             </span>
           )}
@@ -280,7 +280,7 @@ export default function Mol3DViewer({
               onClick={cycleStyle}
               title={`Style: ${STYLE_LABELS[styleMode]} · switch to ${STYLE_LABELS[nextStyle]}`}
               aria-label={`Switch 3D style to ${STYLE_LABELS[nextStyle]}`}
-              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-surface/80 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
             >
               <Layers size={11} />
             </button>
@@ -289,7 +289,7 @@ export default function Mol3DViewer({
               onClick={toggleSpin}
               title={spinning ? 'Pause rotation' : 'Resume rotation'}
               aria-label={spinning ? 'Pause rotation' : 'Resume rotation'}
-              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-[var(--surface)]/85 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+              className="w-6 h-6 inline-flex items-center justify-center rounded-md bg-surface/80 backdrop-blur-sm border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
             >
               {spinning ? <Pause size={11} /> : <Play size={11} />}
             </button>

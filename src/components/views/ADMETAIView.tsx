@@ -310,7 +310,7 @@ function SourceBadge({ source }: { source: PredictionSource }) {
     <span
       className={`inline-flex items-center shrink-0 whitespace-nowrap px-1 py-px rounded text-[8px] font-medium tracking-wide ${
         pareto
-          ? 'text-[var(--accent-fg)] bg-[var(--accent)]/15 border border-[var(--accent)]/25'
+          ? 'text-[var(--accent-fg)] bg-accent/15 border border-accent/25'
           : 'text-[var(--text2)] bg-[var(--surface2)] border border-[var(--border-5)]'
       }`}
     >
@@ -368,7 +368,7 @@ function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: R
         </span>
         <svg
           width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-          className={`text-[var(--text2)]/40 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`text-text2/40 transition-transform ${expanded ? 'rotate-180' : ''}`}
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -390,9 +390,9 @@ function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: R
             <button
               onClick={handleFetch}
               disabled={loading}
-              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-[var(--accent)]/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded text-[11px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-accent/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
             >
-              {loading && <span className="w-3 h-3 border border-[var(--text2)]/30 border-t-[var(--text2)] rounded-full animate-spin" />}
+              {loading && <span className="w-3 h-3 border border-text2/30 border-t-[var(--text2)] rounded-full animate-spin" />}
               {loading ? 'Computing...' : attribution ? 'Refresh' : 'Compute'}
             </button>
           </div>
@@ -408,7 +408,7 @@ function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: R
           )}
 
           {error && (
-            <div className="p-2 bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 rounded text-[11px] text-[var(--status-fail)]">
+            <div className="p-2 bg-[var(--status-fail-bg)] border border-status-fail/30 rounded text-[11px] text-[var(--status-fail)]">
               {error}
             </div>
           )}
@@ -436,7 +436,7 @@ function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: R
                   Increases
                 </div>
               </div>
-              <p className="text-[10px] text-[var(--text2)]/60 text-center">
+              <p className="text-[10px] text-text2/60 text-center">
                 ADMET-AI atom-masking perturbation. Shows which atoms drive the {endpointMeta?.label ?? selectedEndpoint} ADMET-AI prediction.
               </p>
             </div>
@@ -455,9 +455,9 @@ function AtomHeatmapPanel({ smiles, pred, endpoints }: { smiles: string; pred: R
 }
 
 const RULESET_COLORS: Record<string, string> = {
-  PAINS: 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-[var(--status-warn)]/35',
-  Brenk: 'bg-[var(--pink)]/15 text-[var(--pink)] border-[var(--pink)]/35',
-  NIH: 'bg-[var(--cyan)]/15 text-[var(--cyan)] border-[var(--cyan)]/35',
+  PAINS: 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-status-warn/35',
+  Brenk: 'bg-pink/15 text-[var(--pink)] border-pink/35',
+  NIH: 'bg-cyan/15 text-[var(--cyan)] border-cyan/35',
 };
 
 // Highlight RGBA (0–1) per rule set — colours the isolated fragment in the zoom view.
@@ -532,7 +532,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
 
   if (flagged.length === 0) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 bg-[var(--status-pass-bg)] border border-[var(--status-pass)]/30 rounded text-[12px] text-[var(--status-pass)]">
+      <div className="flex items-center gap-2 px-3 py-2 bg-[var(--status-pass-bg)] border border-status-pass/30 rounded text-[12px] text-[var(--status-pass)]">
         No RDKit structural alerts (PAINS / Brenk / NIH) detected.
       </div>
     );
@@ -552,7 +552,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
           type="button"
           onClick={() => setExpanded(v => !v)}
           aria-expanded={expanded}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-[var(--surface2)]/40 transition-colors text-left"
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-surface2/40 transition-colors text-left"
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <span
@@ -562,12 +562,12 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
             <span className="text-[11.5px] font-medium text-[var(--text)] truncate">Structural alerts</span>
             <span className="text-[11px] text-[var(--text2)] whitespace-nowrap">
               {flagged.length} flagged
-              {expanded && detecting && <span className="text-[var(--text2)]/60"> · localizing…</span>}
+              {expanded && detecting && <span className="text-text2/60"> · localizing…</span>}
             </span>
           </span>
           <svg
             width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-            className={`text-[var(--text2)]/50 transition-transform shrink-0 ${expanded ? 'rotate-180' : ''}`}
+            className={`text-text2/50 transition-transform shrink-0 ${expanded ? 'rotate-180' : ''}`}
           >
             <polyline points="6 9 12 15 18 9" />
           </svg>
@@ -597,7 +597,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
                     >
                       <div className="flex items-center justify-center [&>svg]:max-h-[150px] [&>svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
                       {canZoom && (
-                        <span className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--text2)] bg-[var(--surface)]/80 rounded p-0.5">
+                        <span className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--text2)] bg-surface/80 rounded p-0.5">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="11" y1="8" x2="11" y2="14" /><line x1="8" y1="11" x2="14" y2="11" /></svg>
                         </span>
                       )}
@@ -605,9 +605,9 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
                     <div className="text-[11px] font-medium text-[var(--text)] truncate" title={mol.name}>{mol.name}</div>
                     <div className="mt-1 flex flex-wrap justify-center gap-1">
                       {byRule.size === 0 && (h ? (
-                        <span className="text-[10px] text-[var(--text2)]/50">fragment not localized</span>
+                        <span className="text-[10px] text-text2/50">fragment not localized</span>
                       ) : (
-                        <span className="text-[10px] text-[var(--text2)]/50">…</span>
+                        <span className="text-[10px] text-text2/50">…</span>
                       ))}
                       {Array.from(byRule.entries()).map(([rs, names]) => (
                         <span
@@ -623,7 +623,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
                 );
               })}
             </div>
-            <p className="text-[10px] text-[var(--text2)]/50 leading-relaxed">
+            <p className="text-[10px] text-text2/50 leading-relaxed">
               RDKit FilterCatalog alerts matched client-side. Highlighted atoms mark the matched substructure — click a molecule to enlarge it and isolate each alert. PAINS: pan-assay interference; Brenk: reactive/undesirable groups; NIH: assay-interference / reactivity.
             </p>
           </div>
@@ -660,7 +660,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
               <button
                 type="button"
                 onClick={() => setZoomAlert(null)}
-                className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${zoomAlert === null ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-[var(--status-warn)]/40' : 'bg-[var(--bg)] text-[var(--text2)] border-[var(--border-10)] hover:text-[var(--text)]'}`}
+                className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${zoomAlert === null ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-status-warn/40' : 'bg-[var(--bg)] text-[var(--text2)] border-[var(--border-10)] hover:text-[var(--text)]'}`}
               >
                 All fragments
               </button>
@@ -675,7 +675,7 @@ function StructuralAlertsPanel({ molecules }: { molecules: Molecule[] }) {
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[10px] text-[var(--text2)]/60">Click an alert to isolate its fragment (coloured by rule set). Esc or click outside to close.</p>
+            <p className="mt-2 text-[10px] text-text2/60">Click an alert to isolate its fragment (coloured by rule set). Esc or click outside to close.</p>
           </div>
         </div>
       )}
@@ -978,12 +978,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
        apiStatus === 'checking' ? 'Checking...' :
        apiStatus === 'error' ? (tierState.tier === 'personal' ? 'Space sleeping' : 'Error') : 'Not started'}
       {tierState.tier === 'personal' && (
-        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30">
+        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-accent/20 text-[var(--accent-fg)] border border-accent/30">
           Your Space
         </span>
       )}
       {tierState.tier === 'local' && (
-        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--cyan)]/15 text-[var(--cyan)] border border-[var(--cyan)]/35">
+        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-cyan/15 text-[var(--cyan)] border border-cyan/35">
           Local · Private
         </span>
       )}
@@ -1017,7 +1017,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             <button
               type="button"
               onClick={() => setShowTierModal(true)}
-              className="h-8 px-2 rounded-lg text-[11px] font-medium text-[var(--accent-fg)] border border-[var(--accent)]/35 hover:bg-[var(--accent)]/10 transition-colors whitespace-nowrap"
+              className="h-8 px-2 rounded-lg text-[11px] font-medium text-[var(--accent-fg)] border border-accent/35 hover:bg-accent/10 transition-colors whitespace-nowrap"
               title="Deploy your own ADMET-AI Space for unlimited predictions"
             >
               Unlimited
@@ -1041,7 +1041,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
               title="Re-run ADMET predictions"
               className="h-8 px-2 rounded-lg text-[11px] font-medium transition-colors bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 whitespace-nowrap"
             >
-              {loading && <span className="w-3 h-3 border border-[var(--text2)]/30 border-t-[var(--text2)] rounded-full animate-spin" />}
+              {loading && <span className="w-3 h-3 border border-text2/30 border-t-[var(--text2)] rounded-full animate-spin" />}
               Re-run
             </button>
           </div>
@@ -1065,7 +1065,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             ) : (
               <div className="absolute inset-0 overflow-hidden rounded-full">
                 <div
-                  className="h-full w-1/3 bg-[var(--accent)]/70 rounded-full"
+                  className="h-full w-1/3 bg-accent/70 rounded-full"
                   style={{ animation: 'indeterminate 1.4s ease-in-out infinite' }}
                 />
               </div>
@@ -1081,13 +1081,13 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
 
       {/* Error */}
       {error && (
-        <div className="p-3 bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 rounded text-[12px] text-[var(--status-fail)]">
+        <div className="p-3 bg-[var(--status-fail-bg)] border border-status-fail/30 rounded text-[12px] text-[var(--status-fail)]">
           {error}
         </div>
       )}
 
       {warnings.length > 0 && (
-        <div className="px-3 py-2 bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 rounded text-[11px] text-[var(--status-warn)] space-y-1">
+        <div className="px-3 py-2 bg-[var(--status-warn-bg)] border border-status-warn/30 rounded text-[11px] text-[var(--status-warn)] space-y-1">
           {warnings.map(w => <p key={w}>{w}</p>)}
         </div>
       )}
@@ -1207,8 +1207,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                   title={canJumpTox ? `Filter to Toxicity (${meta?.label ?? rk})` : undefined}
                   className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[11px] border transition-colors ${
                     isClear
-                      ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/30 text-[var(--status-pass)]'
-                      : 'bg-[var(--status-fail-bg)] border-[var(--status-fail)]/35 text-[var(--status-fail)] hover:border-[var(--status-fail)]/55'
+                      ? 'bg-[var(--status-pass-bg)] border-status-pass/30 text-[var(--status-pass)]'
+                      : 'bg-[var(--status-fail-bg)] border-status-fail/35 text-[var(--status-fail)] hover:border-status-fail/55'
                   } disabled:cursor-default`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${isClear ? 'bg-[var(--status-pass)]' : 'bg-[var(--status-fail)]'}`} />
@@ -1236,7 +1236,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
           <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-pass)]" /> Safe &lt;40%</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-warn)]" /> Moderate 40–70%</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-fail)]" /> High &gt;70%</span>
-          <span className="text-[var(--text2)]/60">classification endpoints</span>
+          <span className="text-text2/60">classification endpoints</span>
         </div>
         <div className="overflow-auto border border-[var(--border-5)] rounded-lg" style={{ maxWidth: '100%', maxHeight: '62vh' }}>
           <table className="min-w-full border-collapse" style={{ width: 'max-content' }}>
@@ -1285,7 +1285,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       setSelectedMolIdx?.(isSelected ? null : idx);
                     }}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
+                      isSelected ? 'bg-accent/10' : 'hover:bg-surface2/60'
                     }`}
                   >
                     <td className={`sticky left-0 z-10 max-w-[180px] truncate px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-r border-[var(--border-5)] whitespace-nowrap ${
@@ -1306,7 +1306,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                     {filteredKeys.map(key => {
                       const v = pred[key];
                       if (v === undefined) {
-                        return <td key={key} className="px-2 py-1.5 text-center text-[11px] text-[var(--text2)]/40 border-b border-[var(--border-5)]">--</td>;
+                        return <td key={key} className="px-2 py-1.5 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">--</td>;
                       }
                       const fmt = formatAdmetAIValue(key, v);
                       const pct = percentiles.get(mol.smiles)?.[key];
@@ -1343,12 +1343,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         <div className="flex flex-col items-center justify-center py-12 gap-3 text-[var(--text2)] text-[13px]">
           {apiStatus === 'connected' ? (
             <>
-              <div className="w-4 h-4 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
               <span>Starting predictions...</span>
             </>
           ) : apiStatus === 'checking' ? (
             <>
-              <div className="w-4 h-4 border-2 border-[var(--text2)]/20 border-t-[var(--text2)]/60 rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-text2/20 border-t-text2/60 rounded-full animate-spin" />
               <span>Connecting to {backend === 'hybrid' ? 'ParetoADMET and ADMET-AI' : backend === 'paretoadmet' ? 'ParetoADMET' : 'ADMET-AI'}...</span>
             </>
           ) : backend === 'paretoadmet' && apiStatus === 'idle' ? (
@@ -1430,7 +1430,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
               <div className="flex items-center gap-2 min-w-0">
                 <div className="text-[14px] font-semibold text-[var(--text-heading)] truncate">{selectedMol.name.replace(/_/g, ' ')}</div>
                 {!adDomain.inDomain && (
-                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
+                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-warn-bg)] border border-status-warn/30 text-[var(--status-warn)]" title={adDomain.warnings.join('\n')}>
                     Outside AD
                   </span>
                 )}
@@ -1448,7 +1448,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
 
             {/* OOD warnings */}
             {!adDomain.inDomain && (
-              <div className="p-2.5 bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 rounded text-[11px] text-[var(--status-warn)] space-y-1">
+              <div className="p-2.5 bg-[var(--status-warn-bg)] border border-status-warn/30 rounded text-[11px] text-[var(--status-warn)] space-y-1">
                 {adDomain.warnings.map(w => (
                   <div key={w} className="flex items-center gap-1.5"><span>•</span><span>{w}</span></div>
                 ))}
@@ -1603,7 +1603,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                               </div>
                             </div>
                           )}
-                          {meta?.unit && <div className="text-[9px] text-[var(--text2)]/50 mt-0.5">{meta.unit}</div>}
+                          {meta?.unit && <div className="text-[9px] text-text2/50 mt-0.5">{meta.unit}</div>}
                         </div>
                       );
                     })}

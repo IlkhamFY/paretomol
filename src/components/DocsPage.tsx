@@ -533,7 +533,7 @@ export default function DocsPage({ onClose }: DocsPageProps) {
                 onClick={() => scrollTo(section.id)}
                 className={`w-full text-left px-3 py-1.5 text-[12px] font-semibold rounded transition-colors ${
                   activeSection === section.id
-                    ? 'bg-[var(--accent)]/10 text-[var(--accent)]'
+                    ? 'bg-accent/10 text-[var(--accent)]'
                     : 'text-[var(--text)] hover:text-[var(--text-heading)]'
                 }`}
               >
@@ -585,7 +585,7 @@ export default function DocsPage({ onClose }: DocsPageProps) {
             ))}
 
             {/* Footer */}
-            <div className="border-t border-[var(--border-5)] pt-8 mt-4 text-[12px] text-[var(--text2)]/50 text-center space-x-2">
+            <div className="border-t border-[var(--border-5)] pt-8 mt-4 text-[12px] text-text2/50 text-center space-x-2">
               <span>ParetoMol</span>
               <span>·</span>
               <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--text2)] transition-colors">GitHub</a>

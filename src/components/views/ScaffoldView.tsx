@@ -292,7 +292,7 @@ function MolCard({ mol, isSelected, onClick }: {
       onClick={onClick}
       className={`flex items-center gap-2.5 p-2 rounded-md cursor-pointer border transition-colors ${
         isSelected
-          ? 'bg-[var(--accent)]/10 border-[var(--accent)]/30'
+          ? 'bg-accent/10 border-accent/30'
           : 'bg-[var(--bg)] border-[var(--border-5)] hover:border-[var(--border-10)]'
       }`}
     >
@@ -518,7 +518,7 @@ function ScaffoldView({
   if (isPending) {
     return (
       <div className="flex items-center justify-center h-40 gap-3 text-[var(--text2)] text-[13px]">
-        <div className="w-4 h-4 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+        <div className="w-4 h-4 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
         Computing Murcko scaffolds...
       </div>
     );
@@ -629,7 +629,7 @@ function ScaffoldView({
 
       {/* Alerts banner (visible on all tabs when liabilities exist) */}
       {hasStats && totalAlerts > 0 && (
-        <div className="p-3 bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 rounded-lg space-y-2">
+        <div className="p-3 bg-[var(--status-fail-bg)] border border-status-fail/30 rounded-lg space-y-2">
           <div className="flex items-center gap-2 text-[12px]">
             <span className="w-2 h-2 rounded-full bg-[var(--status-fail)] shrink-0" />
             <span className="font-semibold text-[var(--status-fail)]">{totalAlerts} scaffold-level liabilit{totalAlerts === 1 ? 'y' : 'ies'}</span>
@@ -642,8 +642,8 @@ function ScaffoldView({
                 onClick={() => { handleSelectScaffold(r.scaffold.smiles); setSubTab('detail'); }}
                 className={`flex items-center gap-2 px-2.5 py-1.5 bg-[var(--surface)] border rounded text-[11px] transition-colors ${
                   selectedScaffold === r.scaffold.smiles
-                    ? 'border-[var(--status-fail)]/45 ring-1 ring-[var(--status-fail)]/20'
-                    : 'border-[var(--status-fail)]/25 hover:border-[var(--status-fail)]/45'
+                    ? 'border-status-fail/45 ring-1 ring-status-fail/20'
+                    : 'border-status-fail/25 hover:border-status-fail/45'
                 }`}
               >
                 {r.scaffold.svg ? (
@@ -675,7 +675,7 @@ function ScaffoldView({
                   <button
                     type="button"
                     onClick={() => onSetSubstructureFilter('')}
-                    className="h-6 px-2.5 rounded-md text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)] border border-[var(--status-warn)]/30 hover:opacity-85 transition-opacity"
+                    className="h-6 px-2.5 rounded-md text-[10px] font-medium bg-[var(--status-warn-bg)] text-[var(--status-warn)] border border-status-warn/30 hover:opacity-85 transition-opacity"
                   >
                     Clear workspace filter
                   </button>
@@ -693,7 +693,7 @@ function ScaffoldView({
                       onClick={() => setSelectedFragId((prev) => (prev === f.def.id ? null : f.def.id))}
                       className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium border transition-colors ${
                         active || isFiltered
-                          ? 'bg-[var(--accent)]/25 border-[var(--accent-fg)] text-[var(--text-heading)] shadow-sm'
+                          ? 'bg-accent/20 border-accent-fg/45 text-[var(--text-heading)] shadow-sm'
                           : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--border-10)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -766,9 +766,9 @@ function ScaffoldView({
                   onClick={() => { handleSelectScaffold(s.smiles); setSubTab('detail'); }}
                   className={`relative text-left rounded-lg border p-2.5 transition-all ${
                     isSelected
-                      ? 'bg-[var(--accent)]/10 border-[var(--accent)]/50 ring-1 ring-[var(--accent)]/30'
+                      ? 'bg-accent/10 border-accent/50 ring-1 ring-accent/30'
                       : liabCount > 0
-                        ? 'bg-[var(--surface)] border-[var(--status-fail)]/25 hover:border-[var(--status-fail)]/40'
+                        ? 'bg-[var(--surface)] border-status-fail/25 hover:border-status-fail/40'
                         : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)] hover:bg-[var(--bg)]'
                   }`}
                 >
@@ -786,7 +786,7 @@ function ScaffoldView({
                   {s.paretoFraction > 0 && (
                     <div className="flex items-center gap-1.5 mt-1">
                       <div className="flex-1 h-1 bg-[var(--border-5)] rounded-full overflow-hidden">
-                        <div className="h-full rounded-full bg-[var(--status-pass)]/75" style={{ width: `${s.paretoFraction * 100}%` }} />
+                        <div className="h-full rounded-full bg-status-pass/75" style={{ width: `${s.paretoFraction * 100}%` }} />
                       </div>
                       <span className="text-[9px] text-[var(--status-pass)] shrink-0">{(s.paretoFraction * 100).toFixed(0)}%</span>
                     </div>
@@ -866,7 +866,7 @@ function ScaffoldView({
         <div className="space-y-4">
           {mmpLoading ? (
             <div className="flex items-center justify-center py-12 gap-2 text-[12px] text-[var(--text2)]">
-              <div className="w-4 h-4 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
               <span>Computing single-cut matched molecular pairs…</span>
             </div>
           ) : !mmpResult || mmpResult.pairs.length === 0 ? (
@@ -917,7 +917,7 @@ function ScaffoldView({
                       onClick={() => setMmpDominatingOnly((v) => !v)}
                       className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors ${
                         mmpDominatingOnly
-                          ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/40 text-[var(--status-pass)]'
+                          ? 'bg-[var(--status-pass-bg)] border-status-pass/40 text-[var(--status-pass)]'
                           : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -955,8 +955,8 @@ function ScaffoldView({
                           <tr
                             key={`${pair.fromIdx}-${pair.toIdx}-${pair.coreSmiles}`}
                             onClick={() => onComparePair?.(pair.fromIdx, pair.toIdx)}
-                            className={`border-b border-[var(--border-5)]/60 transition-colors ${
-                              onComparePair ? 'cursor-pointer hover:bg-[var(--surface2)]/60' : ''
+                            className={`border-b border-[var(--border-5)] transition-colors ${
+                              onComparePair ? 'cursor-pointer hover:bg-surface2/60' : ''
                             }`}
                             title={onComparePair ? 'Click to compare side-by-side' : pair.coreSmiles}
                           >
@@ -1012,7 +1012,7 @@ function ScaffoldView({
                     </thead>
                     <tbody>
                       {mmpResult.transformations.slice(0, 50).map((t) => (
-                        <tr key={`${t.rFrom}>>${t.rTo}`} className="border-b border-[var(--border-5)]/60">
+                        <tr key={`${t.rFrom}>>${t.rTo}`} className="border-b border-[var(--border-5)]">
                           <td className="p-2.5 font-mono text-[10px] text-[var(--text)] max-w-[280px] truncate" title={`${t.rFrom} → ${t.rTo}`}>
                             {t.rFrom} <span className="text-[var(--text2)] mx-0.5">→</span> {t.rTo}
                           </td>
@@ -1050,7 +1050,7 @@ function ScaffoldView({
       {subTab === 'safety' && (
         <>
           {!hasAdmet && (
-            <div className="p-3 bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 rounded-lg text-[12px] text-[var(--status-warn)]">
+            <div className="p-3 bg-[var(--status-warn-bg)] border border-status-warn/30 rounded-lg text-[12px] text-[var(--status-warn)]">
               <span className="font-medium">ADMET predictions needed.</span>{' '}
               <span className="opacity-80">Go to the ADMET tab (predictions run automatically), then return here.</span>
             </div>
@@ -1086,8 +1086,8 @@ function ScaffoldView({
                       <tr
                         key={g.smiles}
                         onClick={() => { handleSelectScaffold(g.smiles); setSubTab('detail'); }}
-                        className={`cursor-pointer transition-colors border-b border-[var(--border-5)]/50 ${
-                          isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface2)]/60'
+                        className={`cursor-pointer transition-colors border-b border-[var(--border-5)] ${
+                          isSelected ? 'bg-accent/10' : 'hover:bg-surface2/60'
                         }`}
                       >
                         <td className={`sticky left-0 z-10 px-3 py-1.5 border-b border-r border-[var(--border-5)] ${
@@ -1111,7 +1111,7 @@ function ScaffoldView({
                         <td className="px-2 py-1.5 text-center text-[11px] font-medium text-[var(--text2)] border-b border-[var(--border-5)]">{g.count}</td>
                         {heatmapKeys.map(ep => {
                           const vals = mols.map(m => getVal(m, ep)).filter((v): v is number => v !== null);
-                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[11px] text-[var(--text2)]/40 border-b border-[var(--border-5)]">--</td>;
+                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">--</td>;
                           const mean = vals.reduce((a, b) => a + b) / vals.length;
                           const fmt = formatAdmetAIValue(ep, mean);
                           return (
@@ -1129,13 +1129,13 @@ function ScaffoldView({
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-pass)]" /> Safe</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-warn)]" /> Moderate</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-fail)]" /> High risk</span>
-                <span className="text-[var(--text2)]/50 ml-1">Mean per scaffold. Computational predictions.</span>
+                <span className="text-text2/50 ml-1">Mean per scaffold. Computational predictions.</span>
               </div>
             </div>
           )}
 
           {hasStats && totalAlerts === 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-[var(--status-pass-bg)] border border-[var(--status-pass)]/30 rounded text-[12px] text-[var(--status-pass)]">
+            <div className="flex items-center gap-2 px-3 py-2 bg-[var(--status-pass-bg)] border border-status-pass/30 rounded text-[12px] text-[var(--status-pass)]">
               No significant scaffold-level liabilities (Bonferroni p &lt; 0.05, n≥3 scaffolds).
             </div>
           )}
@@ -1168,19 +1168,19 @@ function ScaffoldView({
                 {/* Pareto */}
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                   activeScaffold.paretoFraction > 0
-                    ? 'bg-[var(--status-pass-bg)] border-[var(--status-pass)]/30 text-[var(--status-pass)]'
+                    ? 'bg-[var(--status-pass-bg)] border-status-pass/30 text-[var(--status-pass)]'
                     : 'bg-[var(--surface2)] border-[var(--border-10)] text-[var(--text2)]'
                 }`}>
                   {(activeScaffold.paretoFraction * 100).toFixed(0)}% Pareto
                 </span>
                 {/* Liability badge */}
                 {activeReport && activeReport.liabilityCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-fail-bg)] border border-[var(--status-fail)]/30 text-[var(--status-fail)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--status-fail-bg)] border border-status-fail/30 text-[var(--status-fail)]">
                     {activeReport.liabilityCount} liabilit{activeReport.liabilityCount === 1 ? 'y' : 'ies'}
                   </span>
                 )}
                 {activeReport && activeReport.liabilityCount === 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--status-pass-bg)] border border-[var(--status-pass)]/30 text-[var(--status-pass)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--status-pass-bg)] border border-status-pass/30 text-[var(--status-pass)]">
                     Safety clear
                   </span>
                 )}
@@ -1267,7 +1267,7 @@ function ScaffoldView({
                           {showCat && (
                             <tr><td colSpan={6} className="px-4 pt-3 pb-1"><span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: catColor }}>{ep.category}</span></td></tr>
                           )}
-                          <tr className={`border-t border-[var(--border-5)]/50 ${ep.isLiability ? 'bg-[var(--status-fail-bg)]' : ''}`}>
+                          <tr className={`border-t border-[var(--border-5)] ${ep.isLiability ? 'bg-[var(--status-fail-bg)]' : ''}`}>
                             <td className="px-4 py-1.5 font-medium text-[var(--text)]">
                               <span className="flex items-center gap-1.5">
                                 {meta?.label ?? ep.endpoint}

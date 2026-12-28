@@ -112,7 +112,7 @@ const DistributionCard = React.memo(function DistributionCard({
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[13px] font-medium text-[var(--text-heading)] truncate">{labelFor(propKey)}</span>
           {isObjective && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-[var(--accent)]/20 text-[var(--accent-fg)] shrink-0">
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-accent/20 text-[var(--accent-fg)] shrink-0">
               Obj
             </span>
           )}
@@ -250,7 +250,7 @@ const DistributionCard = React.memo(function DistributionCard({
       </svg>
 
       {/* Axis / Hover readout line */}
-      <div className="h-[16px] flex items-center justify-between text-[10px] font-mono text-[var(--text2)]/80 mb-2.5">
+      <div className="h-[16px] flex items-center justify-between text-[10px] font-mono text-text2/80 mb-2.5">
         {hoveredBin ? (
           <span className="truncate text-[var(--text)]">
             {hist.discrete
@@ -278,21 +278,21 @@ const DistributionCard = React.memo(function DistributionCard({
       {/* Stats footer */}
       <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono">
         <div>
-          <div className="text-[var(--text2)]/70 font-sans">Med</div>
+          <div className="text-text2/70 font-sans">Med</div>
           <div className="text-[var(--text-heading)] font-medium">{formatStatValue(stats.median)}</div>
         </div>
         <div>
-          <div className="text-[var(--text2)]/70 font-sans">IQR</div>
+          <div className="text-text2/70 font-sans">IQR</div>
           <div className="text-[var(--text)]">{formatStatValue(stats.iqr)}</div>
         </div>
         <div>
-          <div className="text-[var(--text2)]/70 font-sans">Mean±SD</div>
+          <div className="text-text2/70 font-sans">Mean±SD</div>
           <div className="text-[var(--text)] truncate" title={`${formatStatValue(stats.mean)} ± ${formatStatValue(stats.std)}`}>
             {formatStatValue(stats.mean)}
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[var(--text2)]/70 font-sans">F1 Δ</div>
+          <div className="text-text2/70 font-sans">F1 Δ</div>
           <div
             className={
               deltaFavorable === true
@@ -445,7 +445,7 @@ const HistogramView = React.memo(function HistogramView({
             onClick={() => setShowKde((v) => !v)}
             className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
               showKde
-                ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-[var(--accent-fg)]'
+                ? 'border-accent/60 bg-accent/15 text-[var(--accent-fg)]'
                 : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)]'
             }`}
           >

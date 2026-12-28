@@ -210,7 +210,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
                     isActive
                       ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
                       : disabled
-                      ? 'text-[var(--text2)]/40 cursor-not-allowed'
+                      ? 'text-text2/40 cursor-not-allowed'
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -289,7 +289,7 @@ function RadarView({ molecules, selectedMolIdx, setSelectedMolIdx, shortlist }: 
           return (
           <div
             key={origIdx}
-            className={`flex items-center gap-1 group cursor-pointer rounded px-1 -mx-1 transition-colors ${isSelected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--surface)]'}`}
+            className={`flex items-center gap-1 group cursor-pointer rounded px-1 -mx-1 transition-colors ${isSelected ? 'bg-accent/10' : 'hover:bg-[var(--surface)]'}`}
             onClick={() => setSelectedMolIdx?.(isSelected ? null : origIdx)}
           >
             <span

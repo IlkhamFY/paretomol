@@ -526,19 +526,19 @@ function CorrelationView({
 
             <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono">
               <div>
-                <div className="text-[var(--text2)]/70 font-sans">Spearman</div>
+                <div className="text-text2/70 font-sans">Spearman</div>
                 <div className="text-[var(--text-heading)]">{inspector.rho >= 0 ? '+' : ''}{inspector.rho.toFixed(2)}</div>
               </div>
               <div>
-                <div className="text-[var(--text2)]/70 font-sans">Pearson</div>
+                <div className="text-text2/70 font-sans">Pearson</div>
                 <div className="text-[var(--text-heading)]">{inspector.pearsonR >= 0 ? '+' : ''}{inspector.pearsonR.toFixed(2)}</div>
               </div>
               <div>
-                <div className="text-[var(--text2)]/70 font-sans">p-value</div>
+                <div className="text-text2/70 font-sans">p-value</div>
                 <div className="text-[var(--text-heading)]">{formatPValue(inspector.pVal)}</div>
               </div>
               <div className="text-right">
-                <div className="text-[var(--text2)]/70 font-sans">R²</div>
+                <div className="text-text2/70 font-sans">R²</div>
                 <div className="text-[var(--text-heading)]">{inspector.reg ? inspector.reg.r2.toFixed(2) : '—'}</div>
               </div>
             </div>

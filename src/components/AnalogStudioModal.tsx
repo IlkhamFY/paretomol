@@ -718,10 +718,10 @@ export default function AnalogStudioModal({
 
   const statusMeta = impact
     ? {
-        jumped_to_front: { label: 'Jumps onto Front 1 ↑', tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35' },
-        stayed_on_front: { label: `Stays on Front 1 · dominates ${impact.dominatesCount}`, tone: 'text-[var(--yellow)] bg-[var(--yellow)]/12 border-[var(--yellow)]/35' },
-        improved_rank: { label: `Improves rank (F${impact.parentRank} → F${impact.analogRank})`, tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-[var(--status-pass)]/35' },
-        dropped_off_front: { label: `Drops off Front 1 (F1 → F${impact.analogRank})`, tone: 'text-[var(--status-warn)] bg-[var(--status-warn-bg)] border-[var(--status-warn)]/35' },
+        jumped_to_front: { label: 'Jumps onto Front 1 ↑', tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-status-pass/30' },
+        stayed_on_front: { label: `Stays on Front 1 · dominates ${impact.dominatesCount}`, tone: 'text-[var(--yellow)] bg-yellow/10 border-yellow/30' },
+        improved_rank: { label: `Improves rank (F${impact.parentRank} → F${impact.analogRank})`, tone: 'text-[var(--status-pass)] bg-[var(--status-pass-bg)] border-status-pass/30' },
+        dropped_off_front: { label: `Drops off Front 1 (F1 → F${impact.analogRank})`, tone: 'text-[var(--status-warn)] bg-[var(--status-warn-bg)] border-status-warn/30' },
         unchanged: { label: `Rank F${impact.analogRank ?? '-'} (unchanged)`, tone: 'text-[var(--text2)] bg-[var(--surface2)] border-[var(--border-10)]' },
       }[impact.status]
     : null;
@@ -839,7 +839,7 @@ export default function AnalogStudioModal({
             {renderSvgEditor()}
 
             {highlightAlerts && alertSummary.length > 0 && (
-              <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--status-fail)]/90 px-0.5">
+              <div className="flex items-center justify-between gap-2 text-[10.5px] text-status-fail/90 px-0.5">
                 <span className="truncate">
                   Highlighted alerts: {alertSummary.slice(0, 3).join(' · ')}
                   {alertSummary.length > 3 ? ` +${alertSummary.length - 3}` : ''}
@@ -866,7 +866,7 @@ export default function AnalogStudioModal({
               <button
                 type="button"
                 onClick={handleDeleteAtom}
-                className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors"
+                className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-status-fail/50 transition-colors"
                 title="Delete selected atom (Del)"
               >
                 <Trash2 size={11} />
@@ -945,7 +945,7 @@ export default function AnalogStudioModal({
                     onClick={() => void handleSuggest('atom')}
                     className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors disabled:opacity-40 ${
                       suggestScope === 'atom' && suggestions.length > 0
-                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-[var(--accent)]/10'
+                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-accent/10'
                         : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
                     }`}
                   >
@@ -957,7 +957,7 @@ export default function AnalogStudioModal({
                     onClick={() => void handleSuggest('molecule')}
                     className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors disabled:opacity-40 ${
                       suggestScope === 'molecule' && suggestions.length > 0
-                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-[var(--accent)]/10'
+                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-accent/10'
                         : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
                     }`}
                   >
@@ -1031,7 +1031,7 @@ export default function AnalogStudioModal({
                       disabled={scoringAdmet}
                       onClick={() => void handleScoreAdmet()}
                       title="Score this analog with live ParetoADMET"
-                      className="shrink-0 h-6 px-2 rounded text-[10.5px] font-medium bg-[var(--bg)]/70 border border-current/30 hover:bg-[var(--bg)] transition-colors disabled:opacity-50"
+                      className="shrink-0 h-6 px-2 rounded text-[10.5px] font-medium bg-bg/70 border border-[var(--border-20)] hover:bg-[var(--bg)] transition-colors disabled:opacity-50"
                     >
                       {scoringAdmet ? 'Scoring…' : liveAdmetForCurrent ? 'Scored ✓' : 'Score ADMET'}
                     </button>
@@ -1119,8 +1119,8 @@ export default function AnalogStudioModal({
                       onClick={() => setHighlightAlerts((v) => !v)}
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors ${
                         highlightAlerts
-                          ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-[var(--status-fail)]/40'
-                          : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-[var(--status-warn)]/40'
+                          ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-status-fail/40'
+                          : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-status-warn/40'
                       }`}
                       title={`${alertSummary.join('\n')}\nClick to toggle red highlight on structure`}
                     >

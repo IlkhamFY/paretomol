@@ -244,7 +244,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[var(--accent)]/10 border-[var(--accent)]/40 ring-1 ring-[var(--accent)]/20'
+                  ? 'bg-accent/10 border-accent/40 ring-1 ring-accent/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
@@ -271,7 +271,7 @@ function ScoringView({ molecules, selectedMolIdx, setSelectedMolIdx }: {
                   )}
                   {r.missingAdmet.length > 0 && (
                     <span
-                      className="shrink-0 text-[9px] text-[var(--status-warn)] bg-[var(--status-warn-bg)] border border-[var(--status-warn)]/30 px-1.5 py-0.5 rounded"
+                      className="shrink-0 text-[9px] text-[var(--status-warn)] bg-[var(--status-warn-bg)] border border-status-warn/30 px-1.5 py-0.5 rounded"
                       title={`Missing ADMET endpoints excluded from score: ${r.missingAdmet.join(', ')}`}
                     >
                       Missing: {r.missingAdmet.join(', ')}

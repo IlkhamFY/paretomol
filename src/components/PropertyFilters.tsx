@@ -164,7 +164,7 @@ function MiniHistogram({
           <div
             key={i}
             className={`flex-1 rounded-sm transition-colors ${
-              inRange ? 'bg-[var(--accent)]/70' : 'bg-[var(--border-10)]'
+              inRange ? 'bg-accent/70' : 'bg-[var(--border-10)]'
             }`}
             style={{ height: `${height}%` }}
           />
@@ -285,7 +285,7 @@ export default function PropertyFilters({
         <PropertyFilterRow key={prop.key} prop={prop} onChange={handleChange} />
       ))}
       <div className="flex items-center justify-between pt-1 border-t border-[var(--border-5)]">
-        <span className="text-[10px] text-[var(--text2)]/60">
+        <span className="text-[10px] text-text2/60">
           {activeCount > 0
             ? `${activeCount} filter${activeCount > 1 ? 's' : ''} active`
             : 'No filters active'}
@@ -293,7 +293,7 @@ export default function PropertyFilters({
         {activeCount > 0 && (
           <button
             onClick={handleReset}
-            className="text-[10px] text-[var(--text2)] hover:text-[var(--red)] transition-colors px-2 py-0.5 rounded border border-[var(--border-5)] hover:border-[var(--red)]/50"
+            className="text-[10px] text-[var(--text2)] hover:text-[var(--red)] transition-colors px-2 py-0.5 rounded border border-[var(--border-5)] hover:border-red/50"
           >
             Reset all
           </button>
@@ -306,11 +306,11 @@ export default function PropertyFilters({
 
   return (
     <details className="mt-2 group">
-      <summary className="text-[11px] uppercase tracking-[1.2px] text-[var(--text2)]/70 font-medium cursor-pointer select-none hover:text-[var(--text)] transition-colors list-none flex items-center justify-between">
+      <summary className="text-[11px] uppercase tracking-[1.2px] text-text2/70 font-medium cursor-pointer select-none hover:text-[var(--text)] transition-colors list-none flex items-center justify-between">
         <span className="flex items-center gap-1.5">
           Range Filters
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-[var(--accent)]/20 text-[var(--accent-fg)] border border-[var(--accent)]/30 text-[10px] normal-case tracking-normal">
+            <span className="px-1.5 py-0.5 rounded bg-accent/20 text-[var(--accent-fg)] border border-accent/30 text-[10px] normal-case tracking-normal">
               {activeCount} active
             </span>
           )}

@@ -319,7 +319,7 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
           <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-pass)]"></span> Pareto-optimal
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[var(--text2)]/60"></span> Dominated
+          <span className="w-2.5 h-2.5 rounded-full bg-text2/60"></span> Dominated
         </div>
         <div className="flex items-center gap-2">
           <span className="w-4 h-0 border-t-2 border-dashed border-[var(--status-warn)]"></span> Lipinski limit

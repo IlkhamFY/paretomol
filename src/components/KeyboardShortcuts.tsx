@@ -95,7 +95,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
         <div className="px-5 pb-5 space-y-5">
           {GROUPS.map((group) => (
             <div key={group.title}>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text2)]/60 mb-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text2/60 mb-2">
                 {group.title}
               </h3>
               <div className="space-y-1.5">
@@ -106,10 +106,10 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
                       {s.keys.map((key, ki) => (
                         <span key={ki}>
                           {ki > 0 && key !== '–' && s.keys[ki - 1] !== '–' && (
-                            <span className="text-[11px] text-[var(--text2)]/40 mx-0.5">/</span>
+                            <span className="text-[11px] text-text2/40 mx-0.5">/</span>
                           )}
                           {key === '–' ? (
-                            <span className="text-[11px] text-[var(--text2)]/40 mx-0.5">–</span>
+                            <span className="text-[11px] text-text2/40 mx-0.5">–</span>
                           ) : (
                             <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded shadow-sm leading-none">
                               {key}
