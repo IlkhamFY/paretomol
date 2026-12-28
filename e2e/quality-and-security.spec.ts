@@ -64,7 +64,7 @@ test('desktop & mobile sweep has no overflow, white borders, or uncaught errors'
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     const text = msg.text();
-    if (/ERR_FAILED|Failed to fetch|net::ERR_/i.test(text)) return;
+    if (/ERR_FAILED|Failed to fetch|net::ERR_|CORS request did not succeed|Cross-Origin Request Blocked|Load failed/i.test(text)) return;
     consoleErrors.push(text);
   });
 

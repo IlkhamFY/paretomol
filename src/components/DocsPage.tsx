@@ -44,7 +44,7 @@ const sections: Section[] = [
       {
         id: 'open-source',
         q: 'Is it open source?',
-        a: <p>Yes. The full source code is available on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">GitHub</a> under the AGPL-3.0 license, with a commercial license available for proprietary deployments. Contributions, bug reports, and feature requests are welcome.</p>,
+        a: <p>Yes. The full source code is available on <a href="https://github.com/IlkhamFY/paretomol" target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">GitHub</a> under the AGPL-3.0 license, with a commercial license available for proprietary deployments. Analyzing proprietary molecules on paretomol.com has zero copyleft effect on your compounds or data. Contributions, bug reports, and feature requests are welcome.</p>,
       },
       {
         id: 'free',
