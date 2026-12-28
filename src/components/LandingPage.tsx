@@ -38,7 +38,7 @@ const VALUE_PILLARS = [
   },
   {
     title: 'Grounded in real benchmarks',
-    body: 'Score with state-of-the-art ParetoADMET, compare against 1,276 FDA oral drugs, fetch live ChEMBL assays, and export SVG, XLSX, or SDF.',
+    body: 'Score with state-of-the-art ParetoADMET, compare against 1,276 FDA oral drugs, and fetch live ChEMBL assays.',
   },
 ] as const;
 
