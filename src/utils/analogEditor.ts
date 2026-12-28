@@ -2,7 +2,8 @@
 
 import type { Molecule, ParetoObjective } from './types';
 import { pruneMolblockKeepingAtoms } from './molblock';
-import { computeParetoAndDominance } from './chem';
+import { computeParetoAndDominance, parseAndAnalyze } from './chem';
+import { computeMpoScores } from './mpoScore';
 
 export interface ParsedAtom {
   index: number;
@@ -23,7 +24,22 @@ export interface ParsedMol2D {
   bonds: ParsedBond[];
 }
 
-export type SubstituentId = 'F' | 'Cl' | 'Me' | 'OMe' | 'OH' | 'NH2' | 'CN' | 'CF3' | 'cPr';
+export type SubstituentId =
+  | 'F'
+  | 'Cl'
+  | 'Me'
+  | 'OMe'
+  | 'OH'
+  | 'NH2'
+  | 'CN'
+  | 'CF3'
+  | 'cPr'
+  | 'Et'
+  | 'iPr'
+  | 'OCF3'
+  | 'SO2Me'
+  | 'CONH2'
+  | 'COOH';
 
 export const SUBSTITUENT_LIST: readonly { id: SubstituentId; label: string; title: string }[] = [
   { id: 'F', label: '+F', title: 'Attach fluorine' },
@@ -35,6 +51,15 @@ export const SUBSTITUENT_LIST: readonly { id: SubstituentId; label: string; titl
   { id: 'CN', label: '+CN', title: 'Attach nitrile' },
   { id: 'CF3', label: '+CF₃', title: 'Attach trifluoromethyl' },
   { id: 'cPr', label: '+cPr', title: 'Attach cyclopropyl' },
+];
+
+export const MEDCHEM_SUBSTITUENT_LIST: readonly { id: SubstituentId; label: string; title: string }[] = [
+  { id: 'Et', label: '+Et', title: 'Attach ethyl' },
+  { id: 'iPr', label: '+iPr', title: 'Attach isopropyl' },
+  { id: 'OCF3', label: '+OCF₃', title: 'Attach trifluoromethoxy' },
+  { id: 'SO2Me', label: '+SO₂Me', title: 'Attach methylsulfonyl' },
+  { id: 'CONH2', label: '+CONH₂', title: 'Attach carboxamide' },
+  { id: 'COOH', label: '+CO₂H', title: 'Attach carboxylic acid' },
 ];
 
 export const SWAP_ELEMENTS: readonly string[] = ['C', 'N', 'O', 'S', 'F', 'Cl', 'Br'];
@@ -103,6 +128,82 @@ const SUBSTITUENT_TEMPLATES: Record<SubstituentId, { nodes: SubstituentNode[]; e
       { from: 0, to: 1, order: 1 },
       { from: 1, to: 2, order: 1 },
       { from: 2, to: 0, order: 1 },
+    ],
+  },
+  Et: {
+    nodes: [
+      { symbol: 'C', dx: 1.5, dy: 0 },
+      { symbol: 'C', dx: 2.8, dy: 0.75 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 1 },
+    ],
+  },
+  iPr: {
+    nodes: [
+      { symbol: 'C', dx: 1.5, dy: 0 },
+      { symbol: 'C', dx: 2.6, dy: 0.95 },
+      { symbol: 'C', dx: 2.6, dy: -0.95 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 1 },
+      { from: 0, to: 2, order: 1 },
+    ],
+  },
+  OCF3: {
+    nodes: [
+      { symbol: 'O', dx: 1.5, dy: 0 },
+      { symbol: 'C', dx: 2.8, dy: 0 },
+      { symbol: 'F', dx: 3.7, dy: 0.95 },
+      { symbol: 'F', dx: 4.2, dy: 0 },
+      { symbol: 'F', dx: 3.7, dy: -0.95 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 1 },
+      { from: 1, to: 2, order: 1 },
+      { from: 1, to: 3, order: 1 },
+      { from: 1, to: 4, order: 1 },
+    ],
+  },
+  SO2Me: {
+    nodes: [
+      { symbol: 'S', dx: 1.5, dy: 0 },
+      { symbol: 'O', dx: 1.5, dy: 1.35 },
+      { symbol: 'O', dx: 1.5, dy: -1.35 },
+      { symbol: 'C', dx: 3.0, dy: 0 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 2 },
+      { from: 0, to: 2, order: 2 },
+      { from: 0, to: 3, order: 1 },
+    ],
+  },
+  CONH2: {
+    nodes: [
+      { symbol: 'C', dx: 1.5, dy: 0 },
+      { symbol: 'O', dx: 2.6, dy: 0.95 },
+      { symbol: 'N', dx: 2.6, dy: -0.95 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 2 },
+      { from: 0, to: 2, order: 1 },
+    ],
+  },
+  COOH: {
+    nodes: [
+      { symbol: 'C', dx: 1.5, dy: 0 },
+      { symbol: 'O', dx: 2.6, dy: 0.95 },
+      { symbol: 'O', dx: 2.6, dy: -0.95 },
+    ],
+    edges: [
+      { from: -1, to: 0, order: 1 },
+      { from: 0, to: 1, order: 2 },
+      { from: 0, to: 2, order: 1 },
     ],
   },
 };
@@ -246,6 +347,53 @@ export function deleteAtomInMolblock(molblock: string, atomIdx: number): string 
   return pruned || molblock;
 }
 
+export function cycleBondOrderInMolblock(molblock: string, bondIdx: number): string {
+  const lines = molblock.split(/\r?\n/);
+  if (lines.length < 5) return molblock;
+  const nAtoms = parseInt(lines[3].slice(0, 3).trim(), 10);
+  const nBonds = parseInt(lines[3].slice(3, 6).trim(), 10);
+  if (!Number.isFinite(nAtoms) || !Number.isFinite(nBonds) || bondIdx < 0 || bondIdx >= nBonds) {
+    return molblock;
+  }
+  const lineIdx = 4 + nAtoms + bondIdx;
+  if (lineIdx >= lines.length) return molblock;
+  const line = lines[lineIdx];
+  const currentOrder = parseInt(line.slice(6, 9).trim(), 10);
+  const nextOrder =
+    currentOrder === 1 ? 2
+      : currentOrder === 2 ? 3
+        : currentOrder === 3 ? 1
+          : currentOrder === 4 ? 2
+            : 1;
+  lines[lineIdx] = line.slice(0, 6) + String(nextOrder).padStart(3, ' ') + line.slice(9);
+  return lines.join('\n');
+}
+
+const NEUTRAL_VALENCE: Record<string, number> = {
+  N: 3,
+  O: 2,
+  S: 2,
+  P: 3,
+};
+
+const SUBSCRIPT_DIGITS = ['', '', '₂', '₃', '₄'];
+
+export function formatHeteroatomLabel(atom: ParsedAtom, bonds: readonly ParsedBond[]): string {
+  if (atom.symbol === 'C') return 'C';
+  const valence = NEUTRAL_VALENCE[atom.symbol];
+  if (valence === undefined) return atom.symbol;
+  let bondSum = 0;
+  for (const b of bonds) {
+    if (b.a1 === atom.index || b.a2 === atom.index) {
+      bondSum += b.order === 4 ? 1.5 : b.order;
+    }
+  }
+  const hCount = Math.max(0, Math.floor(valence - bondSum + 1e-6));
+  if (hCount === 0) return atom.symbol;
+  if (hCount === 1) return `${atom.symbol}H`;
+  return `${atom.symbol}H${SUBSCRIPT_DIGITS[hCount] ?? String(hCount)}`;
+}
+
 export function canonicalizeMolblock(
   inputMolblockOrSmiles: string,
 ): { smiles: string; molblock: string } | null {
@@ -341,4 +489,207 @@ export function evaluateAnalogAgainstSeries(
     dominatedByCount: evaluated.dominatedBy.length,
     inheritedKeys,
   };
+}
+
+export interface AnalogSuggestion {
+  smiles: string;
+  molblock: string;
+  editLabel: string;
+  impact: AnalogParetoImpact;
+  mpo: number | null;
+  mpoDelta: number | null;
+  qedDelta: number;
+  logpDelta: number;
+  mwDelta: number;
+}
+
+const STATUS_PRIORITY: Record<AnalogShiftStatus, number> = {
+  jumped_to_front: 4,
+  improved_rank: 3,
+  stayed_on_front: 2,
+  unchanged: 1,
+  dropped_off_front: 0,
+};
+
+export function rankAnalogSuggestions(candidates: readonly AnalogSuggestion[]): AnalogSuggestion[] {
+  return [...candidates].sort((a, b) => {
+    const pDiff = STATUS_PRIORITY[b.impact.status] - STATUS_PRIORITY[a.impact.status];
+    if (pDiff !== 0) return pDiff;
+    const mpoDiff = (b.mpoDelta ?? 0) - (a.mpoDelta ?? 0);
+    if (Math.abs(mpoDiff) > 1e-6) return mpoDiff;
+    const qedDiff = b.qedDelta - a.qedDelta;
+    if (Math.abs(qedDiff) > 1e-6) return qedDiff;
+    return a.mwDelta - b.mwDelta;
+  });
+}
+
+export interface SuggestAnalogsParams {
+  molblock: string;
+  parentIdx: number;
+  molecules: readonly Molecule[];
+  objectives: readonly ParetoObjective[];
+  atomIdx?: number | null;
+  maxResults?: number;
+}
+
+export async function suggestBetterAnalogs({
+  molblock,
+  parentIdx,
+  molecules,
+  objectives,
+  atomIdx = null,
+  maxResults = 5,
+}: SuggestAnalogsParams): Promise<AnalogSuggestion[]> {
+  const parent = molecules[parentIdx];
+  const parsed = parseMolblock2D(molblock);
+  if (!parent || !parsed || parsed.atoms.length === 0) return [];
+
+  const degree = new Array<number>(parsed.atoms.length).fill(0);
+  for (const b of parsed.bonds) {
+    if (b.a1 >= 0 && b.a1 < degree.length) degree[b.a1]++;
+    if (b.a2 >= 0 && b.a2 < degree.length) degree[b.a2]++;
+  }
+
+  const rawEdits: { molblock: string; editLabel: string }[] = [];
+  if (atomIdx !== null && atomIdx >= 0 && atomIdx < parsed.atoms.length) {
+    const atom = parsed.atoms[atomIdx];
+    const tag = `${atom.symbol}#${atom.index + 1}`;
+    for (const sym of ['C', 'N', 'O', 'F', 'Cl']) {
+      if (sym === atom.symbol) continue;
+      rawEdits.push({
+        molblock: mutateAtomElementInMolblock(molblock, atomIdx, sym),
+        editLabel: `${tag} → ${sym}`,
+      });
+    }
+    const attachGroups: SubstituentId[] = ['F', 'Cl', 'Me', 'OMe', 'OH', 'NH2', 'CN', 'CF3'];
+    for (const gid of attachGroups) {
+      rawEdits.push({
+        molblock: attachGroupToAtomInMolblock(molblock, atomIdx, gid),
+        editLabel: `+${gid} @ ${tag}`,
+      });
+    }
+    if (parsed.atoms.length > 2) {
+      rawEdits.push({
+        molblock: deleteAtomInMolblock(molblock, atomIdx),
+        editLabel: `Del ${tag}`,
+      });
+    }
+  } else {
+    const atomOrder = parsed.atoms
+      .map((a) => ({ a, deg: degree[a.index] ?? 0 }))
+      .sort((x, y) => {
+        const score = (item: { a: ParsedAtom; deg: number }) => {
+          if (item.deg === 1) return 3;
+          if (item.a.symbol === 'C' && item.deg === 2) return 2;
+          if (item.a.symbol === 'C') return 1;
+          return 0;
+        };
+        return score(y) - score(x);
+      })
+      .slice(0, 16);
+
+    for (const { a, deg } of atomOrder) {
+      const tag = `${a.symbol}#${a.index + 1}`;
+      if (a.symbol === 'C' && deg <= 2) {
+        rawEdits.push({
+          molblock: mutateAtomElementInMolblock(molblock, a.index, 'N'),
+          editLabel: `${tag} → N`,
+        });
+      }
+      if (a.symbol === 'C' && deg <= 2) {
+        rawEdits.push({
+          molblock: attachGroupToAtomInMolblock(molblock, a.index, 'F'),
+          editLabel: `+F @ ${tag}`,
+        });
+        rawEdits.push({
+          molblock: attachGroupToAtomInMolblock(molblock, a.index, 'OH'),
+          editLabel: `+OH @ ${tag}`,
+        });
+        rawEdits.push({
+          molblock: attachGroupToAtomInMolblock(molblock, a.index, 'Me'),
+          editLabel: `+Me @ ${tag}`,
+        });
+      }
+      if (deg === 1 && parsed.atoms.length > 2) {
+        rawEdits.push({
+          molblock: deleteAtomInMolblock(molblock, a.index),
+          editLabel: `Del ${tag}`,
+        });
+      }
+      if (a.symbol === 'C' && deg === 2) {
+        rawEdits.push({
+          molblock: attachGroupToAtomInMolblock(molblock, a.index, 'OMe'),
+          editLabel: `+OMe @ ${tag}`,
+        });
+      }
+    }
+  }
+
+  const existingSmiles = new Set<string>(molecules.map((m) => m.smiles));
+  const parentCanon = canonicalizeMolblock(molblock);
+  if (parentCanon) existingSmiles.add(parentCanon.smiles);
+
+  const unique: { smiles: string; molblock: string; editLabel: string }[] = [];
+  for (const edit of rawEdits) {
+    if (unique.length >= 24) break;
+    const canon = canonicalizeMolblock(edit.molblock);
+    if (!canon || existingSmiles.has(canon.smiles)) continue;
+    existingSmiles.add(canon.smiles);
+    unique.push({ smiles: canon.smiles, molblock: canon.molblock, editLabel: edit.editLabel });
+  }
+  if (unique.length === 0) return [];
+
+  const batchInput = unique.map((u, i) => `${u.smiles} sug${i}`).join('\n');
+  const parsedBatch = await parseAndAnalyze(batchInput, { allowExternalLookups: false });
+  if (parsedBatch.molecules.length === 0) return [];
+
+  const inheritedProps = { ...parent.customProps };
+  delete inheritedProps.Vendors;
+  delete inheritedProps.PubChemCID;
+  delete inheritedProps.ZincCatalogs;
+  delete inheritedProps.PricePerMg;
+  delete inheritedProps.USD_per_g;
+
+  const byIndex = new Map<number, Molecule>();
+  for (const m of parsedBatch.molecules) {
+    // parseMolecule normalizes underscores to spaces, so match both "sug0" and "sug 0".
+    const idx = parseInt(m.name.replace(/^sug[\s_]+/, '').replace(/^sug/, ''), 10);
+    if (Number.isFinite(idx)) {
+      byIndex.set(idx, {
+        ...m,
+        customProps: { ...inheritedProps },
+        cost: undefined,
+        priceQuote: undefined,
+        topVendors: undefined,
+      });
+    }
+  }
+
+  const evalMols: { u: typeof unique[number]; mol: Molecule }[] = [];
+  unique.forEach((u, i) => {
+    const mol = byIndex.get(i);
+    if (mol) evalMols.push({ u, mol });
+  });
+  if (evalMols.length === 0) return [];
+
+  const mpoResults = computeMpoScores([parent, ...evalMols.map((e) => e.mol)], 'oral', []);
+  const parentMpo = mpoResults[0]?.score ?? null;
+
+  const suggestions: AnalogSuggestion[] = evalMols.map(({ u, mol }, idx) => {
+    const mpo = mpoResults[idx + 1]?.score ?? null;
+    const impact = evaluateAnalogAgainstSeries(mol, parentIdx, molecules, objectives, false);
+    return {
+      smiles: u.smiles,
+      molblock: u.molblock,
+      editLabel: u.editLabel,
+      impact,
+      mpo,
+      mpoDelta: mpo !== null && parentMpo !== null ? mpo - parentMpo : null,
+      qedDelta: mol.props.QED - parent.props.QED,
+      logpDelta: mol.props.LogP - parent.props.LogP,
+      mwDelta: mol.props.MW - parent.props.MW,
+    };
+  });
+
+  return rankAnalogSuggestions(suggestions).slice(0, maxResults);
 }

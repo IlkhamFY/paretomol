@@ -1,18 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Redo2, RotateCcw, Trash2, Undo2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Redo2, RotateCcw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
-import { parseAndAnalyze } from '../utils/chem';
+import {
+  detectStructuralAlerts,
+  getMolSvg,
+  parseAndAnalyze,
+  tanimotoPacked,
+  type AlertHit,
+} from '../utils/chem';
 import { labelFor } from '../utils/propertyLabels';
 import { getMolNumericValue } from '../utils/seriesStats';
+import { computeMpoScores } from '../utils/mpoScore';
+import { predictHybrid } from '../utils/kermt';
+import { isStrictOfflineMode } from '../utils/privacy';
+import { ADMET_AI_PROPERTY_META } from '../utils/admetAI';
 import {
+  MEDCHEM_SUBSTITUENT_LIST,
   SUBSTITUENT_LIST,
   SWAP_ELEMENTS,
   attachGroupToAtomInMolblock,
   canonicalizeMolblock,
+  cycleBondOrderInMolblock,
   deleteAtomInMolblock,
   evaluateAnalogAgainstSeries,
+  formatHeteroatomLabel,
   mutateAtomElementInMolblock,
   parseMolblock2D,
+  suggestBetterAnalogs,
+  type AnalogSuggestion,
   type SubstituentId,
 } from '../utils/analogEditor';
 
@@ -36,6 +51,18 @@ const ATOM_COLORS: Record<string, string> = {
   P: '#FFB366',
 };
 
+const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boolean }[] = [
+  { key: 'HIA_Hou', label: 'HIA', lowerBetter: false },
+  { key: 'BBB_Martins', label: 'BBB', lowerBetter: false },
+  { key: 'Pgp_Broccatelli', label: 'Pgp Inh', lowerBetter: true },
+  { key: 'Bioavailability_Ma', label: 'Bioavail', lowerBetter: false },
+  { key: 'hERG', label: 'hERG', lowerBetter: true },
+  { key: 'DILI', label: 'DILI', lowerBetter: true },
+  { key: 'AMES', label: 'Ames', lowerBetter: true },
+];
+
+const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
+
 function atomColor(symbol: string): string {
   return ATOM_COLORS[symbol] ?? '#B0B0B0';
 }
@@ -56,23 +83,104 @@ export default function AnalogStudioModal({
   const [historyPos, setHistoryPos] = useState(0);
   const [selectedAtomIdx, setSelectedAtomIdx] = useState<number>(0);
   const [hoveredAtomIdx, setHoveredAtomIdx] = useState<number | null>(null);
+  const [hoveredBondIdx, setHoveredBondIdx] = useState<number | null>(null);
+  const [attachGroupTab, setAttachGroupTab] = useState<'core' | 'medchem'>('core');
   const [smilesInput, setSmilesInput] = useState(initialState?.smiles ?? parent.smiles);
   const [editError, setEditError] = useState<string | null>(null);
   const [analogName, setAnalogName] = useState(`${parent.name}_analog`);
+  const [addedCount, setAddedCount] = useState(0);
+
+  // Suggestions state
+  const [suggestions, setSuggestions] = useState<AnalogSuggestion[]>([]);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestScope, setSuggestScope] = useState<'atom' | 'molecule' | null>(null);
+  const [suggestSearched, setSuggestSearched] = useState(false);
+
+  // Live ADMET scoring cache per canonical SMILES
+  const [admetScoresBySmiles, setAdmetScoresBySmiles] = useState<Record<string, Record<string, number>>>({});
+  const [scoringAdmet, setScoringAdmet] = useState(false);
+  const [admetError, setAdmetError] = useState<string | null>(null);
+
+  // Structural alerts for current analog
+  const [alerts, setAlerts] = useState<AlertHit[] | null>(null);
+
+  // Optional user-chosen mini-scatter axes
+  const [customAxisX, setCustomAxisX] = useState<string | null>(null);
+  const [customAxisY, setCustomAxisY] = useState<string | null>(null);
 
   const current = history[historyPos] ?? { smiles: parent.smiles, molblock: '' };
   const hasChanges = (initialState?.smiles ?? parent.smiles) !== current.smiles;
+  const liveAdmetForCurrent = admetScoresBySmiles[current.smiles] ?? null;
 
+  const parsed2D = useMemo(() => parseMolblock2D(current.molblock), [current.molblock]);
+
+  const pushEdit = useCallback((next: { smiles: string; molblock: string }) => {
+    setHistory((prev) => [...prev.slice(0, historyPos + 1), next]);
+    setHistoryPos((prev) => prev + 1);
+    setSmilesInput(next.smiles);
+    setEditError(null);
+    setAdmetError(null);
+  }, [historyPos]);
+
+  const applyMolblockEdit = useCallback((editedMolblock: string, label: string) => {
+    const canonical = canonicalizeMolblock(editedMolblock);
+    if (!canonical) {
+      setEditError(`Invalid valence after ${label}`);
+      return;
+    }
+    pushEdit(canonical);
+  }, [pushEdit]);
+
+  const handleSwapElement = useCallback((symbol: string) => {
+    if (!current.molblock || !parsed2D) return;
+    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
+    const edited = mutateAtomElementInMolblock(current.molblock, idx, symbol);
+    applyMolblockEdit(edited, `changing atom to ${symbol}`);
+  }, [current.molblock, parsed2D, selectedAtomIdx, applyMolblockEdit]);
+
+  const handleAttachGroup = useCallback((groupId: SubstituentId) => {
+    if (!current.molblock || !parsed2D) return;
+    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
+    const edited = attachGroupToAtomInMolblock(current.molblock, idx, groupId);
+    applyMolblockEdit(edited, `attaching +${groupId}`);
+  }, [current.molblock, parsed2D, selectedAtomIdx, applyMolblockEdit]);
+
+  const handleCycleBond = useCallback((bondIdx: number) => {
+    if (!current.molblock) return;
+    const edited = cycleBondOrderInMolblock(current.molblock, bondIdx);
+    applyMolblockEdit(edited, 'changing bond order');
+  }, [current.molblock, applyMolblockEdit]);
+
+  const handleDeleteAtom = useCallback(() => {
+    if (!current.molblock || !parsed2D) return;
+    if (parsed2D.atoms.length <= 2) {
+      setEditError('Cannot delete below 2 atoms');
+      return;
+    }
+    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
+    const edited = deleteAtomInMolblock(current.molblock, idx);
+    const canonical = canonicalizeMolblock(edited);
+    if (!canonical) {
+      setEditError('Deleting this atom breaks valence');
+      return;
+    }
+    pushEdit(canonical);
+    setSelectedAtomIdx(Math.max(0, idx - 1));
+  }, [current.molblock, parsed2D, selectedAtomIdx, pushEdit]);
+
+  // Modal keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isInput = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+      const isInput = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT';
       if (e.key === 'Escape') {
         e.stopPropagation();
         onClose();
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !isInput) {
+      if (isInput) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
           setHistoryPos((prev) => {
@@ -89,14 +197,34 @@ export default function AnalogStudioModal({
             return next;
           });
         }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        handleDeleteAtom();
+        return;
+      }
+
+      if (e.key === 'Tab' && parsed2D && parsed2D.atoms.length > 0) {
+        e.preventDefault();
+        setSelectedAtomIdx((prev) => (prev + (e.shiftKey ? parsed2D.atoms.length - 1 : 1)) % parsed2D.atoms.length);
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'c' || lower === 'n' || lower === 'o' || lower === 'f') {
+        e.preventDefault();
+        handleSwapElement(lower.toUpperCase());
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, history]);
+  }, [onClose, history, parsed2D, handleDeleteAtom, handleSwapElement]);
 
-  const parsed2D = useMemo(() => parseMolblock2D(current.molblock), [current.molblock]);
-
+  // Parse current analog descriptors locally
   const [analogMol, setAnalogMol] = useState<Molecule | null>(null);
 
   useEffect(() => {
@@ -117,10 +245,11 @@ export default function AnalogStudioModal({
         delete inheritedProps.ZincCatalogs;
         delete inheritedProps.PricePerMg;
         delete inheritedProps.USD_per_g;
+        const liveOverride = admetScoresBySmiles[current.smiles] ?? {};
         setAnalogMol({
           ...parsed,
           name,
-          customProps: inheritedProps,
+          customProps: { ...inheritedProps, ...liveOverride },
           cost: undefined,
           priceQuote: undefined,
           topVendors: undefined,
@@ -132,7 +261,25 @@ export default function AnalogStudioModal({
     return () => {
       cancelled = true;
     };
-  }, [current.smiles, analogName, parent.customProps, parent.name]);
+  }, [current.smiles, analogName, parent.customProps, parent.name, admetScoresBySmiles]);
+
+  // Client-side structural alerts check (PAINS / Brenk / NIH)
+  useEffect(() => {
+    let cancelled = false;
+    if (!current.smiles) {
+      setAlerts(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      void detectStructuralAlerts(current.smiles)
+        .then((res) => { if (!cancelled) setAlerts(res); })
+        .catch(() => { if (!cancelled) setAlerts(null); });
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [current.smiles]);
 
   const impact = useMemo(
     () =>
@@ -142,52 +289,18 @@ export default function AnalogStudioModal({
     [analogMol, parentIdx, molecules, objectives],
   );
 
-  const pushEdit = (next: { smiles: string; molblock: string }) => {
-    setHistory((prev) => [...prev.slice(0, historyPos + 1), next]);
-    setHistoryPos((prev) => prev + 1);
-    setSmilesInput(next.smiles);
-    setEditError(null);
-  };
-
-  const applyMolblockEdit = (editedMolblock: string, label: string) => {
-    const canonical = canonicalizeMolblock(editedMolblock);
-    if (!canonical) {
-      setEditError(`Invalid valence after ${label}`);
-      return;
-    }
-    pushEdit(canonical);
-  };
-
-  const handleSwapElement = (symbol: string) => {
-    if (!current.molblock || !parsed2D) return;
-    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
-    const edited = mutateAtomElementInMolblock(current.molblock, idx, symbol);
-    applyMolblockEdit(edited, `changing atom to ${symbol}`);
-  };
-
-  const handleAttachGroup = (groupId: SubstituentId) => {
-    if (!current.molblock || !parsed2D) return;
-    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
-    const edited = attachGroupToAtomInMolblock(current.molblock, idx, groupId);
-    applyMolblockEdit(edited, `attaching +${groupId}`);
-  };
-
-  const handleDeleteAtom = () => {
-    if (!current.molblock || !parsed2D) return;
-    if (parsed2D.atoms.length <= 2) {
-      setEditError('Cannot delete below 2 atoms');
-      return;
-    }
-    const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
-    const edited = deleteAtomInMolblock(current.molblock, idx);
-    const canonical = canonicalizeMolblock(edited);
-    if (!canonical) {
-      setEditError('Deleting this atom breaks valence');
-      return;
-    }
-    pushEdit(canonical);
-    setSelectedAtomIdx(Math.max(0, idx - 1));
-  };
+  // Similarity & oral MPO deltas
+  const medchemSignals = useMemo(() => {
+    if (!analogMol) return null;
+    const sim = parent.fpPacked.length > 0 && analogMol.fpPacked.length > 0
+      ? tanimotoPacked(parent.fpPacked, analogMol.fpPacked)
+      : null;
+    const mpoRes = computeMpoScores([parent, analogMol], 'oral', []);
+    const pMpo = mpoRes[0]?.score ?? null;
+    const aMpo = mpoRes[1]?.score ?? null;
+    const mpoDelta = pMpo !== null && aMpo !== null ? aMpo - pMpo : null;
+    return { sim, aMpo, mpoDelta };
+  }, [parent, analogMol]);
 
   const handleApplySmiles = () => {
     const trimmed = smilesInput.trim();
@@ -223,10 +336,70 @@ export default function AnalogStudioModal({
     setSelectedAtomIdx(0);
   };
 
+  const handleSuggest = async (scope: 'atom' | 'molecule') => {
+    if (!current.molblock || suggesting) return;
+    setSuggesting(true);
+    setSuggestScope(scope);
+    setSuggestSearched(false);
+    try {
+      const idx = scope === 'atom' && parsed2D ? Math.min(selectedAtomIdx, parsed2D.atoms.length - 1) : null;
+      const results = await suggestBetterAnalogs({
+        molblock: current.molblock,
+        parentIdx,
+        molecules,
+        objectives,
+        atomIdx: idx,
+        maxResults: 6,
+      });
+      setSuggestions(results);
+      setSuggestSearched(true);
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const handleScoreAdmet = async () => {
+    if (!current.smiles || scoringAdmet || isStrictOfflineMode()) return;
+    setScoringAdmet(true);
+    setAdmetError(null);
+    try {
+      const name = (analogName.trim() || `${parent.name}_analog`).replace(/\s+/g, '_');
+      const res = await predictHybrid([{ name, smiles: current.smiles }]);
+      const row = res.results[0];
+      if (!row) {
+        setAdmetError('No ADMET scores returned');
+        return;
+      }
+      const numeric: Record<string, number> = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (k === 'name' || k === 'smiles') continue;
+        if (typeof v === 'number' && Number.isFinite(v)) numeric[k] = v;
+      }
+      if (Object.keys(numeric).length === 0) {
+        setAdmetError('ADMET service returned no numeric endpoints');
+        return;
+      }
+      setAdmetScoresBySmiles((prev) => ({ ...prev, [current.smiles]: numeric }));
+    } catch (e: unknown) {
+      setAdmetError(e instanceof Error ? e.message : 'ADMET scoring failed');
+    } finally {
+      setScoringAdmet(false);
+    }
+  };
+
   const handleAdd = () => {
     if (!analogMol) return;
     onAddAnalog({ ...analogMol, name: analogName.trim() || `${parent.name}_analog` });
     onClose();
+  };
+
+  const handleAddAndContinue = () => {
+    if (!analogMol) return;
+    const cleanName = analogName.trim() || `${parent.name}_a${addedCount + 1}`;
+    onAddAnalog({ ...analogMol, name: cleanName });
+    const nextCount = addedCount + 1;
+    setAddedCount(nextCount);
+    setAnalogName(`${parent.name}_a${nextCount + 1}`);
   };
 
   const handleReplace = () => {
@@ -238,7 +411,7 @@ export default function AnalogStudioModal({
   const renderSvgEditor = () => {
     if (!parsed2D || parsed2D.atoms.length === 0) {
       return (
-        <div className="h-[260px] flex items-center justify-center text-[12px] text-[var(--text2)]">
+        <div className="h-[248px] flex items-center justify-center text-[12px] text-[var(--text2)]">
           RDKit 2D editor loading…
         </div>
       );
@@ -252,8 +425,8 @@ export default function AnalogStudioModal({
     const spanX = maxX - minX || 2;
     const spanY = maxY - minY || 2;
     const W = 460;
-    const H = 260;
-    const pad = 42;
+    const H = 248;
+    const pad = 40;
     const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
     const cxMid = (minX + maxX) / 2;
     const cyMid = (minY + maxY) / 2;
@@ -261,8 +434,8 @@ export default function AnalogStudioModal({
     const toY = (y: number) => H / 2 - (y - cyMid) * scale;
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[260px] block select-none rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
-        {/* Bonds */}
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[248px] block select-none rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
+        {/* Clickable Bonds */}
         {parsed2D.bonds.map((bond, i) => {
           const a = parsed2D.atoms[bond.a1];
           const b = parsed2D.atoms[bond.a2];
@@ -274,38 +447,52 @@ export default function AnalogStudioModal({
           const dx = x2 - x1;
           const dy = y2 - y1;
           const len = Math.hypot(dx, dy) || 1;
-          const nx = (-dy / len) * 2.8;
-          const ny = (dx / len) * 2.8;
+          let nx = (-dy / len) * 2.8;
+          let ny = (dx / len) * 2.8;
+          // Bias double-bond offset inward toward the molecular centroid for cleaner ring depiction
+          const midX = (x1 + x2) / 2;
+          const midY = (y1 + y2) / 2;
+          if ((W / 2 - midX) * nx + (H / 2 - midY) * ny < 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+          const isHov = hoveredBondIdx === i;
+          const strokeCol = isHov ? '#2DD4BF' : 'rgba(232,230,227,0.75)';
 
-          if (bond.order === 2) {
-            return (
-              <g key={i} stroke="rgba(232,230,227,0.72)" strokeWidth={1.7} strokeLinecap="round">
-                <line x1={x1 + nx * 0.7} y1={y1 + ny * 0.7} x2={x2 + nx * 0.7} y2={y2 + ny * 0.7} />
-                <line x1={x1 - nx * 0.7} y1={y1 - ny * 0.7} x2={x2 - nx * 0.7} y2={y2 - ny * 0.7} />
-              </g>
-            );
-          }
-          if (bond.order === 3) {
-            return (
-              <g key={i} stroke="rgba(232,230,227,0.72)" strokeWidth={1.5} strokeLinecap="round">
-                <line x1={x1} y1={y1} x2={x2} y2={y2} />
-                <line x1={x1 + nx * 1.25} y1={y1 + ny * 1.25} x2={x2 + nx * 1.25} y2={y2 + ny * 1.25} />
-                <line x1={x1 - nx * 1.25} y1={y1 - ny * 1.25} x2={x2 - nx * 1.25} y2={y2 - ny * 1.25} />
-              </g>
-            );
-          }
           return (
-            <line
+            <g
               key={i}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="rgba(232,230,227,0.72)"
-              strokeWidth={bond.order === 4 ? 1.8 : 1.9}
-              strokeDasharray={bond.order === 4 ? '4 2.5' : undefined}
-              strokeLinecap="round"
-            />
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredBondIdx(i)}
+              onMouseLeave={() => setHoveredBondIdx(null)}
+              onClick={() => handleCycleBond(i)}
+            >
+              <title>Click bond to cycle order (single → double → triple)</title>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={11} strokeLinecap="round" />
+              {bond.order === 2 ? (
+                <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} />
+                  <line x1={x1 + nx * 1.35} y1={y1 + ny * 1.35} x2={x2 + nx * 1.35} y2={y2 + ny * 1.35} />
+                </g>
+              ) : bond.order === 3 ? (
+                <g stroke={strokeCol} strokeWidth={1.45} strokeLinecap="round">
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} />
+                  <line x1={x1 + nx * 1.35} y1={y1 + ny * 1.35} x2={x2 + nx * 1.35} y2={y2 + ny * 1.35} />
+                  <line x1={x1 - nx * 1.35} y1={y1 - ny * 1.35} x2={x2 - nx * 1.35} y2={y2 - ny * 1.35} />
+                </g>
+              ) : (
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={strokeCol}
+                  strokeWidth={bond.order === 4 ? 1.8 : 1.9}
+                  strokeDasharray={bond.order === 4 ? '4 2.5' : undefined}
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
           );
         })}
 
@@ -316,6 +503,8 @@ export default function AnalogStudioModal({
           const isSel = selectedAtomIdx === atom.index;
           const isHov = hoveredAtomIdx === atom.index;
           const isCarbon = atom.symbol === 'C';
+          const label = isCarbon ? 'C' : formatHeteroatomLabel(atom, parsed2D.bonds);
+          const pillW = Math.max(15, label.length * 7.6 + 5);
           return (
             <g
               key={atom.index}
@@ -337,17 +526,24 @@ export default function AnalogStudioModal({
               <circle cx={ax} cy={ay} r={10} fill="transparent" />
               {!isCarbon && (
                 <>
-                  <circle cx={ax} cy={ay} r={8} fill="#0E0D0C" />
+                  <rect
+                    x={ax - pillW / 2}
+                    y={ay - 7.5}
+                    width={pillW}
+                    height={15}
+                    rx={4}
+                    fill="#0E0D0C"
+                  />
                   <text
                     x={ax}
                     y={ay + 4}
                     textAnchor="middle"
-                    fontSize={12}
+                    fontSize={11.5}
                     fontWeight={600}
                     fontFamily="Geist, sans-serif"
                     fill={atomColor(atom.symbol)}
                   >
-                    {atom.symbol}
+                    {label}
                   </text>
                 </>
               )}
@@ -361,16 +557,31 @@ export default function AnalogStudioModal({
     );
   };
 
-  // Pick 2 best varying axes for mini live Pareto scatter (prefer active RDKit objectives so changes move the dot!)
-  const miniAxes = useMemo(() => {
+  const availableAxisKeys = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const k of [...BUILTIN_AXIS_KEYS, ...objectives.map((o) => o.key)]) {
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
+    }
+    return out;
+  }, [objectives]);
+
+  const defaultMiniAxes = useMemo(() => {
     const rdkitObjs = objectives.filter((o) => o.key in parent.props).map((o) => o.key);
     if (rdkitObjs.length >= 2) return [rdkitObjs[0], rdkitObjs[1]];
     if (rdkitObjs.length === 1) return [rdkitObjs[0], rdkitObjs[0] === 'MW' ? 'LogP' : 'MW'];
     return ['MW', 'LogP'];
   }, [objectives, parent.props]);
 
+  const axisX = customAxisX ?? defaultMiniAxes[0];
+  const axisY = customAxisY ?? defaultMiniAxes[1];
+
   const renderMiniScatter = () => {
-    const [xk, yk] = miniAxes;
+    const xk = axisX;
+    const yk = axisY;
     const pts = molecules
       .map((m, idx) => ({
         x: getMolNumericValue(m, xk),
@@ -390,11 +601,11 @@ export default function AnalogStudioModal({
     const minY = allY.length ? Math.min(...allY) : 0;
     const maxY = allY.length ? Math.max(...allY) : 1;
     const W = 320;
-    const H = 136;
+    const H = 132;
     const pL = 46;
     const pR = 14;
     const pT = 14;
-    const pB = 28;
+    const pB = 26;
     const spanX = maxX - minX || 1;
     const spanY = maxY - minY || 1;
     const padMinX = minX - spanX * 0.08;
@@ -406,7 +617,7 @@ export default function AnalogStudioModal({
     const fmtTick = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[142px] block rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[132px] block rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
         <line x1={pL} y1={pT} x2={pL} y2={H - pB} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
         <line x1={pL} y1={H - pB} x2={W - pR} y2={H - pB} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
         {pts.map((pt, i) => (
@@ -442,10 +653,10 @@ export default function AnalogStudioModal({
             className="transition-all duration-200"
           />
         )}
-        <text x={pL} y={H - 13} textAnchor="start" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+        <text x={pL} y={H - 12} textAnchor="start" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
           {fmtTick(minX)}
         </text>
-        <text x={W - pR} y={H - 13} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
+        <text x={W - pR} y={H - 12} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
           {fmtTick(maxX)}
         </text>
         <text x={pL - 4} y={pT + 6} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
@@ -454,10 +665,10 @@ export default function AnalogStudioModal({
         <text x={pL - 4} y={H - pB} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="monospace">
           {fmtTick(minY)}
         </text>
-        <text x={(pL + W - pR) / 2} y={H - 3} textAnchor="middle" fontSize={9.5} fill="#9C9893">
+        <text x={(pL + W - pR) / 2} y={H - 3} textAnchor="middle" fontSize={9} fill="#9C9893">
           {labelFor(xk)}
         </text>
-        <text x={9} y={(pT + H - pB) / 2} textAnchor="middle" fontSize={9.5} fill="#9C9893" transform={`rotate(-90 9 ${(pT + H - pB) / 2})`}>
+        <text x={9} y={(pT + H - pB) / 2} textAnchor="middle" fontSize={9} fill="#9C9893" transform={`rotate(-90 9 ${(pT + H - pB) / 2})`}>
           {labelFor(yk)}
         </text>
       </svg>
@@ -479,13 +690,27 @@ export default function AnalogStudioModal({
     { key: 'LogP', label: 'LogP', dec: 2, lowerBetter: true },
     { key: 'TPSA', label: 'TPSA', dec: 1, lowerBetter: true },
     { key: 'QED', label: 'QED', dec: 3, lowerBetter: false },
+    { key: 'SC', label: 'Synth. est.', dec: 1, lowerBetter: true },
     { key: 'HBD', label: 'HBD', dec: 0, lowerBetter: true },
     { key: 'HBA', label: 'HBA', dec: 0, lowerBetter: true },
     { key: 'RotBonds', label: 'RotB', dec: 0, lowerBetter: true },
     { key: 'FrCSP3', label: 'Fsp³', dec: 2, lowerBetter: false },
   ];
 
+  const liveAdmetRows = useMemo(() => {
+    if (!liveAdmetForCurrent) return [];
+    return LIVE_ADMET_KEYS.filter(({ key }) => typeof liveAdmetForCurrent[key] === 'number').map((row) => {
+      const aVal = liveAdmetForCurrent[row.key];
+      const pRaw = parent.customProps?.[row.key];
+      const pVal = typeof pRaw === 'number' && Number.isFinite(pRaw) ? pRaw : null;
+      const isCls = ADMET_AI_PROPERTY_META[row.key]?.type === 'classification';
+      return { ...row, aVal, pVal, isCls };
+    });
+  }, [liveAdmetForCurrent, parent.customProps]);
+
   const selectedAtom = parsed2D?.atoms[Math.min(selectedAtomIdx, (parsed2D.atoms.length || 1) - 1)];
+  const activeSubstituents = attachGroupTab === 'core' ? SUBSTITUENT_LIST : MEDCHEM_SUBSTITUENT_LIST;
+  const offlineBlocked = isStrictOfflineMode();
 
   return (
     <div
@@ -496,7 +721,7 @@ export default function AnalogStudioModal({
         role="dialog"
         aria-modal="true"
         aria-label="Analog Studio"
-        className="w-full max-w-5xl max-h-[90vh] overflow-hidden bg-[var(--surface)] surface-popover rounded-xl flex flex-col"
+        className="w-full max-w-5xl max-h-[92vh] overflow-hidden bg-[var(--surface)] surface-popover rounded-xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Sticky Header */}
@@ -552,22 +777,22 @@ export default function AnalogStudioModal({
         </div>
 
         {/* Scrollable 2-column body */}
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5 p-5">
-          {/* Left: Interactive 2D Editor */}
-          <div className="space-y-3 min-w-0">
-            <div className="flex items-center justify-between text-[11px] text-[var(--text2)]">
-              <span>
-                Click any atom to edit
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 p-5">
+          {/* Left: Interactive 2D Editor + Local Suggestions */}
+          <div className="space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text2)] gap-2">
+              <span className="truncate">
+                Click atom or bond
                 {selectedAtom ? (
                   <>
-                    {' · selected '}
+                    {' · '}
                     <strong className="font-mono text-[var(--selection)]">
                       {selectedAtom.symbol}#{selectedAtom.index + 1}
                     </strong>
                   </>
                 ) : null}
               </span>
-              <span className="text-[10px]">100% local RDKit WASM</span>
+              <span className="text-[10px] shrink-0">Keys: C/N/O/F · Del · Tab · ⌘Z</span>
             </div>
 
             {renderSvgEditor()}
@@ -586,22 +811,38 @@ export default function AnalogStudioModal({
                   {sym}
                 </button>
               ))}
-              <span className="h-4 w-px bg-[var(--border-10)] mx-1" />
+              <span className="h-4 w-px bg-[var(--border-10)] mx-0.5" />
               <button
                 type="button"
                 onClick={handleDeleteAtom}
                 className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-[var(--status-fail)]/50 transition-colors"
-                title="Delete selected atom"
+                title="Delete selected atom (Del)"
               >
                 <Trash2 size={11} />
                 Del
               </button>
             </div>
 
-            {/* Attach substituent row */}
+            {/* Attach substituent row with Core | MedChem switcher */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-12 shrink-0">Attach</span>
-              {SUBSTITUENT_LIST.map((g) => (
+              <div className="inline-flex items-center h-7 p-0.5 rounded-md border border-[var(--border-10)] bg-[var(--bg)] mr-0.5">
+                {(['core', 'medchem'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setAttachGroupTab(tab)}
+                    className={`h-6 px-1.5 rounded text-[10px] font-medium transition-colors ${
+                      attachGroupTab === tab
+                        ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                        : 'text-[var(--text2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {tab === 'core' ? 'Core' : 'MedChem'}
+                  </button>
+                ))}
+              </div>
+              {activeSubstituents.map((g) => (
                 <button
                   key={g.id}
                   type="button"
@@ -615,7 +856,7 @@ export default function AnalogStudioModal({
             </div>
 
             {/* Direct SMILES bar */}
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2 pt-0.5">
               <input
                 type="text"
                 value={smilesInput}
@@ -637,24 +878,146 @@ export default function AnalogStudioModal({
             {editError && (
               <div className="text-[11px] text-[var(--status-warn)]">{editError}</div>
             )}
+
+            {/* Local 1-step analog suggestions */}
+            <div className="pt-2 border-t border-[var(--border-5)] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text)]">
+                  <Sparkles size={12} className="text-[var(--accent-fg)]" />
+                  Suggest better analogs
+                  <span className="text-[10px] font-normal text-[var(--text2)]">local RDKit</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={suggesting || !current.molblock}
+                    onClick={() => void handleSuggest('atom')}
+                    className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors disabled:opacity-40 ${
+                      suggestScope === 'atom' && suggestions.length > 0
+                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-[var(--accent)]/10'
+                        : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
+                    }`}
+                  >
+                    On atom {selectedAtom ? `#${selectedAtom.index + 1}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={suggesting || !current.molblock}
+                    onClick={() => void handleSuggest('molecule')}
+                    className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors disabled:opacity-40 ${
+                      suggestScope === 'molecule' && suggestions.length > 0
+                        ? 'border-[var(--accent)] text-[var(--accent-fg)] bg-[var(--accent)]/10'
+                        : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)]'
+                    }`}
+                  >
+                    {suggesting ? 'Scanning…' : 'On molecule'}
+                  </button>
+                </div>
+              </div>
+
+              {suggestSearched && suggestions.length === 0 && (
+                <div className="text-[11px] text-[var(--text2)] py-1">
+                  No new valid single-step analogs found for this selection.
+                </div>
+              )}
+
+              {suggestions.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {suggestions.map((s) => {
+                    const isActive = s.smiles === current.smiles;
+                    const badge =
+                      s.impact.status === 'jumped_to_front'
+                        ? { text: 'F1 ↑', cls: 'text-[var(--status-pass)]' }
+                        : s.impact.status === 'improved_rank'
+                          ? { text: `F${s.impact.analogRank}`, cls: 'text-[var(--status-pass)]' }
+                          : s.impact.status === 'stayed_on_front'
+                            ? { text: 'F1', cls: 'text-[var(--yellow)]' }
+                            : { text: `F${s.impact.analogRank ?? '-'}`, cls: 'text-[var(--text2)]' };
+                    return (
+                      <button
+                        key={s.smiles}
+                        type="button"
+                        onClick={() => pushEdit({ smiles: s.smiles, molblock: s.molblock })}
+                        className={`p-2 rounded-lg border text-left transition-colors bg-[var(--bg)] ${
+                          isActive
+                            ? 'border-[var(--selection)]'
+                            : 'border-[var(--border-5)] hover:border-[var(--border-20)]'
+                        }`}
+                      >
+                        <div
+                          className="h-[54px] flex items-center justify-center [&>svg]:max-h-[54px] [&>svg]:max-w-full"
+                          dangerouslySetInnerHTML={{ __html: getMolSvg(s.smiles) }}
+                        />
+                        <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
+                          <span className="font-mono font-medium text-[var(--text-heading)] truncate">{s.editLabel}</span>
+                          <span className={`font-mono shrink-0 ${badge.cls}`}>{badge.text}</span>
+                        </div>
+                        <div className="font-mono text-[9.5px] text-[var(--text2)] flex items-center gap-1.5 mt-0.5">
+                          {s.mpoDelta !== null && (
+                            <span className={s.mpoDelta > 0.2 ? 'text-[var(--status-pass)]' : s.mpoDelta < -0.2 ? 'text-[var(--status-warn)]' : ''}>
+                              MPO {s.mpoDelta >= 0 ? '+' : ''}{s.mpoDelta.toFixed(0)}
+                            </span>
+                          )}
+                          <span>LogP {s.logpDelta >= 0 ? '+' : ''}{s.logpDelta.toFixed(1)}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Right: Live Pareto Shift & Property Deltas */}
-          <div className="space-y-3 min-w-0">
+          {/* Right: Live Pareto Shift, ADMET & Property Deltas */}
+          <div className="space-y-2.5 min-w-0">
             {statusMeta && (
-              <div className={`px-3 py-2.5 rounded-lg border text-[12px] font-medium ${statusMeta.tone}`}>
-                <div>{statusMeta.label}</div>
-                {impact && impact.inheritedKeys.length > 0 && (
+              <div className={`px-3 py-2 rounded-lg border text-[12px] font-medium ${statusMeta.tone}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">{statusMeta.label}</span>
+                  {hasChanges && !offlineBlocked && (
+                    <button
+                      type="button"
+                      disabled={scoringAdmet}
+                      onClick={() => void handleScoreAdmet()}
+                      title="Score this analog with live ParetoADMET"
+                      className="shrink-0 h-6 px-2 rounded text-[10.5px] font-medium bg-[var(--bg)]/70 border border-current/30 hover:bg-[var(--bg)] transition-colors disabled:opacity-50"
+                    >
+                      {scoringAdmet ? 'Scoring…' : liveAdmetForCurrent ? 'Scored ✓' : 'Score ADMET'}
+                    </button>
+                  )}
+                </div>
+                {impact && impact.inheritedKeys.length > 0 && !liveAdmetForCurrent && (
                   <div className="text-[10px] font-normal opacity-80 mt-0.5">
-                    {impact.inheritedKeys.join(', ')} inherited from parent baseline; RDKit descriptors update live.
+                    {impact.inheritedKeys.join(', ')} inherited from parent; click Score ADMET for live values.
                   </div>
+                )}
+                {admetError && (
+                  <div className="text-[10px] font-normal text-[var(--status-fail)] mt-1">{admetError}</div>
                 )}
               </div>
             )}
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] text-[var(--text2)]">
-                <span>Live Pareto shift</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text2)]">
+                <div className="inline-flex items-center gap-1">
+                  <select
+                    aria-label="Mini scatter X axis"
+                    value={axisX}
+                    onChange={(e) => setCustomAxisX(e.target.value)}
+                    className="h-6 px-1.5 rounded bg-[var(--bg)] border border-[var(--border-10)] text-[10px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    {availableAxisKeys.map((k) => <option key={k} value={k}>{labelFor(k)}</option>)}
+                  </select>
+                  <span>vs</span>
+                  <select
+                    aria-label="Mini scatter Y axis"
+                    value={axisY}
+                    onChange={(e) => setCustomAxisY(e.target.value)}
+                    className="h-6 px-1.5 rounded bg-[var(--bg)] border border-[var(--border-10)] text-[10px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    {availableAxisKeys.map((k) => <option key={k} value={k}>{labelFor(k)}</option>)}
+                  </select>
+                </div>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-heading)]" /> Parent
                   <ArrowRight size={10} />
@@ -663,6 +1026,41 @@ export default function AnalogStudioModal({
               </div>
               {renderMiniScatter()}
             </div>
+
+            {/* Live MedChem Signal Badges */}
+            {analogMol && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                {medchemSignals?.sim !== null && medchemSignals?.sim !== undefined && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono">
+                    Sim {medchemSignals.sim.toFixed(2)}
+                  </span>
+                )}
+                {medchemSignals?.aMpo !== null && medchemSignals?.aMpo !== undefined && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono">
+                    MPO {Math.round(medchemSignals.aMpo)}
+                    {medchemSignals.mpoDelta !== null && Math.abs(medchemSignals.mpoDelta) >= 0.5 && (
+                      <span className={medchemSignals.mpoDelta > 0 ? 'text-[var(--status-pass)] ml-1' : 'text-[var(--status-warn)] ml-1'}>
+                        {medchemSignals.mpoDelta > 0 ? '+' : ''}{medchemSignals.mpoDelta.toFixed(0)}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <span className={`px-2 py-0.5 rounded ${analogMol.filters.lipinski?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
+                  Ro5 {analogMol.filters.lipinski?.pass ? 'pass' : 'fail'}
+                </span>
+                <span className={`px-2 py-0.5 rounded ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
+                  Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
+                </span>
+                {alerts !== null && (
+                  <span
+                    className={`px-2 py-0.5 rounded ${alerts.length === 0 ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'}`}
+                    title={alerts.length > 0 ? alerts.map((a) => `${a.ruleSet}: ${a.name}`).join('\n') : 'No PAINS/Brenk/NIH alerts'}
+                  >
+                    {alerts.length === 0 ? 'Alerts clean' : `${alerts.length} alert${alerts.length === 1 ? '' : 's'}`}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Delta Table */}
             <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg overflow-hidden">
@@ -712,17 +1110,36 @@ export default function AnalogStudioModal({
               </table>
             </div>
 
-            {analogMol && (
-              <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                <span className={`px-2 py-0.5 rounded ${analogMol.filters.lipinski?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
-                  Ro5 {analogMol.filters.lipinski?.pass ? 'pass' : 'fail'}
-                </span>
-                <span className={`px-2 py-0.5 rounded ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
-                  Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
-                </span>
-                {!hasChanges && (
-                  <span className="text-[var(--text2)] ml-auto">Edit an atom to enable save</span>
-                )}
+            {/* Live ParetoADMET Delta table (when scored) */}
+            {liveAdmetRows.length > 0 && (
+              <div className="bg-[var(--bg)] border border-[var(--border-10)] rounded-lg overflow-hidden">
+                <div className="px-3 py-1 border-b border-[var(--border-5)] text-[10px] uppercase tracking-[0.06em] text-[var(--accent-fg)] font-medium">
+                  Live ParetoADMET Δ
+                </div>
+                <table className="w-full text-[11px]">
+                  <tbody className="font-mono">
+                    {liveAdmetRows.map((row) => {
+                      const fmtV = (v: number) => (row.isCls ? `${Math.round(v * 100)}%` : v.toFixed(2));
+                      const delta = row.pVal !== null ? row.aVal - row.pVal : null;
+                      const isBetter =
+                        delta !== null && Math.abs(delta) > 0.005
+                          ? (row.lowerBetter ? delta < 0 : delta > 0)
+                          : null;
+                      return (
+                        <tr key={row.key} className="border-b border-[var(--border-5)] last:border-b-0">
+                          <td className="py-1 pl-3 font-sans text-[var(--text2)]">{row.label}</td>
+                          <td className="py-1 px-2 text-right text-[var(--text2)]">{row.pVal !== null ? fmtV(row.pVal) : '-'}</td>
+                          <td className="py-1 px-2 text-right text-[var(--text-heading)]">{fmtV(row.aVal)}</td>
+                          <td className={`py-1 pr-3 text-right ${isBetter === true ? 'text-[var(--status-pass)]' : isBetter === false ? 'text-[var(--status-warn)]' : 'text-[var(--text2)]'}`}>
+                            {delta !== null
+                              ? `${delta > 0 ? '+' : ''}${row.isCls ? `${Math.round(delta * 100)}%` : delta.toFixed(2)}`
+                              : '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
@@ -739,8 +1156,18 @@ export default function AnalogStudioModal({
               type="text"
               value={analogName}
               onChange={(e) => setAnalogName(e.target.value)}
-              className="flex-1 max-w-[260px] h-8 px-2.5 rounded-md text-[12px] bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--accent)]"
+              className="flex-1 max-w-[240px] h-8 px-2.5 rounded-md text-[12px] bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--accent)]"
             />
+            {addedCount > 0 && (
+              <span className="text-[11px] font-mono text-[var(--status-pass)] whitespace-nowrap">
+                {addedCount} added
+              </span>
+            )}
+            {!hasChanges && (
+              <span className="hidden sm:inline text-[11px] text-[var(--text2)] whitespace-nowrap">
+                Edit an atom to enable save
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -750,6 +1177,14 @@ export default function AnalogStudioModal({
               className="h-8 px-3 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Replace parent
+            </button>
+            <button
+              type="button"
+              onClick={handleAddAndContinue}
+              disabled={!analogMol || !hasChanges}
+              className="h-8 px-3 rounded-md text-[12px] font-medium border border-[var(--border-10)] text-[var(--text-heading)] hover:border-[var(--selection)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Add &amp; continue
             </button>
             <button
               type="button"

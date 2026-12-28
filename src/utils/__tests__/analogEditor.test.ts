@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Molecule } from '../types';
 import {
   attachGroupToAtomInMolblock,
+  cycleBondOrderInMolblock,
   deleteAtomInMolblock,
   evaluateAnalogAgainstSeries,
+  formatHeteroatomLabel,
+  MEDCHEM_SUBSTITUENT_LIST,
   mutateAtomElementInMolblock,
   parseMolblock2D,
+  rankAnalogSuggestions,
+  type AnalogSuggestion,
 } from '../analogEditor';
 
 const ETHANE_MOLBLOCK = [
@@ -88,6 +93,63 @@ describe('analogEditor molblock primitives', () => {
     const parsed = parseMolblock2D(deleted);
     expect(parsed?.atoms).toHaveLength(2);
     expect(parsed?.bonds).toHaveLength(1);
+  });
+
+  it('cycles bond order 1 -> 2 -> 3 -> 1 cleanly', () => {
+    const d = cycleBondOrderInMolblock(ETHANE_MOLBLOCK, 0);
+    expect(parseMolblock2D(d)?.bonds[0].order).toBe(2);
+    const t = cycleBondOrderInMolblock(d, 0);
+    expect(parseMolblock2D(t)?.bonds[0].order).toBe(3);
+    const s = cycleBondOrderInMolblock(t, 0);
+    expect(parseMolblock2D(s)?.bonds[0].order).toBe(1);
+  });
+
+  it('attaches all 6 medchem substituents cleanly', () => {
+    const expectedAtoms: Record<string, number> = {
+      Et: 4,
+      iPr: 5,
+      OCF3: 7,
+      SO2Me: 6,
+      CONH2: 5,
+      COOH: 5,
+    };
+    for (const { id } of MEDCHEM_SUBSTITUENT_LIST) {
+      const edited = attachGroupToAtomInMolblock(ETHANE_MOLBLOCK, 1, id);
+      const parsed = parseMolblock2D(edited);
+      expect(parsed?.atoms).toHaveLength(expectedAtoms[id]);
+    }
+  });
+
+  it('formats implicit hydrogens on neutral heteroatoms', () => {
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'O', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }])).toBe('OH');
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'N', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }])).toBe('NH₂');
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'N', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }])).toBe('NH');
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'S', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }])).toBe('SH');
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'F', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }])).toBe('F');
+    expect(formatHeteroatomLabel({ index: 0, x: 0, y: 0, symbol: 'C', charge: 0 }, [{ a1: 0, a2: 1, order: 1 }])).toBe('C');
+  });
+});
+
+describe('rankAnalogSuggestions', () => {
+  it('ranks Pareto-front jumps ahead of unchanged edits, then by MPO delta', () => {
+    const baseImpact = {
+      parentRank: 2,
+      analogRank: 2,
+      status: 'unchanged' as const,
+      dominatesCount: 0,
+      dominatedByCount: 1,
+      inheritedKeys: [],
+    };
+    const list: AnalogSuggestion[] = [
+      { smiles: 'A', molblock: '', editLabel: 'unchanged_low', impact: baseImpact, mpo: 50, mpoDelta: 1, qedDelta: 0.01, logpDelta: 0, mwDelta: 18 },
+      { smiles: 'B', molblock: '', editLabel: 'unchanged_high', impact: baseImpact, mpo: 62, mpoDelta: 8, qedDelta: 0.02, logpDelta: -0.2, mwDelta: 1 },
+      { smiles: 'C', molblock: '', editLabel: 'jump', impact: { ...baseImpact, analogRank: 1, status: 'jumped_to_front' }, mpo: 58, mpoDelta: 4, qedDelta: 0.05, logpDelta: -0.1, mwDelta: 2 },
+    ];
+    expect(rankAnalogSuggestions(list).map((x) => x.editLabel)).toEqual([
+      'jump',
+      'unchanged_high',
+      'unchanged_low',
+    ]);
   });
 });
 
