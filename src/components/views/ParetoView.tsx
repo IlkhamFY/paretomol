@@ -692,29 +692,47 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                 const caretX = ctx.tooltip.caretX ?? 0;
                 const caretY = ctx.tooltip.caretY ?? 0;
                 if (m) {
-                  const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(m.smiles))));
+                  const wrap = document.createElement('div');
+                  wrap.className = 'text-[12px]';
+                  const title = document.createElement('div');
+                  title.className = 'font-semibold text-[var(--text-heading)] mb-1 truncate';
+                  title.textContent = (m.name || '').replace(/_/g, ' ');
+                  const meta = document.createElement('div');
+                  meta.className = 'text-[var(--text2)] text-[11px] font-mono mb-1.5 whitespace-nowrap';
+                  const fmtVal = (key: string, v: number) => (isIntegerAxis(key) ? String(Math.round(v)) : v.toFixed(2));
+                  meta.textContent = `${labelFor(xKey)}: ${fmtVal(xKey, getMolPropValue(m, xKey))} · ${labelFor(yKey)}: ${fmtVal(yKey, getMolPropValue(m, yKey))}`;
+                  wrap.appendChild(title);
+                  wrap.appendChild(meta);
                   const u = uncertaintyRef.current?.byIndex.get(molIndex);
-                  const uncLine = u
-                    ? `<div class="text-[10px] mb-1.5 font-mono ${u.tier === 'robust' ? 'text-[#4ade80]' : u.tier === 'sensitive' ? 'text-[#fbbf24]' : u.tier === 'contender' ? 'text-[#2dd4bf]' : 'text-[var(--text2)]'}">P(Front 1): ${u.pFront1}% · ${u.tier}</div>`
-                    : '';
-                  const fmtVal = (key: string, v: number) => isIntegerAxis(key) ? String(Math.round(v)) : v.toFixed(2);
-                  el.innerHTML = `
-                    <div class="text-[12px]">
-                      <div class="font-semibold text-[var(--text-heading)] mb-1 truncate">${(m.name || '').replace(/_/g, ' ').replace(/</g, '&lt;')}</div>
-                      <div class="text-[var(--text2)] text-[11px] font-mono mb-1.5 whitespace-nowrap">${labelFor(xKey)}: ${fmtVal(xKey, getMolPropValue(m, xKey))} · ${labelFor(yKey)}: ${fmtVal(yKey, getMolPropValue(m, yKey))}</div>
-                      ${uncLine}
-                      <img src="${svgDataUrl}" alt="" class="w-24 h-[72px] object-contain bg-[var(--bg-deep)] rounded" />
-                    </div>
-                  `;
+                  if (u) {
+                    const uncEl = document.createElement('div');
+                    const uncColor = u.tier === 'robust' ? 'text-[#4ade80]' : u.tier === 'sensitive' ? 'text-[#fbbf24]' : u.tier === 'contender' ? 'text-[#2dd4bf]' : 'text-[var(--text2)]';
+                    uncEl.className = `text-[10px] mb-1.5 font-mono ${uncColor}`;
+                    uncEl.textContent = `P(Front 1): ${u.pFront1}% · ${u.tier}`;
+                    wrap.appendChild(uncEl);
+                  }
+                  const img = document.createElement('img');
+                  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(m.smiles))));
+                  img.alt = '';
+                  img.className = 'w-24 h-[72px] object-contain bg-[var(--bg-deep)] rounded';
+                  wrap.appendChild(img);
+                  el.replaceChildren(wrap);
                 } else if (raw && (raw.molIndex as number) < 0) {
-                  el.innerHTML = `
-                    <div class="text-[12px]">
-                      <div class="font-semibold text-[var(--text2)] mb-0.5">${(raw.label || '').replace(/</g, '&lt;')}</div>
-                      <div class="text-text2/70 text-[10px]">FDA reference</div>
-                    </div>
-                  `;
+                  const wrap = document.createElement('div');
+                  wrap.className = 'text-[12px]';
+                  const title = document.createElement('div');
+                  title.className = 'font-semibold text-[var(--text2)] mb-0.5';
+                  title.textContent = raw.label || '';
+                  const sub = document.createElement('div');
+                  sub.className = 'text-text2/70 text-[10px]';
+                  sub.textContent = 'FDA reference';
+                  wrap.append(title, sub);
+                  el.replaceChildren(wrap);
                 } else {
-                  el.innerHTML = `<div class="text-[12px] text-[var(--text)]">${(raw?.label || '').replace(/</g, '&lt;')}</div>`;
+                  const wrap = document.createElement('div');
+                  wrap.className = 'text-[12px] text-[var(--text)]';
+                  wrap.textContent = raw?.label || '';
+                  el.replaceChildren(wrap);
                 }
                 const tipW = el.offsetWidth || 190;
                 const tipH = el.offsetHeight || 110;

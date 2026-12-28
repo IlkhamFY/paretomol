@@ -4,6 +4,7 @@ import { initRDKitCache, getMolSvg } from '../../utils/chem';
 import type { RDKitModule } from '../../utils/rdkitTypes';
 import { mannWhitneyU, sigStars } from '../../utils/stats';
 import { PRIMARY_ADMET_KEYS, ADMET_AI_PROPERTY_META, formatAdmetAIValue, getAdmetAICategoryColor } from '../../utils/admetAI';
+import { sanitizeSpreadsheetCell } from '../../utils/security';
 import { pruneMolblockKeepingAtoms } from '../../utils/molblock';
 import {
   computeFragmentShifts,
@@ -577,7 +578,7 @@ function ScaffoldView({
                   return ep ? ep.scaffoldMean.toFixed(3) : '';
                 });
                 return [
-                  `"${s.smiles}"`,
+                  `"${sanitizeSpreadsheetCell(s.smiles).replace(/"/g, '""')}"`,
                   s.count,
                   s.paretoFraction.toFixed(3),
                   s.avgMW.toFixed(1),

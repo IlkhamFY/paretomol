@@ -1,18 +1,8 @@
 import type { Molecule, ParetoObjective, FormulaColumn } from './types';
 import { PROPERTIES, DRUG_FILTERS } from './types';
+import { sanitizeSpreadsheetCell } from './security';
 
-const NUMERIC_LITERAL_RE = /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/;
-
-/** Prevent spreadsheet formula injection while keeping numeric literals intact. */
-function sanitizeSpreadsheetCell(s: string): string {
-  if (!s) return s;
-  const first = s[0];
-  if (first !== '=' && first !== '+' && first !== '-' && first !== '@' && first !== '\t' && first !== '\r') {
-    return s;
-  }
-  if (NUMERIC_LITERAL_RE.test(s.trim())) return s;
-  return `'${s}`;
-}
+export { sanitizeSpreadsheetCell };
 
 /** Escape a single CSV field value (wrap in quotes, double any internal quotes). */
 function csvEscape(val: unknown): string {

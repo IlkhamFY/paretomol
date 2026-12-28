@@ -1,4 +1,5 @@
 import { getActiveEndpoint } from './admetTiers';
+import { sanitizeHttpUrl } from './security';
 
 /**
  * ADMET-AI integration: Chemprop D-MPNN models (#1 on TDC benchmark)
@@ -24,7 +25,14 @@ export function getAdmetAIEndpoint(): string {
 
 export function setAdmetAIEndpoint(url: string) {
   try {
-    localStorage.setItem('admetai_endpoint', url.replace(/\/$/, ''));
+    const trimmed = url.trim();
+    if (!trimmed) {
+      localStorage.removeItem('admetai_endpoint');
+      return;
+    }
+    const safe = sanitizeHttpUrl(trimmed);
+    if (!safe) return;
+    localStorage.setItem('admetai_endpoint', safe);
   } catch { /* storage unavailable */ }
 }
 

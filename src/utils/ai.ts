@@ -88,11 +88,14 @@ Key concepts:
 Answer concisely and scientifically. When discussing safety, note that predictions are computational and require experimental validation.`;
 
 async function callGemini(apiKey: string, userMessage: string, context: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
   const fullPrompt = `${context}\n\nUser question: ${userMessage}`;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ parts: [{ text: fullPrompt }] }],

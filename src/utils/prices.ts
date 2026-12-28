@@ -3,6 +3,7 @@
 // 2) Direct browser BYOK MolPort API (`api.molport.com` responds with `Access-Control-Allow-Origin: *`).
 
 import type { MolPriceQuote } from './types';
+import { sanitizeHttpUrl } from './security';
 
 const PRICE_URL_KEY = 'price_proxy_url';
 const MOLPORT_KEY = 'molport_api_key';
@@ -21,12 +22,14 @@ export function getPriceUrl(): string | null {
 
 export function setPriceUrl(url: string): void {
   try {
-    const cleaned = url.trim().replace(/\/$/, '');
+    const cleaned = url.trim();
     if (!cleaned) {
       localStorage.removeItem(PRICE_URL_KEY);
       return;
     }
-    localStorage.setItem(PRICE_URL_KEY, cleaned);
+    const safe = sanitizeHttpUrl(cleaned);
+    if (!safe) return;
+    localStorage.setItem(PRICE_URL_KEY, safe);
   } catch {
     /* storage unavailable */
   }

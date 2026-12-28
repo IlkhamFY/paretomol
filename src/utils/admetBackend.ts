@@ -17,6 +17,7 @@
  */
 
 import { PRIMARY_ADMET_KEYS } from './admetAI';
+import { sanitizeHttpUrl } from './security';
 
 export type AdmetBackendId = 'hybrid' | 'paretoadmet' | 'admet-ai';
 export type PredictionSource = 'paretoadmet' | 'admet-ai';
@@ -208,7 +209,14 @@ export function getKermtEndpoint(): string {
 
 export function setKermtEndpoint(url: string): void {
   try {
-    localStorage.setItem(KERMT_ENDPOINT_STORAGE_KEY, url.trim().replace(/\/$/, ''));
+    const trimmed = url.trim();
+    if (!trimmed) {
+      localStorage.setItem(KERMT_ENDPOINT_STORAGE_KEY, '');
+      return;
+    }
+    const safe = sanitizeHttpUrl(trimmed);
+    if (!safe) return;
+    localStorage.setItem(KERMT_ENDPOINT_STORAGE_KEY, safe);
   } catch { /* storage unavailable */ }
 }
 

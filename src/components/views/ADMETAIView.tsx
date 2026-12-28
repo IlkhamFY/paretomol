@@ -55,6 +55,8 @@ const PCT_TONE_COLOR: Record<PercentileTone, string> = {
   neutral: 'var(--text2)',
 };
 import { checkHybridHealth, checkKermtHealth, predictHybrid, predictWithKermt } from '../../utils/kermt';
+import { isStrictOfflineMode } from '../../utils/privacy';
+import { isLoopbackUrl, sanitizeSpreadsheetCell } from '../../utils/security';
 
 type Category = 'all' | 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity';
 type ApiStatus = 'idle' | 'checking' | 'connected' | 'error';
@@ -727,8 +729,28 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerMolIdx]);
 
+  const isRemoteBlocked = useCallback((targetBackend: AdmetBackendId) => {
+    if (!isStrictOfflineMode()) return false;
+    if (targetBackend === 'paretoadmet') {
+      const ep = getKermtEndpoint();
+      return Boolean(ep) && !isLoopbackUrl(ep);
+    }
+    if (targetBackend === 'admet-ai') {
+      return !isLoopbackUrl(getAdmetAIEndpoint());
+    }
+    const kEp = getKermtEndpoint();
+    return (Boolean(kEp) && !isLoopbackUrl(kEp)) || !isLoopbackUrl(getAdmetAIEndpoint());
+  }, []);
+
+  const offlineBlocked = isRemoteBlocked(backend);
+
   // Check health on mount; refresh tier state after to pick up detectLocalServer() result from App.tsx
   useEffect(() => {
+    if (isRemoteBlocked(backend)) {
+      setApiStatus('idle');
+      setWarnings(['Strict offline mode blocks remote ADMET requests.']);
+      return;
+    }
     if (backend === 'paretoadmet' && !getKermtEndpoint()) {
       setApiStatus('idle');
       return;
@@ -750,7 +772,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       setApiStatus(ok ? 'connected' : 'error');
       setTierState(getTierState());
     });
-  }, [backend]);
+  }, [backend, isRemoteBlocked]);
 
   const allKeys = useMemo(() => {
     const rows = Array.from(predictions.values());
@@ -792,6 +814,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
 
   const handlePredict = useCallback(async () => {
     if (molecules.length === 0) return;
+    if (isRemoteBlocked(backend)) {
+      setError('Strict offline mode blocks remote ADMET requests.');
+      setApiStatus('idle');
+      return;
+    }
     // Update fingerprint on manual re-predict too
     predictedForRef.current = molecules.map(m => m.smiles).sort().join('|');
     setLoading(true);
@@ -867,7 +894,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     } finally {
       setLoading(false);
     }
-  }, [molecules, onPredictionsReady, backend]);
+  }, [molecules, onPredictionsReady, backend, isRemoteBlocked]);
 
   const handleBackendChange = useCallback((id: AdmetBackendId) => {
     setAdmetBackend(id);
@@ -892,6 +919,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         setApiStatus('idle');
         return;
       }
+      if (isRemoteBlocked(backend)) {
+        setApiStatus('idle');
+        setWarnings(['Strict offline mode blocks remote ADMET requests.']);
+        return;
+      }
       setApiStatus('checking');
       checkKermtHealth().then(ok => setApiStatus(ok ? 'connected' : 'error'));
       return;
@@ -901,9 +933,14 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     setLocalDetected(false);
     setAdmetAIEndpoint(url);
     setTierState(getTierState()); // tier = 'shared' after clearing
+    if (isRemoteBlocked(backend)) {
+      setApiStatus('idle');
+      setWarnings(['Strict offline mode blocks remote ADMET requests.']);
+      return;
+    }
     setApiStatus('checking');
     checkAdmetAIHealth().then(ok => setApiStatus(ok ? 'connected' : 'error'));
-  }, [backend]);
+  }, [backend, isRemoteBlocked]);
 
   const handleResetToShared = useCallback(() => {
     clearPersonalSpace();
@@ -920,7 +957,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     if (predictions.size === 0) return;
     const escape = (v: unknown) => {
       if (v === null || v === undefined) return '';
-      const s = String(v);
+      const s = sanitizeSpreadsheetCell(String(v));
       return '"' + s.replace(/"/g, '""') + '"';
     };
     const keys = filteredKeys;
@@ -1110,6 +1147,11 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                   <button
                     onClick={() => {
                       setKermtEndpoint(paretoEndpoint);
+                      if (isRemoteBlocked(backend)) {
+                        setApiStatus('idle');
+                        setWarnings(['Strict offline mode blocks remote ADMET requests.']);
+                        return;
+                      }
                       setApiStatus('checking');
                       checkHybridHealth().then(({ pareto, admet }) => setApiStatus(pareto || admet ? 'connected' : 'error'));
                     }}
@@ -1351,6 +1393,8 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
               <div className="w-4 h-4 border-2 border-text2/20 border-t-text2/60 rounded-full animate-spin" />
               <span>Connecting to {backend === 'hybrid' ? 'ParetoADMET and ADMET-AI' : backend === 'paretoadmet' ? 'ParetoADMET' : 'ADMET-AI'}...</span>
             </>
+          ) : offlineBlocked ? (
+            <span>Strict offline mode blocks remote ADMET requests. Disable Strict offline or point to a local server.</span>
           ) : backend === 'paretoadmet' && apiStatus === 'idle' ? (
             <span>No ParetoADMET endpoint is configured. Save a fine-tuned Space URL to run the four oral endpoints.</span>
           ) : backend === 'paretoadmet' && apiStatus === 'error' ? (

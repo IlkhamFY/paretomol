@@ -263,8 +263,20 @@ function ParallelView({ molecules, selectedMolIdx, setSelectedMolIdx }: { molecu
       if (el) {
         if (bestIdx >= 0) {
           const mol = molecules[bestIdx];
-          const svgDataUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(mol.smiles))));
-          el.innerHTML = `<div class="text-[12px]"><div class="font-semibold text-[var(--text-heading)] mb-1">${(mol.name || '').replace(/</g, '&lt;')}</div><div class="text-[var(--text2)] mb-2">MW: ${mol.props.MW.toFixed(0)} · LogP: ${mol.props.LogP.toFixed(2)}</div><img src="${svgDataUrl}" alt="" style="width:96px;height:72px;object-fit:contain;background:var(--bg-deep);border-radius:4px" /></div>`;
+          const wrap = document.createElement('div');
+          wrap.className = 'text-[12px]';
+          const title = document.createElement('div');
+          title.className = 'font-semibold text-[var(--text-heading)] mb-1';
+          title.textContent = mol.name || '';
+          const meta = document.createElement('div');
+          meta.className = 'text-[var(--text2)] mb-2';
+          meta.textContent = `MW: ${mol.props.MW.toFixed(0)} · LogP: ${mol.props.LogP.toFixed(2)}`;
+          const img = document.createElement('img');
+          img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(getMolSvg(mol.smiles))));
+          img.alt = '';
+          img.style.cssText = 'width:96px;height:72px;object-fit:contain;background:var(--bg-deep);border-radius:4px';
+          wrap.append(title, meta, img);
+          el.replaceChildren(wrap);
           el.style.left = Math.min(mx + 12, cr.width - 220) + 'px';
           el.style.top = Math.min(my + 12, cr.height - 120) + 'px';
           el.style.visibility = 'visible';

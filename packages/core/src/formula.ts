@@ -67,10 +67,14 @@ function tokenize(expr: string): Token[] {
   return tokens;
 }
 
+const MAX_FORMULA_LENGTH = 500;
+const MAX_PARSE_DEPTH = 32;
+
 // Recursive descent parser
 class Parser {
   private tokens: Token[];
   private pos = 0;
+  private depth = 0;
 
   constructor(tokens: Token[]) {
     this.tokens = tokens;
@@ -162,31 +166,47 @@ class Parser {
       }
 
       // Variable reference
-      return (vars) => vars[name] ?? 0;
+      return (vars) => (Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : 0);
     }
 
     // Parenthesized expression
     if (t.type === 'lparen') {
-      this.advance();
-      const inner = this.parseAddSub();
-      this.expect('rparen', ')');
-      return inner;
+      if (this.depth >= MAX_PARSE_DEPTH) {
+        throw new Error(`Formula nesting exceeds maximum depth (${MAX_PARSE_DEPTH})`);
+      }
+      this.depth++;
+      try {
+        this.advance();
+        const inner = this.parseAddSub();
+        this.expect('rparen', ')');
+        return inner;
+      } finally {
+        this.depth--;
+      }
     }
 
     throw new Error(`Unexpected: '${t.value}'`);
   }
 
   private parseFunctionCall(name: string): Expr {
-    this.expect('lparen', '(');
-    const args: Expr[] = [];
-    if (this.peek().type !== 'rparen') {
-      args.push(this.parseAddSub());
-      while (this.peek().type === 'comma') {
-        this.advance();
-        args.push(this.parseAddSub());
-      }
+    if (this.depth >= MAX_PARSE_DEPTH) {
+      throw new Error(`Formula nesting exceeds maximum depth (${MAX_PARSE_DEPTH})`);
     }
-    this.expect('rparen', ')');
+    this.depth++;
+    const args: Expr[] = [];
+    try {
+      this.expect('lparen', '(');
+      if (this.peek().type !== 'rparen') {
+        args.push(this.parseAddSub());
+        while (this.peek().type === 'comma') {
+          this.advance();
+          args.push(this.parseAddSub());
+        }
+      }
+      this.expect('rparen', ')');
+    } finally {
+      this.depth--;
+    }
 
     const fn = name.toLowerCase();
 
@@ -284,6 +304,9 @@ class Parser {
  *  the condition should be a non-zero value for truthy.
  */
 export function parseFormula(expr: string): (vars: Record<string, number>) => number {
+  if (expr.length > MAX_FORMULA_LENGTH) {
+    throw new Error(`Formula exceeds maximum length (${MAX_FORMULA_LENGTH} characters)`);
+  }
   // Pre-process: handle comparison operators by converting them to function calls
   // Replace "a > b" with a subtraction that returns positive/negative
   const processed = preprocessComparisons(expr);

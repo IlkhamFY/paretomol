@@ -1,4 +1,5 @@
 // src/utils/admetTiers.ts
+import { sanitizeHttpUrl } from './security';
 
 const PERSONAL_URL_KEY = 'admetai_personal_url';
 const LOCAL_DETECTED_KEY = 'admetai_local_detected';
@@ -28,7 +29,14 @@ export function getTierState(): TierState {
 
 export function setPersonalSpaceUrl(url: string): void {
   try {
-    localStorage.setItem(PERSONAL_URL_KEY, url.replace(/\/$/, ''));
+    const trimmed = url.trim();
+    if (!trimmed) {
+      localStorage.removeItem(PERSONAL_URL_KEY);
+      return;
+    }
+    const safe = sanitizeHttpUrl(trimmed);
+    if (!safe) return;
+    localStorage.setItem(PERSONAL_URL_KEY, safe);
   } catch { /* storage unavailable */ }
 }
 

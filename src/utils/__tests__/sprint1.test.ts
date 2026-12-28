@@ -194,7 +194,7 @@ describe('Sprint 1 regressions — RDKit parity (PAINS, S/P TPSA, salt stripping
     expect(catHits.some((h) => h.ruleSet === 'PAINS' && h.name === 'catechol_A(92)')).toBe(true);
     const cimHits = await detectStructuralAlerts('CN/C(=N\\C#N)NCCSCc1nc[nH]c1C');
     expect(cimHits.some((h) => h.ruleSet === 'PAINS' && h.name === 'imidazole_B(2)')).toBe(true);
-  });
+  }, 15_000);
 
   it('computes S/P TPSA delta matching RDKit CalcTPSA(includeSandP=True)', async () => {
     const RDKit = await loadTestRDKit();
@@ -213,7 +213,7 @@ describe('Sprint 1 regressions — RDKit parity (PAINS, S/P TPSA, salt stripping
       mol!.delete();
       expect(delta, smiles).toBeCloseTo(expected, 1);
     }
-  });
+  }, 15_000);
 
   it('strips common inorganic counter-ions without dropping large organic ions', async () => {
     const RDKit = await loadTestRDKit();
@@ -227,7 +227,7 @@ describe('Sprint 1 regressions — RDKit parity (PAINS, S/P TPSA, salt stripping
 
     const largeIon = stripCommonSalts('CN(C)C(=N)NC(=N)N.O=C(O)c1cc2ccccc2c(Cc2c(O)c(C(=O)O)cc3ccccc23)c1O', RDKit);
     expect(largeIon.stripped).toBe(false);
-  });
+  }, 15_000);
 
   it('parses RFC 4180 quoted CSV rows with embedded commas and converts units', async () => {
     await loadTestRDKit();
@@ -240,5 +240,5 @@ describe('Sprint 1 regressions — RDKit parity (PAINS, S/P TPSA, salt stripping
     expect(res.molecules[1].filters.ghose.pass).toBe(true);
     expect(res.molecules[1].props.NumAtoms).toBe(21);
     expect(res.molecules[0].customProps.pIC50).toBeCloseTo(7, 5);
-  });
+  }, 15_000);
 });

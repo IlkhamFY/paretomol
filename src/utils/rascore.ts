@@ -7,6 +7,8 @@
 // model only loads under 2020-era pins incompatible with the ADMET-AI Space. The
 // endpoint URL is user-configured (deploy-your-own), stored in localStorage.
 
+import { sanitizeHttpUrl } from './security';
+
 const RASCORE_URL_KEY = 'rascore_url';
 // Shared default RAScore Space — works out of the box. Power users can point at
 // their own deployment by setting the 'rascore_url' localStorage key.
@@ -17,7 +19,16 @@ export function getRascoreUrl(): string {
 }
 
 export function setRascoreUrl(url: string): void {
-  try { localStorage.setItem(RASCORE_URL_KEY, url.replace(/\/$/, '')); } catch { /* storage unavailable */ }
+  try {
+    const trimmed = url.trim();
+    if (!trimmed) {
+      localStorage.removeItem(RASCORE_URL_KEY);
+      return;
+    }
+    const safe = sanitizeHttpUrl(trimmed);
+    if (!safe) return;
+    localStorage.setItem(RASCORE_URL_KEY, safe);
+  } catch { /* storage unavailable */ }
 }
 
 interface RAResponse { results?: { smiles: string; SA_Score: number | null; RAScore: number | null; SCScore: number | null }[] }
