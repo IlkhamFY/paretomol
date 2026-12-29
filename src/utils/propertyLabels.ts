@@ -8,6 +8,7 @@ const PROPERTY_LABELS: Record<string, string> = {
   Price: 'Price ($/g)',
   MW: 'MW',
   LogP: 'LogP',
+  LogS: 'LogS',
   TPSA: 'TPSA',
   HBD: 'HBD',
   HBA: 'HBA',

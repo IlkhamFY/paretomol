@@ -13,6 +13,7 @@ import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
 import type { FDADrug } from '../utils/fda_reference';
 import { formatMoleculePrice } from '../utils/pricingDisplay';
+import { esolClass } from '../utils/esol';
 import Mol3DViewer from './Mol3DViewer';
 import PropertyFilters from './PropertyFilters';
 
@@ -1814,6 +1815,28 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
               </div>
             ))}
           </div>
+          {typeof m.props.LogS === 'number' && Number.isFinite(m.props.LogS) && (() => {
+            const cls = esolClass(m.props.LogS);
+            const toneStyle = cls.tone === 'pass'
+              ? { color: 'var(--status-pass)', backgroundColor: 'var(--status-pass-bg)' }
+              : cls.tone === 'warn'
+                ? { color: 'var(--status-warn)', backgroundColor: 'var(--status-warn-bg)' }
+                : { color: 'var(--status-fail)', backgroundColor: 'var(--status-fail-bg)' };
+            return (
+              <div
+                className="flex items-center justify-between gap-2 text-[11px]"
+                title="Delaney (2004) aqueous solubility estimate (log mol/L)"
+              >
+                <span className="text-[var(--text2)]">ESOL LogS</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-[var(--text)]">{m.props.LogS.toFixed(2)}</span>
+                  <span className="px-1.5 py-[1px] rounded text-[9.5px] font-medium leading-tight" style={toneStyle}>
+                    {cls.label}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
           {/* FDA Percentile ranks */}
           {fdaDrugs && fdaDrugs.length > 0 && (
             <div className="space-y-1">

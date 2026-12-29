@@ -244,7 +244,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 onChange={e => {
                   setFormulaExpr(e.target.value);
                   if (e.target.value.trim()) {
-                    const availVars = ['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', 'HeavyAtoms', 'MR', 'Rings', 'AromaticRings', 'NumAtoms', ...customPropNames];
+                    const availVars = ['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', 'HeavyAtoms', 'MR', 'Rings', 'AromaticRings', 'NumAtoms', ...customPropNames];
                     const result = validateFormula(e.target.value, availVars);
                     setFormulaError(result.valid ? null : (result.error ?? 'Invalid'));
                   } else {
@@ -269,7 +269,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
               )}
               {/* Available variables */}
               <div className="flex flex-wrap gap-1">
-                {['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', ...customPropNames].map(v => (
+                {['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', ...customPropNames].map(v => (
                   <button
                     key={v}
                     onClick={() => setFormulaExpr(prev => prev + (prev.length > 0 && !/[\s(+\-*/^,]$/.test(prev) ? ' ' : '') + v)}
@@ -312,7 +312,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             <thead className="sticky top-0 z-20">
               <tr className="bg-[var(--bg)] text-[var(--text2)] border-b border-[var(--border-10)] uppercase tracking-wider">
                 <th className="p-3 font-medium whitespace-nowrap min-w-[180px] max-w-[200px] sticky left-0 top-0 bg-[var(--bg)] z-30 border-r border-[var(--border-5)]">Molecule</th>
-                {(['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => (
+                {(['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => (
                   <th key={key} className={`${thClass(key)} text-right`} onClick={() => handleSort(key)}>
                     {key === 'RotBonds' ? 'RotB' : key}<SortIndicator active={sort?.key === key} dir={sort?.dir ?? 1} />
                   </th>
@@ -358,7 +358,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             <tbody>
               {visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7 + customPropNames.length + filterCols.length + (mpoProfile !== 'off' ? 2 : 1)} className="p-6 text-center text-[var(--text2)] text-[12px]">
+                  <td colSpan={8 + customPropNames.length + filterCols.length + (mpoProfile !== 'off' ? 2 : 1)} className="p-6 text-center text-[var(--text2)] text-[12px]">
                     No molecules match "{nameSearch}"
                   </td>
                 </tr>
@@ -387,14 +387,29 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                       {displayName}
                     </td>
 
-                    {(['MW', 'LogP', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => {
-                      const v = m.props[key] as number;
+                    {(['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => {
+                      const v = m.props[key];
+                      if (key === 'LogS') {
+                        const cls = typeof v !== 'number'
+                          ? 'text-[var(--text2)]'
+                          : v < -6
+                            ? 'text-[var(--status-fail)]'
+                            : v < -4
+                              ? 'text-[var(--status-warn)]'
+                              : 'text-[var(--text2)]';
+                        return (
+                          <td key={key} className={`p-3 font-mono text-right tabular-nums ${cls}`}>
+                            {typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '-'}
+                          </td>
+                        );
+                      }
+                      const num = v as number;
                       const propDef = PROPERTIES.find(p => p.key === key);
-                      const isBad = propDef?.lipinski ? v > propDef.lipinski.max : false;
+                      const isBad = propDef?.lipinski ? num > propDef.lipinski.max : false;
                       const isInt = key === 'HBD' || key === 'HBA' || key === 'RotBonds';
                       return (
                         <td key={key} className={`p-3 font-mono text-right tabular-nums ${isBad ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`}>
-                          {isInt ? Math.round(v) : v.toFixed(1)}
+                          {isInt ? Math.round(num) : num.toFixed(1)}
                         </td>
                       );
                     })}

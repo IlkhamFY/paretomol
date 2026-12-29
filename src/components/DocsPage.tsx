@@ -111,6 +111,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
             <ul className="list-disc pl-5 mt-2 space-y-1">
               <li><strong>MW</strong> — molecular weight (Da)</li>
               <li><strong>LogP</strong> — Wildman-Crippen partition coefficient</li>
+              <li><strong>LogS</strong>: Delaney (2004) ESOL aqueous solubility estimate (log mol/L), computed offline from RDKit descriptors</li>
               <li><strong>HBD</strong> — hydrogen bond donors</li>
               <li><strong>HBA</strong> — hydrogen bond acceptors</li>
               <li><strong>TPSA</strong> — topological polar surface area (Å²)</li>

@@ -61,7 +61,7 @@ const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boole
   { key: 'AMES', label: 'Ames', lowerBetter: true },
 ];
 
-const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
+const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
 
 function atomColor(symbol: string): string {
   return ATOM_COLORS[symbol] ?? '#B0B0B0';
@@ -729,6 +729,7 @@ export default function AnalogStudioModal({
   const deltaRows: { key: keyof Molecule['props']; label: string; dec: number; lowerBetter?: boolean }[] = [
     { key: 'MW', label: 'MW', dec: 1, lowerBetter: true },
     { key: 'LogP', label: 'LogP', dec: 2, lowerBetter: true },
+    { key: 'LogS', label: 'LogS', dec: 2, lowerBetter: false },
     { key: 'TPSA', label: 'TPSA', dec: 1, lowerBetter: true },
     { key: 'QED', label: 'QED', dec: 3, lowerBetter: false },
     { key: 'SC', label: 'Synth. est.', dec: 1, lowerBetter: true },
@@ -1148,9 +1149,11 @@ export default function AnalogStudioModal({
                 </thead>
                 <tbody className="font-mono">
                   {deltaRows.map((row) => {
-                    const pVal = parent.props[row.key] as number;
-                    const aVal = analogMol ? (analogMol.props[row.key] as number) : null;
-                    const rawDelta = aVal !== null ? aVal - pVal : null;
+                    const pRaw = parent.props[row.key];
+                    const aRaw = analogMol ? analogMol.props[row.key] : undefined;
+                    const pVal = typeof pRaw === 'number' && Number.isFinite(pRaw) ? pRaw : null;
+                    const aVal = typeof aRaw === 'number' && Number.isFinite(aRaw) ? aRaw : null;
+                    const rawDelta = pVal !== null && aVal !== null ? aVal - pVal : null;
                     const delta = rawDelta !== null && Math.abs(rawDelta) < 1e-6 ? 0 : rawDelta;
                     const isBetter =
                       delta !== null && Math.abs(delta) > 1e-4 && row.lowerBetter !== undefined
@@ -1159,7 +1162,7 @@ export default function AnalogStudioModal({
                     return (
                       <tr key={row.key} className="border-b border-[var(--border-5)] last:border-b-0">
                         <td className="py-1 pl-3 font-sans text-[var(--text2)]">{row.label}</td>
-                        <td className="py-1 px-2 text-right text-[var(--text2)]">{pVal.toFixed(row.dec)}</td>
+                        <td className="py-1 px-2 text-right text-[var(--text2)]">{pVal !== null ? pVal.toFixed(row.dec) : '-'}</td>
                         <td className="py-1 px-2 text-right text-[var(--text-heading)]">
                           {aVal !== null ? aVal.toFixed(row.dec) : '-'}
                         </td>

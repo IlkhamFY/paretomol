@@ -87,6 +87,8 @@ const EXACT_DIRECTIONS: Record<string, Direction> = {
   rascore: 'max',
   ra: 'max',
   qed: 'max',
+  logs: 'max',
+  esol: 'max',
 };
 
 export function inferObjectiveDirection(name: string): Direction | null {

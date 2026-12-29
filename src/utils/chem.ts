@@ -1,6 +1,7 @@
 import type { Molecule, FilterResult, MolProps, ParetoObjective } from './types';
 import { DRUG_FILTERS, DEFAULT_PARETO_OBJECTIVES } from './types';
 import { computeQED } from './qed';
+import { computeEsolLogS, countAromaticAtoms } from './esol';
 import { QED_ALERT_SMARTS } from '../data/qedAlerts';
 import { parseAssayValue, isCensored, aggregate, isConflicting } from './assayValue';
 import type { AssayValue } from './assayValue';
@@ -828,7 +829,7 @@ export function mergeAssayData(
   molecules: Molecule[],
   existingCustomPropNames: string[] = []
 ): AssayMergeResult {
-  const BUILTIN = new Set(['MW','LogP','HBD','HBA','TPSA','RotBonds','FrCSP3','Rings','AromaticRings','HeavyAtoms','MR','NumAtoms']);
+  const BUILTIN = new Set(['MW','LogP','LogS','HBD','HBA','TPSA','RotBonds','FrCSP3','Rings','AromaticRings','HeavyAtoms','MR','NumAtoms']);
   const NAME_HEADERS = ['name','id','molecule','compound','compound id','compound_id','mol_name','title','chembl_id'];
   const SMILES_HEADERS = ['smiles','smi','structure','canonical_smiles','molecule','mol','compound_smiles'];
 
@@ -1196,9 +1197,10 @@ function parseMolecule(
     let fingerprint = '';
     try { fingerprint = mol.get_morgan_fp(JSON.stringify({ radius: 2, nBits: 2048 })); } catch { /* fingerprint unavailable */ }
 
-    // Counted while the molecule is still alive — QED and BOILED-Egg S/P TPSA need it below.
+    // Counted while the molecule is still alive — QED, ESOL and BOILED-Egg S/P TPSA need it below.
     const nAlerts = countQEDAlerts(mol, RDKit);
     const spDelta = computeSandPTpsaDelta(mol, RDKit, smiles);
+    const aromaticAtoms = countAromaticAtoms(mol, RDKit);
 
     mol.delete();
 
@@ -1214,12 +1216,14 @@ function parseMolecule(
     const tpsaSP = Math.round((tpsa + spDelta) * 100) / 100;
     const rotBonds = desc.NumRotatableBonds || 0;
     const arom = desc.NumAromaticRings || 0;
+    const heavyAtoms = desc.NumHeavyAtoms || desc.HeavyAtomCount || 0;
     const { qedWeighted } = computeQED({ MW: mw, ALOGP: logp, HBA: hba, HBD: hbd, PSA: tpsa, ROTB: rotBonds, AROM: arom, ALERTS: nAlerts });
     const sc = syntheticComplexityFromDescriptors(desc);
 
     const props: MolProps = {
       MW: mw,
       LogP: logp,
+      LogS: computeEsolLogS({ logP: logp, mw, rotBonds, aromaticAtoms, heavyAtoms }),
       HBD: hbd,
       HBA: hba,
       TPSA: tpsa,
@@ -1228,7 +1232,7 @@ function parseMolecule(
       FrCSP3: desc.FractionCSP3 || 0,
       Rings: desc.NumRings || 0,
       AromaticRings: arom,
-      HeavyAtoms: desc.NumHeavyAtoms || desc.HeavyAtomCount || 0,
+      HeavyAtoms: heavyAtoms,
       MR: desc.CrippenMR || 0,
       NumAtoms: numAtoms > 0 ? numAtoms : (desc.NumHeavyAtoms || 0),
       QED: Math.round(qedWeighted * 1000) / 1000,

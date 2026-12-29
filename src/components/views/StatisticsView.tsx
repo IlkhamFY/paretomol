@@ -24,7 +24,7 @@ interface StatisticsViewProps {
   fdaData?: FDADrug[] | null;
 }
 
-const SUMMARY_CORE_PROPS = ['MW', 'LogP', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
+const SUMMARY_CORE_PROPS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
 
 const SUB_TABS = [
   { id: 'distributions', label: 'Distributions' },

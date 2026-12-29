@@ -1,6 +1,7 @@
 export interface MolProps {
   MW: number;
   LogP: number;
+  LogS?: number;
   HBD: number;
   HBA: number;
   TPSA: number;

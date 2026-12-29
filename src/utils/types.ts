@@ -1,6 +1,7 @@
 export interface MolProps {
   MW: number;
   LogP: number;
+  LogS?: number;
   HBD: number;
   HBA: number;
   TPSA: number;
@@ -101,6 +102,7 @@ export const PROPERTIES = [
   { key: 'SC', label: 'Synth. (est., untrained)', unit: '' },
   { key: 'MW', label: 'Molecular Weight', unit: 'Da', lipinski: { max: 500 } },
   { key: 'LogP', label: 'Calc. LogP', unit: '', lipinski: { max: 5 } },
+  { key: 'LogS', label: 'ESOL LogS (Solubility)', unit: 'log mol/L' },
   { key: 'HBD', label: 'H-Bond Donors', unit: '', lipinski: { max: 5 } },
   { key: 'HBA', label: 'H-Bond Acceptors', unit: '', lipinski: { max: 10 } },
   { key: 'TPSA', label: 'Topological PSA', unit: 'Å²', lipinski: { max: 140 } },

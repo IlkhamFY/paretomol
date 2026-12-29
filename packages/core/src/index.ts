@@ -7,6 +7,7 @@ export * from './objectives.js';
 export * from './mpo.js';
 export * from './qed.js';
 export * from './qedAlerts.js';
+export * from './esol.js';
 export * from './filters.js';
 export * from './similarity.js';
 export * from './cliffs.js';

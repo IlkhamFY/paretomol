@@ -6,6 +6,7 @@ import { DRUG_FILTERS } from './types.js';
 import { checkFilter } from './filters.js';
 import { computeQED } from './qed.js';
 import { QED_ALERT_SMARTS } from './qedAlerts.js';
+import { computeEsolLogS, countAromaticAtoms } from './esol.js';
 import { packFingerprint } from './similarity.js';
 import { syntheticComplexityFromDescriptors } from './synth.js';
 import { activityColumns, activityHeader } from './assayValue.js';
@@ -17,6 +18,7 @@ export interface RDKitMolLike {
   get_descriptors: () => string;
   get_morgan_fp: (opts: string) => string;
   get_substruct_match: (q: RDKitMolLike) => string;
+  get_substruct_matches?: (q: RDKitMolLike) => string;
 }
 /** The subset of the RDKit.js module this module uses. */
 export interface RDKitLike {
@@ -301,8 +303,9 @@ export function analyzeMolecule(
       try { fingerprint = mol.get_morgan_fp(JSON.stringify({ radius: 2, nBits: 2048 })); } catch { /* fingerprint unavailable */ }
     }
 
-    // Counted while the molecule is still alive. QED's alert term needs it.
+    // Counted while the molecule is still alive. QED's alert term and ESOL need it.
     const nAlerts = doQed ? countQEDAlerts(mol, RDKit) : 0;
+    const aromaticAtoms = countAromaticAtoms(mol, RDKit);
 
     mol.delete();
 
@@ -317,6 +320,7 @@ export function analyzeMolecule(
     const tpsa = desc.tpsa || 0;
     const rotBonds = desc.NumRotatableBonds || 0;
     const arom = desc.NumAromaticRings || 0;
+    const heavyAtoms = desc.NumHeavyAtoms || desc.HeavyAtomCount || 0;
     const qedWeighted = doQed
       ? computeQED({ MW: mw, ALOGP: logp, HBA: hba, HBD: hbd, PSA: tpsa, ROTB: rotBonds, AROM: arom, ALERTS: nAlerts }).qedWeighted
       : Number.NaN;
@@ -325,6 +329,7 @@ export function analyzeMolecule(
     const props: MolProps = {
       MW: mw,
       LogP: logp,
+      LogS: computeEsolLogS({ logP: logp, mw, rotBonds, aromaticAtoms, heavyAtoms }),
       HBD: hbd,
       HBA: hba,
       TPSA: tpsa,
@@ -332,7 +337,7 @@ export function analyzeMolecule(
       FrCSP3: desc.FractionCSP3 || 0,
       Rings: desc.NumRings || 0,
       AromaticRings: arom,
-      HeavyAtoms: desc.NumHeavyAtoms || desc.HeavyAtomCount || 0,
+      HeavyAtoms: heavyAtoms,
       MR: desc.CrippenMR || 0,
       NumAtoms: numAtoms > 0 ? numAtoms : (desc.NumHeavyAtoms || 0),
       QED: doQed ? Math.round(qedWeighted * 1000) / 1000 : Number.NaN,

@@ -191,6 +191,7 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
 const COMPARE_PROPS = [
   { key: 'MW', label: 'Molecular Weight', unit: 'Da', ideal: 'lower', idealRange: [0, 500] },
   { key: 'LogP', label: 'cLogP', unit: '', ideal: 'range', idealRange: [0, 5] },
+  { key: 'LogS', label: 'ESOL LogS', unit: 'log mol/L', ideal: 'higher', idealRange: [-4, 0] },
   { key: 'HBD', label: 'H-Bond Donors', unit: '', ideal: 'lower', idealRange: [0, 5] },
   { key: 'HBA', label: 'H-Bond Acceptors', unit: '', ideal: 'lower', idealRange: [0, 10] },
   { key: 'TPSA', label: 'TPSA', unit: 'Å²', ideal: 'range', idealRange: [20, 140] },
@@ -374,18 +375,23 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
         
         <div className="space-y-1">
           {COMPARE_PROPS.map(p => {
-            const v1 = m1.props[p.key as keyof Molecule['props']] as number;
-            const v2 = m2.props[p.key as keyof Molecule['props']] as number;
-            const maxVal = Math.max(Math.abs(v1), Math.abs(v2), p.idealRange[1]) || 1;
-            const pct1 = Math.min(Math.abs(v1) / maxVal * 100, 100);
-            const pct2 = Math.min(Math.abs(v2) / maxVal * 100, 100);
-            const winner = getWinner(p, v1, v2);
-            const fmt = p.key === 'FrCSP3' ? 3 : 1;
+            const raw1 = m1.props[p.key as keyof Molecule['props']];
+            const raw2 = m2.props[p.key as keyof Molecule['props']];
+            const has1 = typeof raw1 === 'number' && Number.isFinite(raw1);
+            const has2 = typeof raw2 === 'number' && Number.isFinite(raw2);
+            if (!has1 && !has2) return null;
+            const v1 = has1 ? raw1 : 0;
+            const v2 = has2 ? raw2 : 0;
+            const maxVal = Math.max(Math.abs(v1), Math.abs(v2), Math.abs(p.idealRange[0]), Math.abs(p.idealRange[1])) || 1;
+            const pct1 = has1 ? Math.min(Math.abs(v1) / maxVal * 100, 100) : 0;
+            const pct2 = has2 ? Math.min(Math.abs(v2) / maxVal * 100, 100) : 0;
+            const winner = has1 && has2 ? getWinner(p, v1, v2) : 0;
+            const fmt = p.key === 'FrCSP3' ? 3 : p.key === 'LogS' ? 2 : 1;
 
             return (
               <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-bg/50 py-1 hover:bg-[var(--bg)]">
                 <div className={`text-right font-mono text-[12px] pr-2 ${winner === 1 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
-                  {v1.toFixed(fmt)}
+                  {has1 ? v1.toFixed(fmt) : '-'}
                 </div>
                 <div className="relative h-4 flex justify-end items-center mr-2">
                   <div className={`h-2 rounded-l-sm transition-all ${winner === 1 ? 'bg-[var(--status-pass)]' : 'bg-selection/75'}`} style={{ width: `${pct1}%` }} />
@@ -395,7 +401,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
                   <div className={`h-2 rounded-r-sm transition-all ${winner === 2 ? 'bg-[var(--status-pass)]' : 'bg-yellow/75'}`} style={{ width: `${pct2}%` }} />
                 </div>
                 <div className={`text-left font-mono text-[12px] pl-2 ${winner === 2 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
-                  {v2.toFixed(fmt)}
+                  {has2 ? v2.toFixed(fmt) : '-'}
                 </div>
               </div>
             );

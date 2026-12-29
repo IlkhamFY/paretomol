@@ -41,7 +41,7 @@ interface RowData {
   isObjective: boolean;
 }
 
-const CORE_PROPS = ['MW', 'LogP', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
+const CORE_PROPS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
 
 type CompareMode = 'front_vs_rest' | 'front_vs_all' | 'all_only';
 type SortMode = 'default' | 'delta' | 'pvalue';
