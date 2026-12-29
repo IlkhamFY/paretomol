@@ -14,7 +14,7 @@ import {
   type HistogramEntry,
 } from '../../utils/seriesStats';
 
-const CORE_PROPS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
+const CORE_PROPS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3'] as const;
 
 type ScopeMode = 'core' | 'custom' | 'all';
 

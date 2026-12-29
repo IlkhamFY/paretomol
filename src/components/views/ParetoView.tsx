@@ -69,10 +69,10 @@ const DEFAULT_AXES: ScatterAxes[] = [
 // Plottable axes, labelled like the rest of the app. The make-ability / cost
 // metrics (synth.-complexity estimate, Ertl SA score, vendor count) are grouped
 // first so they read as first-class objectives, not raw keys buried in a list.
-const PHYS_KEYS = ['MW', 'LogP', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED'];
+const PHYS_KEYS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED'];
 const AXIS_LABELS: Record<string, string> = {
   SC: 'Synth. (est., untrained)', SA_Score: 'SA score', RAScore: 'RAScore', SCScore: 'SCScore', Vendors: 'Vendors', ZincCatalogs: 'ZINC catalogs', Price: 'Price ($/g)',
-  MW: 'MW', LogP: 'LogP', LogS: 'LogS', TPSA: 'TPSA', HBD: 'HBD', HBA: 'HBA', RotBonds: 'RotB', FrCSP3: 'Fsp³', QED: 'QED',
+  MW: 'MW', LogP: 'LogP', LogD74: 'LogD₇.₄', LogS: 'LogS', TPSA: 'TPSA', HBD: 'HBD', HBA: 'HBA', RotBonds: 'RotB', FrCSP3: 'Fsp³', QED: 'QED',
 };
 const labelFor = (k: string) => AXIS_LABELS[k] ?? k;
 

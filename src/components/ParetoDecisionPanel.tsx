@@ -8,7 +8,7 @@ import { MAX_PINS } from './PinnedCandidates';
 import { labelFor } from '../utils/propertyLabels';
 import type { UncertaintyAnalysis } from '../utils/paretoUncertainty';
 
-const BUILTIN = ['MW', 'LogP', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED', 'SC'];
+const BUILTIN = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'QED', 'SC'];
 
 const MAX_BY_DEFAULT = new Set([
   'QED', 'LogS', 'FrCSP3', 'RAScore', 'Vendors', 'ZincCatalogs',

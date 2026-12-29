@@ -191,6 +191,7 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
 const COMPARE_PROPS = [
   { key: 'MW', label: 'Molecular Weight', unit: 'Da', ideal: 'lower', idealRange: [0, 500] },
   { key: 'LogP', label: 'cLogP', unit: '', ideal: 'range', idealRange: [0, 5] },
+  { key: 'LogD74', label: 'LogD7.4 (est.)', unit: '', ideal: 'range', idealRange: [0, 3] },
   { key: 'LogS', label: 'ESOL LogS', unit: 'log mol/L', ideal: 'higher', idealRange: [-4, 0] },
   { key: 'HBD', label: 'H-Bond Donors', unit: '', ideal: 'lower', idealRange: [0, 5] },
   { key: 'HBA', label: 'H-Bond Acceptors', unit: '', ideal: 'lower', idealRange: [0, 10] },
@@ -386,7 +387,7 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
             const pct1 = has1 ? Math.min(Math.abs(v1) / maxVal * 100, 100) : 0;
             const pct2 = has2 ? Math.min(Math.abs(v2) / maxVal * 100, 100) : 0;
             const winner = has1 && has2 ? getWinner(p, v1, v2) : 0;
-            const fmt = p.key === 'FrCSP3' ? 3 : p.key === 'LogS' ? 2 : 1;
+            const fmt = p.key === 'FrCSP3' ? 3 : p.key === 'LogS' || p.key === 'LogD74' ? 2 : 1;
 
             return (
               <div key={p.key} className="grid grid-cols-[80px_1fr_120px_1fr_80px] gap-1 items-center bg-bg/50 py-1 hover:bg-[var(--bg)]">

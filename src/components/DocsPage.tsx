@@ -112,6 +112,7 @@ CC(=O)Oc1ccccc1C(=O)O,aspirin,45.2,12.1`}</pre>
               <li><strong>MW</strong> — molecular weight (Da)</li>
               <li><strong>LogP</strong> — Wildman-Crippen partition coefficient</li>
               <li><strong>LogS</strong>: Delaney (2004) ESOL aqueous solubility estimate (log mol/L), computed offline from RDKit descriptors</li>
+              <li><strong>LogD7.4 / pH 7.4 ionization</strong>: offline SMARTS pKa rules with Henderson-Hasselbalch shift to estimate LogD7.4, dominant ionization state (neutral, cation, anion, zwitterion), and the canonical 6-parameter Pfizer CNS MPO (Wager et al. 2010)</li>
               <li><strong>HBD</strong> — hydrogen bond donors</li>
               <li><strong>HBA</strong> — hydrogen bond acceptors</li>
               <li><strong>TPSA</strong> — topological polar surface area (Å²)</li>

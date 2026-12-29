@@ -28,7 +28,7 @@ export interface UncertaintyAnalysis {
 }
 
 const EXACT_RDKIT_KEYS = new Set<string>([
-  'MW', 'LogP', 'LogS', 'TPSA', 'TPSA_SP', 'HBD', 'HBA', 'RotBonds', 'FrCSP3',
+  'MW', 'LogP', 'LogD74', 'pKaAcid', 'pKaBase', 'LogS', 'TPSA', 'TPSA_SP', 'HBD', 'HBA', 'RotBonds', 'FrCSP3',
   'QED', 'SA_Score', 'HeavyAtoms', 'Rings', 'AromaticRings', 'MR',
   'NumAtoms', 'SC', 'Vendors', 'ZincCatalogs', 'USD_per_g', 'PricePerMg',
 ]);

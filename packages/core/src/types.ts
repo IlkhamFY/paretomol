@@ -1,6 +1,11 @@
+import type { IonState } from './ionization.js';
+
 export interface MolProps {
   MW: number;
   LogP: number;
+  LogD74?: number;
+  pKaAcid?: number;
+  pKaBase?: number;
   LogS?: number;
   HBD: number;
   HBA: number;
@@ -72,6 +77,7 @@ export interface Molecule {
   smiles: string;
   svg: string;
   formula: string;
+  ionState?: IonState;
   fingerprint: string;
   /** Packed fingerprint for fast bitwise Tanimoto (Uint32Array of 64 words for 2048 bits) */
   fpPacked: Uint32Array;

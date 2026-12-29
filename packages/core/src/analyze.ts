@@ -7,6 +7,7 @@ import { checkFilter } from './filters.js';
 import { computeQED } from './qed.js';
 import { QED_ALERT_SMARTS } from './qedAlerts.js';
 import { computeEsolLogS, countAromaticAtoms } from './esol.js';
+import { estimateIonization } from './ionization.js';
 import { packFingerprint } from './similarity.js';
 import { syntheticComplexityFromDescriptors } from './synth.js';
 import { activityColumns, activityHeader } from './assayValue.js';
@@ -303,9 +304,11 @@ export function analyzeMolecule(
       try { fingerprint = mol.get_morgan_fp(JSON.stringify({ radius: 2, nBits: 2048 })); } catch { /* fingerprint unavailable */ }
     }
 
-    // Counted while the molecule is still alive. QED's alert term and ESOL need it.
+    // Counted while the molecule is still alive. QED's alert term, ESOL, and pH 7.4 ionization need it.
+    const logp = desc.CrippenClogP || 0;
     const nAlerts = doQed ? countQEDAlerts(mol, RDKit) : 0;
     const aromaticAtoms = countAromaticAtoms(mol, RDKit);
+    const ion = estimateIonization(mol, RDKit, logp);
 
     mol.delete();
 
@@ -314,7 +317,6 @@ export function analyzeMolecule(
     // used throughout are built with RDKit's Descriptors.MolWt (also average),
     // so `exactmw` made the app disagree with both by ~0.4 Da.
     const mw = desc.amw || desc.exactmw || 0;
-    const logp = desc.CrippenClogP || 0;
     const hbd = desc.NumHBD || 0;
     const hba = desc.NumHBA || 0;
     const tpsa = desc.tpsa || 0;
@@ -329,6 +331,9 @@ export function analyzeMolecule(
     const props: MolProps = {
       MW: mw,
       LogP: logp,
+      LogD74: ion.logD74,
+      ...(ion.pKaAcid !== null ? { pKaAcid: ion.pKaAcid } : {}),
+      ...(ion.pKaBase !== null ? { pKaBase: ion.pKaBase } : {}),
       LogS: computeEsolLogS({ logP: logp, mw, rotBonds, aromaticAtoms, heavyAtoms }),
       HBD: hbd,
       HBA: hba,
@@ -354,6 +359,7 @@ export function analyzeMolecule(
       smiles,
       svg: '', // deferred — use getMolSvg(smiles) on demand
       formula: desc.MolFormula || '',
+      ionState: ion.ionState,
       fingerprint,
       fpPacked: packFingerprint(fingerprint),
       props,

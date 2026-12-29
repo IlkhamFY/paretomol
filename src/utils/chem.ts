@@ -2,6 +2,7 @@ import type { Molecule, FilterResult, MolProps, ParetoObjective } from './types'
 import { DRUG_FILTERS, DEFAULT_PARETO_OBJECTIVES } from './types';
 import { computeQED } from './qed';
 import { computeEsolLogS, countAromaticAtoms } from './esol';
+import { estimateIonization } from './ionization';
 import { QED_ALERT_SMARTS } from '../data/qedAlerts';
 import { parseAssayValue, isCensored, aggregate, isConflicting } from './assayValue';
 import type { AssayValue } from './assayValue';
@@ -829,7 +830,7 @@ export function mergeAssayData(
   molecules: Molecule[],
   existingCustomPropNames: string[] = []
 ): AssayMergeResult {
-  const BUILTIN = new Set(['MW','LogP','LogS','HBD','HBA','TPSA','RotBonds','FrCSP3','Rings','AromaticRings','HeavyAtoms','MR','NumAtoms']);
+  const BUILTIN = new Set(['MW','LogP','LogD74','pKaAcid','pKaBase','LogS','HBD','HBA','TPSA','RotBonds','FrCSP3','Rings','AromaticRings','HeavyAtoms','MR','NumAtoms']);
   const NAME_HEADERS = ['name','id','molecule','compound','compound id','compound_id','mol_name','title','chembl_id'];
   const SMILES_HEADERS = ['smiles','smi','structure','canonical_smiles','molecule','mol','compound_smiles'];
 
@@ -1197,10 +1198,12 @@ function parseMolecule(
     let fingerprint = '';
     try { fingerprint = mol.get_morgan_fp(JSON.stringify({ radius: 2, nBits: 2048 })); } catch { /* fingerprint unavailable */ }
 
-    // Counted while the molecule is still alive — QED, ESOL and BOILED-Egg S/P TPSA need it below.
+    // Counted while the molecule is still alive — QED, ESOL, ionization and BOILED-Egg S/P TPSA need it below.
+    const logp = desc.CrippenClogP || 0;
     const nAlerts = countQEDAlerts(mol, RDKit);
     const spDelta = computeSandPTpsaDelta(mol, RDKit, smiles);
     const aromaticAtoms = countAromaticAtoms(mol, RDKit);
+    const ion = estimateIonization(mol, RDKit, logp);
 
     mol.delete();
 
@@ -1209,7 +1212,6 @@ function parseMolecule(
     // used throughout are built with RDKit's Descriptors.MolWt (also average),
     // so `exactmw` made the app disagree with both by ~0.4 Da.
     const mw = desc.amw || desc.exactmw || 0;
-    const logp = desc.CrippenClogP || 0;
     const hbd = desc.NumHBD || 0;
     const hba = desc.NumHBA || 0;
     const tpsa = desc.tpsa || 0;
@@ -1223,6 +1225,9 @@ function parseMolecule(
     const props: MolProps = {
       MW: mw,
       LogP: logp,
+      LogD74: ion.logD74,
+      ...(ion.pKaAcid !== null ? { pKaAcid: ion.pKaAcid } : {}),
+      ...(ion.pKaBase !== null ? { pKaBase: ion.pKaBase } : {}),
       LogS: computeEsolLogS({ logP: logp, mw, rotBonds, aromaticAtoms, heavyAtoms }),
       HBD: hbd,
       HBA: hba,
@@ -1250,6 +1255,7 @@ function parseMolecule(
         smiles,
         svg: '', // deferred — use getMolSvg(smiles) on demand
         formula: desc.MolFormula || '',
+        ionState: ion.ionState,
         fingerprint,
         fpPacked: packFingerprint(fingerprint),
         props,

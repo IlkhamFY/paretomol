@@ -1,6 +1,11 @@
+import type { IonState } from './ionization';
+
 export interface MolProps {
   MW: number;
   LogP: number;
+  LogD74?: number;
+  pKaAcid?: number;
+  pKaBase?: number;
   LogS?: number;
   HBD: number;
   HBA: number;
@@ -75,6 +80,7 @@ export interface Molecule {
   smiles: string;
   svg: string;
   formula: string;
+  ionState?: IonState;
   fingerprint: string;
   /** Packed fingerprint for fast bitwise Tanimoto (Uint32Array of 64 words for 2048 bits) */
   fpPacked: Uint32Array;
@@ -102,6 +108,7 @@ export const PROPERTIES = [
   { key: 'SC', label: 'Synth. (est., untrained)', unit: '' },
   { key: 'MW', label: 'Molecular Weight', unit: 'Da', lipinski: { max: 500 } },
   { key: 'LogP', label: 'Calc. LogP', unit: '', lipinski: { max: 5 } },
+  { key: 'LogD74', label: 'LogD7.4 (est.)', unit: '' },
   { key: 'LogS', label: 'ESOL LogS (Solubility)', unit: 'log mol/L' },
   { key: 'HBD', label: 'H-Bond Donors', unit: '', lipinski: { max: 5 } },
   { key: 'HBA', label: 'H-Bond Acceptors', unit: '', lipinski: { max: 10 } },

@@ -244,7 +244,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 onChange={e => {
                   setFormulaExpr(e.target.value);
                   if (e.target.value.trim()) {
-                    const availVars = ['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', 'HeavyAtoms', 'MR', 'Rings', 'AromaticRings', 'NumAtoms', ...customPropNames];
+                    const availVars = ['MW', 'LogP', 'LogD74', 'pKaBase', 'pKaAcid', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', 'HeavyAtoms', 'MR', 'Rings', 'AromaticRings', 'NumAtoms', ...customPropNames];
                     const result = validateFormula(e.target.value, availVars);
                     setFormulaError(result.valid ? null : (result.error ?? 'Invalid'));
                   } else {
@@ -269,7 +269,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
               )}
               {/* Available variables */}
               <div className="flex flex-wrap gap-1">
-                {['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', ...customPropNames].map(v => (
+                {['MW', 'LogP', 'LogD74', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds', 'FrCSP3', ...customPropNames].map(v => (
                   <button
                     key={v}
                     onClick={() => setFormulaExpr(prev => prev + (prev.length > 0 && !/[\s(+\-*/^,]$/.test(prev) ? ' ' : '') + v)}

@@ -61,7 +61,7 @@ const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boole
   { key: 'AMES', label: 'Ames', lowerBetter: true },
 ];
 
-const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
+const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
 
 function atomColor(symbol: string): string {
   return ATOM_COLORS[symbol] ?? '#B0B0B0';
@@ -729,6 +729,7 @@ export default function AnalogStudioModal({
   const deltaRows: { key: keyof Molecule['props']; label: string; dec: number; lowerBetter?: boolean }[] = [
     { key: 'MW', label: 'MW', dec: 1, lowerBetter: true },
     { key: 'LogP', label: 'LogP', dec: 2, lowerBetter: true },
+    { key: 'LogD74', label: 'LogD₇.₄', dec: 2, lowerBetter: true },
     { key: 'LogS', label: 'LogS', dec: 2, lowerBetter: false },
     { key: 'TPSA', label: 'TPSA', dec: 1, lowerBetter: true },
     { key: 'QED', label: 'QED', dec: 3, lowerBetter: false },
@@ -1105,6 +1106,22 @@ export default function AnalogStudioModal({
                 <span className={`px-2 py-0.5 rounded ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
                   Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
                 </span>
+                {analogMol.ionState && (() => {
+                  const st = analogMol.ionState;
+                  const lbl = st === 'cation' ? 'Cation +' : st === 'anion' ? 'Anion -' : st === 'zwitterion' ? 'Zwitterion' : 'Neutral';
+                  const strongBase = typeof analogMol.props.pKaBase === 'number' && analogMol.props.pKaBase >= 8.5;
+                  const tone = st === 'neutral'
+                    ? 'bg-[var(--surface2)] text-[var(--text2)]'
+                    : (strongBase || st === 'zwitterion')
+                      ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
+                      : 'bg-cyan/15 text-[var(--cyan)]';
+                  const tip = `pH 7.4: ${lbl}${typeof analogMol.props.pKaBase === 'number' ? ` · pKa(base) ${analogMol.props.pKaBase.toFixed(1)}` : ''}${typeof analogMol.props.pKaAcid === 'number' ? ` · pKa(acid) ${analogMol.props.pKaAcid.toFixed(1)}` : ''}`;
+                  return (
+                    <span className={`px-2 py-0.5 rounded ${tone}`} title={tip}>
+                      {lbl}
+                    </span>
+                  );
+                })()}
                 {alerts !== null && (
                   alerts.length === 0 ? (
                     <span

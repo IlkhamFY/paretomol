@@ -1837,6 +1837,34 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
               </div>
             );
           })()}
+          {typeof m.props.LogD74 === 'number' && Number.isFinite(m.props.LogD74) && (() => {
+            const state = m.ionState ?? 'neutral';
+            const stateLabel = state === 'cation' ? 'Cation +' : state === 'anion' ? 'Anion -' : state === 'zwitterion' ? 'Zwitterion' : 'Neutral';
+            const strongBase = typeof m.props.pKaBase === 'number' && m.props.pKaBase >= 8.5;
+            const pillStyle = state === 'neutral'
+              ? { color: 'var(--text2)', backgroundColor: 'var(--surface2)' }
+              : (strongBase || state === 'zwitterion')
+                ? { color: 'var(--status-warn)', backgroundColor: 'var(--status-warn-bg)' }
+                : { color: 'var(--cyan)', backgroundColor: 'rgba(123, 168, 184, 0.14)' };
+            const tipParts: string[] = [`pH 7.4 dominant state: ${stateLabel}`, `Est. LogD7.4: ${m.props.LogD74.toFixed(2)}`];
+            if (typeof m.props.pKaBase === 'number') tipParts.push(`Est. pKa(base): ${m.props.pKaBase.toFixed(1)}`);
+            if (typeof m.props.pKaAcid === 'number') tipParts.push(`Est. pKa(acid): ${m.props.pKaAcid.toFixed(1)}`);
+            if (strongBase) tipParts.push('Strong base (pKa >= 8.5): monitor hERG & CNS risk');
+            return (
+              <div
+                className="flex items-center justify-between gap-2 text-[11px]"
+                title={tipParts.join(' · ')}
+              >
+                <span className="text-[var(--text2)]">pH 7.4</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-[var(--text)]">LogD {m.props.LogD74.toFixed(2)}</span>
+                  <span className="px-1.5 py-[1px] rounded text-[9.5px] font-medium leading-tight" style={pillStyle}>
+                    {stateLabel}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
           {/* FDA Percentile ranks */}
           {fdaDrugs && fdaDrugs.length > 0 && (
             <div className="space-y-1">

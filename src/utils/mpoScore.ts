@@ -38,9 +38,9 @@ export const MPO_PROFILE_META: Record<Exclude<MpoProfileId, 'off'>, { label: str
     desc: 'Lipinski/Veber desirability across MW, LogP, HBD, HBA, TPSA, RotBonds, and QED (0–100).',
   },
   cns: {
-    label: 'CNS MPO (Pfizer-style)',
+    label: 'CNS MPO (Pfizer)',
     short: 'CNS',
-    desc: 'BBB-penetrant desirability across MW, LogP, HBD, HBA, TPSA, and RotBonds (0–100).',
+    desc: 'Canonical Pfizer CNS MPO (Wager et al. 2010) across MW, LogP, LogD7.4, TPSA, HBD, and basic pKa (0-100).',
   },
   objectives: {
     label: 'Active Objectives MPO',
@@ -58,14 +58,45 @@ const ORAL_RULES: RangeRule[] = [
   { key: 'RotBonds', label: 'RotBonds', idealMin: 0, idealMax: 5, acceptMin: 0, acceptMax: 10 },
 ];
 
-const CNS_RULES: RangeRule[] = [
-  { key: 'MW', label: 'MW', idealMin: 150, idealMax: 330, acceptMin: 100, acceptMax: 400 },
-  { key: 'LogP', label: 'LogP', idealMin: 1, idealMax: 3.5, acceptMin: 0, acceptMax: 5 },
-  { key: 'HBD', label: 'HBD', idealMin: 0, idealMax: 2, acceptMin: 0, acceptMax: 3 },
-  { key: 'HBA', label: 'HBA', idealMin: 0, idealMax: 5, acceptMin: 0, acceptMax: 7 },
-  { key: 'TPSA', label: 'TPSA', idealMin: 20, idealMax: 70, acceptMin: 0, acceptMax: 90 },
-  { key: 'RotBonds', label: 'RotBonds', idealMin: 0, idealMax: 4, acceptMin: 0, acceptMax: 8 },
+const CNS_WAGER_RULES: RangeRule[] = [
+  { key: 'MW', label: 'MW', idealMin: 0, idealMax: 360, acceptMin: 0, acceptMax: 500 },
+  { key: 'LogP', label: 'LogP', idealMin: -2, idealMax: 3.0, acceptMin: -4, acceptMax: 5.0 },
+  { key: 'LogD74', label: 'LogD7.4', idealMin: -2, idealMax: 2.0, acceptMin: -4, acceptMax: 4.0 },
+  { key: 'TPSA', label: 'TPSA', idealMin: 40, idealMax: 90, acceptMin: 20, acceptMax: 120 },
+  { key: 'HBD', label: 'HBD', idealMin: 0, idealMax: 0.5, acceptMin: 0, acceptMax: 3.5 },
 ];
+
+const CNS_PKA_RULE: RangeRule = {
+  key: 'pKaBase',
+  label: 'pKa (base)',
+  idealMin: 0,
+  idealMax: 8.0,
+  acceptMin: 0,
+  acceptMax: 10.0,
+};
+
+function scoreCnsWagerProfile(mol: Molecule): MpoScoreResult {
+  const components: MpoComponentBreakdown[] = CNS_WAGER_RULES.map((rule) => {
+    const rawVal = readNumericProp(mol, rule.key);
+    const val = rawVal === null && rule.key === 'LogD74' ? readNumericProp(mol, 'LogP') : rawVal;
+    if (val === null) {
+      return { key: rule.key, label: rule.label, value: null, desirability: null, band: 'missing' };
+    }
+    const clamped = Math.min(1, Math.max(0, sigmoidDesirability(val, rule)));
+    return { key: rule.key, label: rule.label, value: val, desirability: clamped, band: bandForUnit(clamped) };
+  });
+
+  const pKaBase = readNumericProp(mol, 'pKaBase');
+  if (pKaBase === null) {
+    // Neutral or acidic compounds have no basic center to penalize (Wager et al. 2010).
+    components.push({ key: 'pKaBase', label: 'pKa (base)', value: null, desirability: 1.0, band: 'pass' });
+  } else {
+    const clamped = Math.min(1, Math.max(0, sigmoidDesirability(pKaBase, CNS_PKA_RULE)));
+    components.push({ key: 'pKaBase', label: 'pKa (base)', value: pKaBase, desirability: clamped, band: bandForUnit(clamped) });
+  }
+
+  return scoreFromComponents(components);
+}
 
 const EMPTY_RESULT: MpoScoreResult = {
   score: null,
@@ -185,7 +216,7 @@ export function computeMpoScores(
     return molecules.map((mol) => scoreFixedProfile(mol, ORAL_RULES, true));
   }
   if (profileId === 'cns') {
-    return molecules.map((mol) => scoreFixedProfile(mol, CNS_RULES, false));
+    return molecules.map((mol) => scoreCnsWagerProfile(mol));
   }
   if (paretoObjectives.length === 0) {
     return molecules.map(() => EMPTY_RESULT);

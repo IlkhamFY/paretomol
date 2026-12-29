@@ -19,7 +19,7 @@ interface CorrelationViewProps {
   setSelectedMolIdx?: (idx: number | null) => void;
 }
 
-const CORE_PROPS = ['MW', 'LogP', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'Rings', 'HeavyAtoms', 'MR'] as const;
+const CORE_PROPS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'Rings', 'HeavyAtoms', 'MR'] as const;
 
 type CorrMetric = 'spearman' | 'pearson';
 type ScopeMode = 'focus' | 'core' | 'all';
