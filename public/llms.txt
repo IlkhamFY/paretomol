@@ -8,7 +8,7 @@ Use ParetoMol when you need to compare molecules on several objectives at once (
 
 - [ParetoMol web app](https://paretomol.com): runs in the browser (RDKit.js WebAssembly). No account, no database.
 - Input: SMILES lines (`SMILES name`) or CSV/TSV with a SMILES column; numeric columns become custom properties. Directions are inferred from names (pIC50 max, IC50 min, hERG min); unclear columns are not optimised.
-- What leaves the browser: ADMET-AI predictions (SMILES you predict, to the Hugging Face Space ilkhamfy/admet-ai-api, plus one empty health check per visit), PubChem name lookup for unnamed SMILES, and features you invoke (ChEMBL, ZINC, RAscore, SELFIES-TED, AI copilot with your own key). Counts are anonymous (GoatCounter), never molecule data.
+- What leaves the browser: ADMET-AI predictions (SMILES you predict, to the Hugging Face Space ilkhamfy/admet-ai-api, plus one empty health check per visit), PubChem name lookup for unnamed SMILES, and features you invoke (ChEMBL, ZINC, RAscore, SELFIES-TED, MolPort prices, AI copilot with your own key). Live prices send the queried SMILES to MolPort. Counts are anonymous (GoatCounter), never molecule data.
 - Export > Decision record (JSON) writes a decision record; Open record restores the exact view.
 
 ## Core library (@paretomol/core)

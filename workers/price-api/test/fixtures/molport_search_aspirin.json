@@ -1,0 +1,16 @@
+{
+  "Result": {
+    "Status": 1,
+    "Message": "Perfect search completed!"
+  },
+  "Data": {
+    "Molecules": [
+      {
+        "Id": 871622,
+        "MolPort Id": "Molport-000-871-622",
+        "SMILES": "CC(=O)Oc1ccccc1C(O)=O",
+        "Similarity Index": 1.0
+      }
+    ]
+  }
+}

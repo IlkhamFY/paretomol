@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import type { Molecule } from '../../utils/types';
 import { getMolSvg, getMolSvgHighlighted, getDifficultyHighlight } from '../../utils/chem';
-import { getMolportKey, getPriceUrl, hasLivePriceConfig, setMolportKey, setPriceUrl } from '../../utils/prices';
+import { getMolportKey, getPriceUrl, hasUserPriceConfig, setMolportKey, setPriceUrl, usesDefaultPriceApi } from '../../utils/prices';
 import { formatMoleculePrice } from '../../utils/pricingDisplay';
 
 /* ─── Make-ability & cost ──────────────────────────────────────────
@@ -55,25 +55,21 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
   const [priceUrlDraft, setPriceUrlDraft] = useState(() => getPriceUrl() ?? '');
   const [molportKeyDraft, setMolportKeyDraft] = useState(() => getMolportKey() ?? '');
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [liveConfigured, setLiveConfigured] = useState(() => hasLivePriceConfig());
+  const [liveConfigured, setLiveConfigured] = useState(() => hasUserPriceConfig());
   const [computeError, setComputeError] = useState<string | null>(null);
 
   const handleSaveLiveConfig = async () => {
     setPriceUrl(priceUrlDraft);
     setMolportKey(molportKeyDraft);
-    const configured = hasLivePriceConfig();
+    const configured = hasUserPriceConfig();
     setLiveConfigured(configured);
     setComputeError(null);
-    if (!configured) {
-      setLiveStatus('Cleared live price credentials.');
-      return;
-    }
     if (!onFetchLivePrices || fetchingLive) return;
     setFetchingLive(true);
     setLiveStatus('Fetching live USD quotes…');
     try {
       const res = await onFetchLivePrices();
-      setLiveStatus(res.priced > 0 ? `Quoted ${res.priced}/${res.total} molecules.` : 'No live USD quotes returned.');
+      setLiveStatus(res.priced > 0 ? `Quoted ${res.priced}/${res.total} molecules.` : 'No MolPort quotes found.');
     } catch (e) {
       setLiveStatus(null);
       setComputeError(e instanceof Error ? e.message : 'Live pricing request failed');
@@ -88,7 +84,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
     setPriceUrlDraft('');
     setMolportKeyDraft('');
     setLiveConfigured(false);
-    setLiveStatus('Cleared live price credentials.');
+    setLiveStatus('Cleared custom settings. Using the built-in MolPort service.');
     setComputeError(null);
   };
 
@@ -289,7 +285,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             <button
               type="button"
               onClick={() => setShowLiveConfig((prev) => !prev)}
-              title="Configure a spaces/price-api URL or BYOK MolPort API key for live USD pack prices."
+              title="Built-in MolPort prices are used unless you set a custom proxy URL or your own MolPort API key."
               className={`h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border shrink-0 inline-flex items-center gap-1.5 ${
                 showLiveConfig
                   ? 'border-[var(--accent)] text-[var(--text-heading)] bg-[var(--surface2)]'
@@ -323,6 +319,30 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 {checkingZinc ? 'Searching ZINC…' : 'Check ZINC'}
               </button>
             )}
+            {onFetchLivePrices && (
+              <button
+                onClick={async () => {
+                  if (fetchingLive) return;
+                  setFetchingLive(true);
+                  setComputeError(null);
+                  setLiveStatus('Fetching live USD quotes…');
+                  try {
+                    const res = await onFetchLivePrices();
+                    setLiveStatus(res.priced > 0 ? `Quoted ${res.priced}/${res.total} molecules.` : 'No MolPort quotes found.');
+                  } catch (e) {
+                    setLiveStatus(null);
+                    setComputeError(e instanceof Error ? e.message : 'Live pricing request failed');
+                  } finally {
+                    setFetchingLive(false);
+                  }
+                }}
+                disabled={fetchingLive}
+                title="Fetch MolPort USD pack prices for up to 40 molecules. Sends structures to MolPort."
+                className="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              >
+                {fetchingLive ? 'Fetching prices…' : 'Fetch live $'}
+              </button>
+            )}
           </div>
           <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--surface)] border border-[var(--border-10)] text-[11px]">
             {SORTS.map(s => (
@@ -350,6 +370,13 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
         {' '}· median make-ability {medMake.toFixed(1)} <span className="opacity-60">(1 easy – 10 hard)</span>
       </div>
 
+      {onFetchLivePrices && (
+        <div className="text-[10px] text-[var(--text2)] -mt-3">
+          Fetch live $ sends structures to MolPort{usesDefaultPriceApi() ? '' : ' using your saved price settings'}. Up to 40 molecules per request.
+          {liveStatus && !showLiveConfig ? ` ${liveStatus}` : ''}
+        </div>
+      )}
+
       {/* Live USD pricing API config bar */}
       {showLiveConfig && (
         <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-md border border-[var(--border-10)] bg-[var(--surface2)]">
@@ -357,7 +384,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             type="url"
             value={priceUrlDraft}
             onChange={(e) => setPriceUrlDraft(e.target.value)}
-            placeholder="Price API URL (https://...)"
+            placeholder="Optional custom price API URL"
             aria-label="Price Space URL"
             className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
           />
@@ -547,6 +574,9 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                       )}
                       {r.mol.priceQuote?.supplier && (
                         <div className="text-[9px] text-[var(--text2)] truncate">{r.mol.priceQuote.supplier}</div>
+                      )}
+                      {r.mol.priceQuote?.virtual && (
+                        <div className="text-[9px] text-[var(--text2)] truncate">made to order</div>
                       )}
                     </div>
                   );

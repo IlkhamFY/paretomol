@@ -7,6 +7,7 @@ const FORBIDDEN_OFFLINE_HOSTS = [
   'huggingface.co',
   'cartblanche22.docking.org',
   'api.molport.com',
+  'paretomol-price-api.ilkhamfy.workers.dev',
   'generativelanguage.googleapis.com',
   'api.openai.com',
   'api.anthropic.com',

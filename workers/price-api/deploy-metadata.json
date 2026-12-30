@@ -1,0 +1,33 @@
+{
+  "main_module": "index.js",
+  "compatibility_date": "2026-12-30",
+  "bindings": [
+    {
+      "type": "durable_object_namespace",
+      "name": "PRICE_STORE",
+      "class_name": "PriceStore"
+    }
+  ],
+  "keep_bindings": [
+    "secret_text",
+    "secret_key"
+  ],
+  "observability": {
+    "enabled": false,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": false,
+      "invocation_logs": false,
+      "persist": false
+    },
+    "traces": {
+      "enabled": false,
+      "persist": false
+    },
+    "issues": {
+      "enabled": false
+    }
+  },
+  "logpush": false,
+  "tail_consumers": []
+}

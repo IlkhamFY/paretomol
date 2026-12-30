@@ -5,6 +5,7 @@ All notable changes to ParetoMol. Dates are release dates; unreleased work is li
 ## Unreleased
 
 ### Added
+- Live MolPort USD quotes work for every visitor with no setup. The built-in price Worker is used unless a custom proxy URL or MolPort key is saved. Price lookups wait for Check $ or Fetch live $, send structures to MolPort, and stay within 40 molecules per request.
 - Decision records are `paretomol.decision/1`. The file embeds the desirability windows and curve, unique molecule ids, and Pareto ranks and MPO computed inside core. `verifyDecision` recomputes and returns a diff. `paretomol.decision/0` still opens. `models.rdkitjs` on a v1 record is the RDKit.js version plus the sha256 of the pinned WASM.
 - The page loads the pinned `@rdkit/rdkit` WASM from this origin. 3Dmol loads only when a 3D view opens. A Content-Security-Policy allows this origin, the ADMET Space, the opt-in services listed in llms.txt, and GoatCounter.
 - `@paretomol/core`, `@paretomol/cli` and `@paretomol/mcp` share one version, read from `packages/core/package.json` (`CORE_VERSION`). Package entry points are `dist/index.js` (and `dist/rank.js`, `dist/server.js`). A manual Release workflow can publish them to npm with provenance using the `NPM_TOKEN` secret. Nothing is published by this change.

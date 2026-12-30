@@ -65,6 +65,8 @@ export interface MolPriceQuote {
   source: string | null;
   buyUrl: string | null;
   quotesCount: number;
+  virtual?: boolean;
+  meetsTarget?: boolean;
 }
 
 export interface Molecule {

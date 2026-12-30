@@ -20,7 +20,7 @@ import { packFingerprint, parseAndAnalyze, filterBySubstructure, computeParetoAn
 import { fetchRAScore, getRascoreUrl } from './utils/rascore';
 import { fetchBuyability, fetchBuyabilityBatch } from './utils/cost';
 import { fetchZincPrices } from './utils/zinc';
-import { fetchLiveUsdPrices, hasLivePriceConfig } from './utils/prices';
+import { fetchLiveUsdPrices, hasUserPriceConfig, livePriceFailureMessage, priceFailureMessage, type LivePriceLookup } from './utils/prices';
 import { isStrictOfflineMode } from './utils/privacy';
 import { applyDecisionModel } from './utils/decisionModel';
 import type { Constraints } from './utils/decisionModel';
@@ -607,10 +607,8 @@ export default function App() {
     return { resolved, buyable, total: molecules.length };
   }, [molecules]);
 
-  const handleFetchLivePrices = useCallback(async (overrideMolecules?: Molecule[]) => {
-    const targetMols = overrideMolecules ?? molecules;
-    if (targetMols.length === 0 || !hasLivePriceConfig()) return { priced: 0, total: targetMols.length };
-    const map = await fetchLiveUsdPrices(targetMols.map(m => m.smiles));
+  const applyLiveQuotes = useCallback((lookup: LivePriceLookup) => {
+    const map = lookup.quotes;
     const priced = map.size;
     if (priced > 0) {
       setMolecules(prev => prev.map(m => {
@@ -624,9 +622,35 @@ export default function App() {
         setCustomPropNames(prev => prev.includes('USD_per_g') ? prev : [...prev, 'USD_per_g']);
       }
     }
-    setToast(priced === 0 ? 'Live prices: no USD quotes returned' : `Live prices: ${priced}/${targetMols.length} quoted`);
-    return { priced, total: targetMols.length };
-  }, [molecules]);
+    return priced;
+  }, []);
+
+  const livePriceToast = useCallback((lookup: LivePriceLookup, total: number) => {
+    if (lookup.failure) return priceFailureMessage(lookup.failure);
+    const priced = lookup.quotes.size;
+    if (priced === 0) return 'Live prices: no MolPort quotes found';
+    const capNote = lookup.capped ? ' First 40 molecules queried.' : '';
+    return `Live prices: ${priced}/${total} quoted.${capNote}`;
+  }, []);
+
+  const handleFetchLivePrices = useCallback(async (overrideMolecules?: Molecule[]) => {
+    const targetMols = overrideMolecules ?? molecules;
+    if (targetMols.length === 0) return { priced: 0, total: 0 };
+    if (isStrictOfflineMode()) {
+      setToast('Strict offline mode blocks MolPort price lookups.');
+      return { priced: 0, total: targetMols.length };
+    }
+    try {
+      const lookup = await fetchLiveUsdPrices(targetMols.map(m => m.smiles));
+      const priced = applyLiveQuotes(lookup);
+      setToast(livePriceToast(lookup, targetMols.length));
+      return { priced, total: targetMols.length };
+    } catch (error) {
+      const message = livePriceFailureMessage(error) ?? (error instanceof Error ? error.message : 'MolPort prices are unavailable right now.');
+      setToast(message);
+      throw error;
+    }
+  }, [molecules, applyLiveQuotes, livePriceToast]);
 
   // ZINC-22 catalog availability (nominal placeholder prices are stripped in fetchZincPrices).
   const handleCheckAvailability = useCallback(async () => {
@@ -658,10 +682,12 @@ export default function App() {
 
   const handleFetchPrices = useCallback(async () => {
     if (molecules.length === 0) return;
-    setToast(hasLivePriceConfig() ? 'Fetching live USD quotes & vendor counts…' : 'Fetching vendor counts & links…');
-    const tasks: Promise<unknown>[] = [handleCheckBuyability()];
-    if (hasLivePriceConfig()) tasks.push(handleFetchLivePrices());
-    await Promise.allSettled(tasks);
+    if (isStrictOfflineMode()) {
+      setToast('Strict offline mode blocks MolPort price lookups.');
+      return;
+    }
+    setToast('Fetching live USD quotes & vendor counts…');
+    await Promise.allSettled([handleCheckBuyability(), handleFetchLivePrices()]);
   }, [molecules.length, handleCheckBuyability, handleFetchLivePrices]);
 
   const molSmilesKey = useMemo(() => molecules.map(m => m.smiles).join('\n'), [molecules]);
@@ -681,7 +707,9 @@ export default function App() {
       .slice(0, 40)
       .filter(m => typeof m.customProps.Vendors !== 'number' && !autoEnrichedSmilesRef.current.has(m.smiles))
       .map(m => m.smiles);
-    const missingQuotes = hasLivePriceConfig()
+    // Built-in MolPort lookups wait for an explicit prices action. A visitor's
+    // own proxy URL or MolPort key keeps the previous automatic quote fetch.
+    const missingQuotes = hasUserPriceConfig()
       ? current.slice(0, 40).filter(m => !m.priceQuote).map(m => m.smiles)
       : [];
 
@@ -716,18 +744,9 @@ export default function App() {
     if (missingQuotes.length > 0) {
       tasks.push(
         fetchLiveUsdPrices(missingQuotes)
-          .then((map) => {
-            if (runId !== pricingRunIdRef.current || map.size === 0) return;
-            setMolecules((prev) => prev.map((m) => {
-              const q = map.get(m.smiles);
-              if (!q) return m;
-              const cp = q.usdPerG !== null ? { ...m.customProps, USD_per_g: q.usdPerG } : m.customProps;
-              return { ...m, priceQuote: q, customProps: cp };
-            }));
-            const hasPerG = Array.from(map.values()).some(q => q.usdPerG !== null);
-            if (hasPerG) {
-              setCustomPropNames(prev => prev.includes('USD_per_g') ? prev : [...prev, 'USD_per_g']);
-            }
+          .then((lookup) => {
+            if (runId !== pricingRunIdRef.current || lookup.quotes.size === 0) return;
+            applyLiveQuotes(lookup);
           })
           .catch(() => {
             /* Keep silent on background failure; manual button surfaces errors */
@@ -738,7 +757,7 @@ export default function App() {
     void Promise.allSettled(tasks).finally(() => {
       if (runId === pricingRunIdRef.current) setPricingLoading(false);
     });
-  }, [molSmilesKey]);
+  }, [molSmilesKey, applyLiveQuotes]);
 
   const singleBuyabilityPendingRef = useRef(new Set<string>());
   const handleEnrichSingleBuyability = useCallback((smiles: string) => {

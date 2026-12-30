@@ -1,0 +1,66 @@
+{
+  "Result": {
+    "Status": 1,
+    "Message": "Molecule found!"
+  },
+  "Data": {
+    "Molecule": {
+      "Id": 871622,
+      "Molport Id": "Molport-000-871-622",
+      "SMILES": "CC(=O)Oc1ccccc1C(O)=O",
+      "Molecular Weight": 180.159,
+      "Catalogues": {
+        "Screening Block Suppliers": [
+          {
+            "Supplier Name": "Molnova",
+            "Minimum Order": 0,
+            "Currency": "USD",
+            "Catalogues": [
+              {
+                "Available Packings": [
+                  {
+                    "Amount": 200,
+                    "Measure": "mg",
+                    "Price": 28.0,
+                    "Currency": "USD"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "Building Block Suppliers": [
+          {
+            "Supplier Name": "Fulfilled by Molport",
+            "Minimum Order": 0,
+            "Currency": "USD",
+            "Catalogues": [
+              {
+                "Available Packings": [
+                  {
+                    "Amount": 2,
+                    "Measure": "μmol",
+                    "Price": 5.0,
+                    "Currency": "USD"
+                  },
+                  {
+                    "Amount": 10,
+                    "Measure": "mg",
+                    "Price": 5.0,
+                    "Currency": "USD"
+                  },
+                  {
+                    "Amount": 100,
+                    "Measure": "mg",
+                    "Price": 5.0,
+                    "Currency": "USD"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

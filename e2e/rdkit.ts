@@ -45,6 +45,8 @@ export const test = base.extend<{ page: Page }>({
     await page.route('**pubchem.ncbi.nlm.nih.gov/**', route => route.abort('failed'));
     await page.route('**plausible.io/**', route => route.abort('failed'));
     await page.route('**/goatcounter.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+    await page.route('**paretomol-price-api.ilkhamfy.workers.dev/**', route => route.abort('failed'));
+    await page.route('**api.molport.com/**', route => route.abort('failed'));
 
     await use(page);
   },

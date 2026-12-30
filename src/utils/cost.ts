@@ -4,9 +4,9 @@
 //   1–20 vendors  → specialty / catalog compound
 //   0 vendors     → not a catalog compound → must be synthesized
 // It also gives a one-click "buy" link to the vendor list (with real prices on
-// the vendor sites). Literal $ prices need a commercial catalog API
-// (Mcule/Molport/ChemSpace) routed through a keyed server proxy — see the cost
-// tier roadmap; this client-side layer answers "can I buy it, and from how many?".
+// the vendor sites). Literal $ prices come from MolPort, either through the
+// built-in price Worker or a visitor's own proxy / API key. This client-side
+// layer answers "can I buy it, and from how many?".
 //
 // Hardening: PubChem throttles under load (HTTP 503 PUGREST.ServerBusy / 429). A
 // transient throttle must NOT be recorded as "not buyable" — we retry with

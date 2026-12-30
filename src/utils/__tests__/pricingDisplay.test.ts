@@ -34,6 +34,29 @@ describe('formatMoleculePrice', () => {
     expect(res.linkLabel).toBe('Enamine');
   });
 
+  it('marks virtual MolPort quotes as made to order', () => {
+    const res = formatMoleculePrice({
+      priceQuote: {
+        bestPriceUsd: 42,
+        bestPackQty: 10,
+        bestPackUnit: 'mg',
+        usdPerG: 4200,
+        usdPerMg: 4.2,
+        supplier: 'Enamine',
+        source: 'MolPort',
+        buyUrl: 'https://www.molport.com/shop/compound/MolPort-001',
+        quotesCount: 2,
+        virtual: true,
+      },
+      customProps: {},
+    });
+    expect(res.status).toBe('priced');
+    expect(res.detail).toContain('made to order');
+    expect(res.detail).toContain('via MolPort');
+    expect(res.url).toContain('MolPort-001');
+    expect(res.linkLabel).toBe('Enamine');
+  });
+
   it('formats live usdPerG priceQuote when pack price is absent', () => {
     const res = formatMoleculePrice({
       priceQuote: {
