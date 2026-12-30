@@ -1,0 +1,41 @@
+{
+  "name": "paretomol-price-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": false,
+      "invocation_logs": false,
+      "persist": false
+    },
+    "traces": {
+      "enabled": false,
+      "persist": false
+    },
+    "issues": {
+      "enabled": false
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PRICE_STORE",
+        "class_name": "PriceStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PriceStore"
+      ]
+    }
+  ],
+  "logpush": false,
+  "tail_consumers": []
+}

@@ -39,7 +39,7 @@ const sections: Section[] = [
       {
         id: 'privacy',
         q: 'Is my data private?',
-        a: <p>Descriptor calculation, drug-likeness filters, Pareto ranking, MPO scoring, MMP analysis, Analog Studio edits, and visualizations run locally in your browser via WebAssembly (RDKit.js). By default, 3D conformers and PubChem vendor counts are fetched automatically for loaded molecules; check <strong>Strict offline</strong> in the input panel to block all automatic PubChem lookups. On-demand calls occur only when you run ParetoADMET / ADMET-AI, make-ability scores, live pricing APIs, or BYOK AI Copilot queries. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter), which never receive molecules or SMILES.</p>,
+        a: <p>Descriptor calculation, drug-likeness filters, Pareto ranking, MPO scoring, MMP analysis, Analog Studio edits, and visualizations run locally in your browser via WebAssembly (RDKit.js). By default, 3D conformers and PubChem vendor counts are fetched automatically for loaded molecules; check <strong>Strict offline</strong> in the input panel to block all automatic PubChem lookups. On-demand calls occur only when you run ParetoADMET / ADMET-AI, make-ability scores, live MolPort prices, or BYOK AI Copilot queries. Asking for prices sends those structures to MolPort. The hosted site uses cookieless pageview analytics (Plausible and GoatCounter), which never receive molecules or SMILES.</p>,
       },
       {
         id: 'open-source',
@@ -49,7 +49,7 @@ const sections: Section[] = [
       {
         id: 'free',
         q: 'Is it free to use?',
-        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use free ParetoADMET / ADMET-AI Hugging Face Spaces with no API key required. Optional paid features are BYOK only (AI Copilot with Gemini, OpenAI, or Anthropic, and live vendor USD quotes via MolPort or your own pricing proxy).</p>,
+        a: <p>Yes, completely free. The app runs client-side on GitHub Pages. ADMET predictions use free ParetoADMET / ADMET-AI Hugging Face Spaces with no API key required. Live MolPort USD quotes are built in and run only when you ask for prices. Optional paid features are BYOK only (AI Copilot with Gemini, OpenAI, or Anthropic, and a custom pricing proxy or your own MolPort key).</p>,
       },
     ],
   },
@@ -315,7 +315,7 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
             <ul className="list-disc pl-5 mt-2 space-y-1">
               <li><strong>Check buyability (PubChem)</strong>: commercial vendor counts per molecule; adds <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Vendors</code> as a Pareto axis. Vendor links open supplier pages directly.</li>
               <li><strong>Check ZINC</strong>: ZINC-22 catalog availability (in-stock and make-on-demand). Nominal ZINC placeholder prices are filtered out so fake prices are never shown.</li>
-              <li><strong>Live $ API</strong>: connect a deployed <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">spaces/price-api</code> proxy (Mcule, MolPort, ChemSpace) or enter a browser-direct BYOK MolPort API key for real USD pack quotes on every card.</li>
+              <li><strong>Fetch live $</strong>: built-in MolPort USD pack quotes, with no setup. Structures are sent to MolPort only when you ask. Optional: connect a deployed <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">spaces/price-api</code> proxy or enter a browser-direct BYOK MolPort API key.</li>
             </ul>
           </>
         ),

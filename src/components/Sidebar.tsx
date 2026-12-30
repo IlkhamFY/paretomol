@@ -1673,7 +1673,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onCheckPrices(); }}
                     disabled={checkingPrices}
-                    title="Fetch live USD quotes & PubChem vendor availability"
+                    title="Fetch MolPort USD quotes and PubChem vendor counts. Sends structures to MolPort."
                     className="font-mono text-[10px] text-[var(--accent2)] hover:text-[var(--text-heading)] transition-colors disabled:opacity-50"
                   >
                     {checkingPrices ? 'Checking…' : 'Check $'}
@@ -1713,6 +1713,9 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                 </span>
               )}
             </div>
+            {priceDisplay.status === 'unchecked' && onCheckPrices && (
+              <div className="text-[10px] text-[var(--text2)]">Check $ sends structures to MolPort.</div>
+            )}
           </div>
         </div>
       </div>

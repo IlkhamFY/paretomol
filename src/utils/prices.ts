@@ -1,15 +1,44 @@
 // Real live USD pricing client:
-// 1) Self-hosted FastAPI Space proxy (`spaces/price-api/`) supporting Mcule, MolPort, ChemSpace.
-// 2) Direct browser BYOK MolPort API (`api.molport.com` responds with `Access-Control-Allow-Origin: *`).
+// 1) Built-in Cloudflare Worker (`workers/price-api`) used when the visitor has
+//    configured neither a custom proxy URL nor a MolPort API key.
+// 2) Self-hosted FastAPI Space proxy (`spaces/price-api/`) supporting Mcule, MolPort, ChemSpace.
+// 3) Direct browser BYOK MolPort API (`api.molport.com` responds with `Access-Control-Allow-Origin: *`).
 
 import type { MolPriceQuote } from './types';
 import { sanitizeHttpUrl } from './security';
+import { isStrictOfflineMode } from './privacy';
 
 const PRICE_URL_KEY = 'price_proxy_url';
 const MOLPORT_KEY = 'molport_api_key';
 const MOLPORT_API = 'https://api.molport.com/api';
 
+export const DEFAULT_PRICE_API_URL = 'https://paretomol-price-api.ilkhamfy.workers.dev';
+export const LIVE_PRICE_BATCH_CAP = 40;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const sessionNotFound = new Set<string>();
+
+export type PriceServiceFailure = 'rate_limited' | 'budget' | 'unavailable';
+
+export class PriceServiceError extends Error {
+  readonly kind: PriceServiceFailure;
+  constructor(kind: PriceServiceFailure, message: string) {
+    super(message);
+    this.name = 'PriceServiceError';
+    this.kind = kind;
+  }
+}
+
+export interface LivePriceLookup {
+  quotes: Map<string, MolPriceQuote>;
+  notFound: string[];
+  unavailable: string[];
+  queried: number;
+  capped: boolean;
+  source: 'default' | 'proxy' | 'molport';
+  failure?: PriceServiceFailure;
+}
 
 export function getPriceUrl(): string | null {
   try {
@@ -57,8 +86,26 @@ export function setMolportKey(key: string): void {
   }
 }
 
-export function hasLivePriceConfig(): boolean {
+/** True when the visitor saved a custom proxy URL or their own MolPort key. */
+export function hasUserPriceConfig(): boolean {
   return Boolean(getPriceUrl() || getMolportKey());
+}
+
+/** Live USD quotes are available from user config or the built-in Worker. */
+export function hasLivePriceConfig(): boolean {
+  return true;
+}
+
+export function usesDefaultPriceApi(): boolean {
+  return !hasUserPriceConfig();
+}
+
+export function resetPriceSessionCache(): void {
+  sessionNotFound.clear();
+}
+
+export function isSessionNotFound(smiles: string): boolean {
+  return sessionNotFound.has(smiles);
 }
 
 interface RawPriceRow {
@@ -72,10 +119,19 @@ interface RawPriceRow {
   source?: string | null;
   buy_url?: string | null;
   quotes_count?: number | null;
+  status?: string | null;
+  virtual?: boolean | null;
+  meets_target?: boolean | null;
 }
 
 interface PriceResponse {
   results?: RawPriceRow[];
+  unavailable?: number;
+  degraded?: boolean;
+}
+
+interface HealthResponse {
+  budget_available?: boolean;
 }
 
 function positiveOrNull(value: unknown): number | null {
@@ -101,7 +157,26 @@ function normalizePriceRow(row: RawPriceRow): MolPriceQuote | null {
     quotesCount: typeof row.quotes_count === 'number' && Number.isFinite(row.quotes_count) && row.quotes_count > 0
       ? Math.round(row.quotes_count)
       : 1,
+    virtual: row.virtual === true,
+    meetsTarget: row.meets_target === true ? true : row.meets_target === false ? false : undefined,
   };
+}
+
+function failureMessage(kind: PriceServiceFailure): string {
+  if (kind === 'rate_limited') return 'MolPort price lookups are rate limited. Try again later.';
+  if (kind === 'budget') return 'The shared MolPort price budget is used up. Try again later.';
+  return 'MolPort prices are unavailable right now.';
+}
+
+async function readBudgetAvailable(base: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as HealthResponse;
+    return typeof data.budget_available === 'boolean' ? data.budget_available : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Fetch best real USD quotes per molecule from a deployed `spaces/price-api` proxy. */
@@ -131,149 +206,270 @@ export async function fetchPrices(
   return out;
 }
 
-function toGrams(qty: number, unit: string): number | null {
-  if (!Number.isFinite(qty) || qty <= 0) return null;
-  const u = unit.trim().toLowerCase();
-  if (u === 'mg') return qty / 1000;
-  if (u === 'g' || u === 'gr' || u === 'gm') return qty;
-  if (u === 'kg') return qty * 1000;
-  if (u === 'ug' || u === 'µg' || u === 'mcg') return qty / 1_000_000;
-  return null;
-}
+async function fetchDefaultWorkerPrices(
+  smilesList: string[],
+  targetMg = 10,
+): Promise<LivePriceLookup> {
+  const quotes = new Map<string, MolPriceQuote>();
+  const notFound: string[] = [];
+  const unavailable: string[] = [];
+  const pending = smilesList.filter((smi) => {
+    if (sessionNotFound.has(smi)) {
+      notFound.push(smi);
+      return false;
+    }
+    return true;
+  });
+  const capped = pending.length > LIVE_PRICE_BATCH_CAP;
+  const chunk = pending.slice(0, LIVE_PRICE_BATCH_CAP);
+  if (chunk.length === 0) {
+    return { quotes, notFound, unavailable, queried: 0, capped: false, source: 'default' };
+  }
 
-interface MolportPriceEntry {
-  Price?: number | string;
-  Measure?: string;
-  Quantity?: number | string;
-  Amount?: number | string;
-  Currency?: string;
-}
+  const base = DEFAULT_PRICE_API_URL;
+  let res: Response;
+  try {
+    res = await fetch(`${base}/price`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ smiles: chunk, target_mg: targetMg }),
+      signal: AbortSignal.timeout(120000),
+    });
+  } catch {
+    throw new PriceServiceError('unavailable', failureMessage('unavailable'));
+  }
 
-interface MolportCatalogue {
-  'Supplier Name'?: string;
-  SupplierName?: string;
-  Catalogues?: { Catalogue?: { 'Supplier Name'?: string; Prices?: MolportPriceEntry[] }[] };
-  Prices?: MolportPriceEntry[];
-  'Catalog Name'?: string;
-}
+  if (res.status === 429) throw new PriceServiceError('rate_limited', failureMessage('rate_limited'));
+  if (res.status === 503 || res.status === 502 || !res.ok) {
+    throw new PriceServiceError('unavailable', failureMessage('unavailable'));
+  }
 
-interface MolportMoleculePayload {
-  Data?: {
-    Molecule?: {
-      Id?: number;
-      'MolPort Id'?: string;
-      MolportId?: string;
-      'Catalogues'?: {
-        'Screening Compounds'?: MolportCatalogue[];
-        'Building Blocks'?: MolportCatalogue[];
-      };
-    };
+  const data = (await res.json()) as PriceResponse;
+  for (const row of data.results ?? []) {
+    if (!row.smiles) continue;
+    if (row.status === 'not_found') {
+      sessionNotFound.add(row.smiles);
+      notFound.push(row.smiles);
+      continue;
+    }
+    if (row.status === 'unavailable') {
+      unavailable.push(row.smiles);
+      continue;
+    }
+    const quote = normalizePriceRow(row);
+    if (quote) quotes.set(row.smiles, quote);
+    else {
+      sessionNotFound.add(row.smiles);
+      notFound.push(row.smiles);
+    }
+  }
+
+  let failure: PriceServiceFailure | undefined;
+  if (unavailable.length > 0 || (typeof data.unavailable === 'number' && data.unavailable > 0)) {
+    const budgetAvailable = await readBudgetAvailable(base);
+    failure = budgetAvailable === false ? 'budget' : 'unavailable';
+  }
+
+  return {
+    quotes,
+    notFound,
+    unavailable,
+    queried: chunk.length,
+    capped,
+    source: 'default',
+    failure,
   };
 }
 
-function toNumber(v: number | string | undefined): number | null {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+export function priceFailureMessage(kind: PriceServiceFailure): string {
+  return failureMessage(kind);
+}
+
+function toGrams(qty: number, unit: string): number | null {
+  if (!Number.isFinite(qty) || qty <= 0) return null;
+  const u = unit.trim().toLowerCase();
+  if (u === 'ug' || u === 'µg' || u === 'μg' || u === 'mcg') return qty / 1_000_000;
+  if (u === 'mg') return qty / 1000;
+  if (u === 'g' || u === 'gr' || u === 'gm') return qty;
+  if (u === 'kg') return qty * 1000;
+  return null;
+}
+
+function toNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null;
   if (typeof v === 'string') {
-    const parsed = Number.parseFloat(v);
-    return Number.isFinite(parsed) ? parsed : null;
+    const parsed = Number.parseFloat(v.trim());
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
   return null;
 }
 
-/** Pure parser for MolPort `/api/molecule/load` responses. Picks the best pack >= targetMg (or smallest pack). */
-export function parseMolportMolecule(data: unknown, targetMg = 10): MolPriceQuote | null {
-  const mol = (data as MolportMoleculePayload | null)?.Data?.Molecule;
-  if (!mol) return null;
-  const molportId = mol['MolPort Id'] ?? mol.MolportId ?? null;
-  const buyUrl = molportId ? `https://www.molport.com/shop/molecule-link/${encodeURIComponent(molportId)}` : null;
+function dictList(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v));
+}
 
-  const groups = [
-    ...(mol.Catalogues?.['Screening Compounds'] ?? []),
-    ...(mol.Catalogues?.['Building Blocks'] ?? []),
-  ];
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
 
-  interface ParsedPack {
-    priceUsd: number;
-    qty: number;
-    unit: string;
-    grams: number | null;
-    usdPerG: number | null;
-    supplier: string | null;
+function packGrams(qty: number, unit: string, molecularWeight: number | null): number | null {
+  let grams = toGrams(qty, unit);
+  const u = unit.trim().toLowerCase();
+  if (grams === null && molecularWeight !== null) {
+    if (u === 'umol' || u === 'µmol' || u === 'μmol') grams = qty * 1e-6 * molecularWeight;
+    else if (u === 'mmol') grams = qty * 1e-3 * molecularWeight;
+    else if (u === 'mol') grams = qty * molecularWeight;
   }
+  return grams !== null && Number.isFinite(grams) && grams > 0 ? grams : null;
+}
 
+interface ParsedPack {
+  priceUsd: number;
+  qty: number;
+  unit: string;
+  grams: number;
+  supplier: string;
+  virtual: boolean;
+}
+
+/** Pure parser for MolPort `/api/molecule/load` v3.0 responses. */
+export function parseMolportMolecule(data: unknown, targetMg = 10): MolPriceQuote | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const root = data as Record<string, unknown>;
+  const result = root.Result as Record<string, unknown> | undefined;
+  if (result && typeof result === 'object' && result.Status !== 1) return null;
+  const payload = root.Data as Record<string, unknown> | undefined;
+  const mol = payload && typeof payload === 'object' ? (payload.Molecule as Record<string, unknown> | undefined) : undefined;
+  if (!mol || typeof mol !== 'object') return null;
+
+  const molportId = text(mol['Molport Id']) ?? text(mol['MolPort Id']) ?? text(mol.MolportId);
+  const molecularWeight = toNumber(mol['Molecular Weight']);
   const packs: ParsedPack[] = [];
-  for (const g of groups) {
-    const supplier = g['Supplier Name'] ?? g.SupplierName ?? g['Catalog Name'] ?? null;
-    const nested = g.Catalogues?.Catalogue ?? [];
-    const priceLists: { supplier: string | null; prices: MolportPriceEntry[] }[] = [
-      { supplier, prices: g.Prices ?? [] },
-      ...nested.map((c) => ({ supplier: c['Supplier Name'] ?? supplier, prices: c.Prices ?? [] })),
-    ];
-    for (const pl of priceLists) {
-      for (const p of pl.prices) {
-        const currency = (p.Currency ?? 'USD').trim().toUpperCase();
-        if (currency !== 'USD' && currency !== '$') continue;
-        const priceUsd = toNumber(p.Price);
-        const qty = toNumber(p.Quantity ?? p.Amount);
-        const unit = (p.Measure ?? 'mg').trim();
-        if (priceUsd === null || priceUsd <= 0 || qty === null || qty <= 0) continue;
-        const grams = toGrams(qty, unit);
-        const usdPerG = grams !== null && grams > 0 ? priceUsd / grams : null;
-        packs.push({ priceUsd, qty, unit, grams, usdPerG, supplier: pl.supplier });
+  const catalogues = mol.Catalogues;
+  if (catalogues && typeof catalogues === 'object') {
+    const cat = catalogues as Record<string, unknown>;
+    for (const groupName of ['Screening Block Suppliers', 'Building Block Suppliers', 'Virtual Suppliers']) {
+      for (const supplier of dictList(cat[groupName])) {
+        const supplierName = text(supplier['Supplier Name']) ?? text(supplier.SupplierName) ?? 'MolPort supplier';
+        const minimum = toNumber(supplier['Minimum Order']) ?? 0;
+        for (const listing of dictList(supplier.Catalogues)) {
+          const stockValue = listing.Stock;
+          const stockUnit = text(listing['Stock Measure']);
+          const stock = typeof stockValue === 'number' ? stockValue
+            : typeof stockValue === 'string' && stockValue.trim() !== '' ? Number(stockValue) : null;
+          for (const pack of dictList(listing['Available Packings'])) {
+            const currency = text(pack.Currency)?.toUpperCase();
+            const unit = text(pack.Measure);
+            if (currency !== 'USD' || !unit) continue;
+            const priceUsd = toNumber(pack.Price);
+            const qty = toNumber(pack.Amount ?? pack.Quantity);
+            if (priceUsd === null || qty === null) continue;
+            if (priceUsd < minimum) continue;
+            const grams = packGrams(qty, unit, molecularWeight);
+            if (grams === null) continue;
+
+            let inStock = groupName !== 'Virtual Suppliers';
+            if (stock !== null && Number.isFinite(stock)) {
+              if (stock <= 0) inStock = false;
+              else if (stockUnit) {
+                const stockGrams = packGrams(stock, stockUnit, molecularWeight);
+                if (stockGrams !== null && stockGrams + 1e-12 < grams) inStock = false;
+              }
+            }
+            packs.push({ priceUsd, qty, unit, grams, supplier: supplierName, virtual: !inStock });
+          }
+        }
       }
     }
   }
 
   if (packs.length === 0) return null;
   const targetG = targetMg / 1000;
-  const meetingTarget = packs.filter((p) => p.grams !== null && p.grams >= targetG);
-  const chosenPool = meetingTarget.length > 0 ? meetingTarget : packs;
-  const bestPack = chosenPool.reduce((best, cur) => (cur.priceUsd < best.priceUsd ? cur : best));
-  const unitPacks = packs.filter((p): p is ParsedPack & { usdPerG: number } => p.usdPerG !== null && p.usdPerG > 0);
-  const bestPerG = unitPacks.length > 0
-    ? unitPacks.reduce((min, p) => (p.usdPerG < min ? p.usdPerG : min), Infinity)
-    : null;
-  const roundedPerG = bestPerG !== null && Number.isFinite(bestPerG) ? Math.round(bestPerG * 100) / 100 : null;
+  const physical = packs.filter((p) => !p.virtual);
+  const other = packs.filter((p) => p.virtual);
+  const pool = [
+    physical.filter((p) => p.grams >= targetG),
+    other.filter((p) => p.grams >= targetG),
+    physical,
+    other,
+  ].find((group) => group.length > 0)!;
+  let best = pool[0];
+  for (const pack of pool) {
+    if (pack.priceUsd < best.priceUsd || (pack.priceUsd === best.priceUsd && pack.grams > best.grams)) best = pack;
+  }
+  const usdPerG = best.priceUsd / best.grams;
+  const usdPerMg = best.priceUsd / (best.grams * 1000);
 
   return {
-    bestPriceUsd: Math.round(bestPack.priceUsd * 100) / 100,
-    bestPackQty: bestPack.qty,
-    bestPackUnit: bestPack.unit,
-    usdPerG: roundedPerG,
-    usdPerMg: roundedPerG !== null ? Math.round((roundedPerG / 1000) * 10000) / 10000 : null,
-    supplier: bestPack.supplier,
+    bestPriceUsd: Math.round(best.priceUsd * 100) / 100 || best.priceUsd,
+    bestPackQty: best.qty,
+    bestPackUnit: best.unit,
+    usdPerG,
+    usdPerMg,
+    supplier: best.supplier,
     source: 'MolPort',
-    buyUrl,
+    buyUrl: molportId
+      ? `https://www.molport.com/shop/compound/${encodeURIComponent(molportId)}`
+      : 'https://www.molport.com/shop/find-chemicals',
     quotesCount: packs.length,
+    virtual: best.virtual,
+    meetsTarget: best.grams >= targetG,
   };
 }
 
 interface MolportSearchPayload {
   Result?: { Status?: number; Message?: string };
-  Data?: { Molecules?: { Id?: number }[] };
+  Data?: { Molecules?: { Id?: number | string; 'Similarity Index'?: number }[] };
 }
 
-async function fetchSingleMolportPrice(smiles: string, apiKey: string): Promise<MolPriceQuote | null> {
+function pickPerfectHit(payload: unknown): { id: string } | null | 'error' {
+  if (typeof payload !== 'object' || payload === null) return 'error';
+  const root = payload as MolportSearchPayload;
+  const result = root.Result;
+  const molecules = Array.isArray(root.Data?.Molecules) ? root.Data.Molecules : [];
+  if (!result || typeof result !== 'object') return 'error';
+  const status = result.Status;
+  if (status !== 1) {
+    if (status === 2 && molecules.length === 0) {
+      const msg = typeof result.Message === 'string' ? result.Message.trim().toLowerCase() : '';
+      if (/^(size:\s*0|(no|nothing).*|(molecule|molecules|compound|compounds) not found.*)$/.test(msg)
+          && !/key|auth|denied|limit|exceed|quota|invalid|recognized/.test(msg)) return null;
+    }
+    return 'error';
+  }
+  for (const m of molecules) {
+    const sim = m['Similarity Index'];
+    if (typeof sim === 'number' && sim < 0.999) continue;
+    const id = m.Id;
+    if (typeof id === 'number' && Number.isFinite(id)) return { id: String(id) };
+    if (typeof id === 'string' && /^\d+$/.test(id)) return { id };
+  }
+  return null;
+}
+
+async function fetchSingleMolportPrice(smiles: string, apiKey: string, targetMg = 10): Promise<MolPriceQuote | null> {
   const searchRes = await fetch(`${MOLPORT_API}/chemical-search/search`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ APIKey: apiKey, Structure: smiles, SearchType: 5 }),
+    body: JSON.stringify({ 'API Key': apiKey, Structure: smiles, 'Search Type': 5, 'Maximum Result Count': 10 }),
     signal: AbortSignal.timeout(20000),
   });
   if (!searchRes.ok) throw new Error(`MolPort search HTTP ${searchRes.status}`);
-  const searchData = (await searchRes.json()) as MolportSearchPayload;
-  if (searchData.Result?.Status === 2) {
-    throw new Error(searchData.Result.Message ?? 'MolPort API key rejected');
+  const searchData = await searchRes.json();
+  const hit = pickPerfectHit(searchData);
+  if (hit === 'error') {
+    const message = (searchData as MolportSearchPayload).Result?.Message;
+    throw new Error(message ?? 'MolPort search failed');
   }
-  const molId = searchData.Data?.Molecules?.[0]?.Id;
-  if (!molId) return null;
+  if (hit === null) return null;
 
   const loadRes = await fetch(
-    `${MOLPORT_API}/molecule/load?molecule=${encodeURIComponent(String(molId))}&apikey=${encodeURIComponent(apiKey)}`,
+    `${MOLPORT_API}/molecule/load?molecule=${encodeURIComponent(hit.id)}&apikey=${encodeURIComponent(apiKey)}`,
     { signal: AbortSignal.timeout(20000) },
   );
   if (!loadRes.ok) return null;
-  return parseMolportMolecule(await loadRes.json());
+  return parseMolportMolecule(await loadRes.json(), targetMg);
 }
 
 /** Browser-direct MolPort pricing (CORS `*`) using a user-supplied API key. */
@@ -281,12 +477,13 @@ export async function fetchMolportPrices(
   smilesList: string[],
   apiKey: string,
   concurrency = 3,
+  targetMg = 10,
 ): Promise<Map<string, MolPriceQuote>> {
   const out = new Map<string, MolPriceQuote>();
   for (let i = 0; i < smilesList.length; i += concurrency) {
     const chunk = smilesList.slice(i, i + concurrency);
     const entries = await Promise.all(
-      chunk.map(async (smi) => [smi, await fetchSingleMolportPrice(smi, apiKey)] as const),
+      chunk.map(async (smi) => [smi, await fetchSingleMolportPrice(smi, apiKey, targetMg)] as const),
     );
     for (const [smi, quote] of entries) {
       if (quote) out.set(smi, quote);
@@ -296,12 +493,37 @@ export async function fetchMolportPrices(
   return out;
 }
 
-/** Resolve live USD prices from configured Space proxy or BYOK MolPort key. */
-export async function fetchLiveUsdPrices(smilesList: string[]): Promise<Map<string, MolPriceQuote>> {
-  if (smilesList.length === 0) return new Map();
+function lookupFromMap(
+  smilesList: string[],
+  quotes: Map<string, MolPriceQuote>,
+  source: LivePriceLookup['source'],
+): LivePriceLookup {
+  const notFound = smilesList.filter((smi) => !quotes.has(smi));
+  return {
+    quotes,
+    notFound,
+    unavailable: [],
+    queried: smilesList.length,
+    capped: false,
+    source,
+  };
+}
+
+/** Resolve live USD prices from a custom proxy, a BYOK MolPort key, or the built-in Worker. */
+export async function fetchLiveUsdPrices(smilesList: string[]): Promise<LivePriceLookup> {
+  if (smilesList.length === 0) {
+    return { quotes: new Map(), notFound: [], unavailable: [], queried: 0, capped: false, source: usesDefaultPriceApi() ? 'default' : getPriceUrl() ? 'proxy' : 'molport' };
+  }
+  if (isStrictOfflineMode()) {
+    throw new PriceServiceError('unavailable', 'Strict offline mode blocks MolPort price lookups.');
+  }
   const proxyUrl = getPriceUrl();
-  if (proxyUrl) return fetchPrices(smilesList, proxyUrl);
+  if (proxyUrl) return lookupFromMap(smilesList, await fetchPrices(smilesList, proxyUrl), 'proxy');
   const molportKey = getMolportKey();
-  if (molportKey) return fetchMolportPrices(smilesList, molportKey);
-  return new Map();
+  if (molportKey) return lookupFromMap(smilesList, await fetchMolportPrices(smilesList, molportKey), 'molport');
+  return fetchDefaultWorkerPrices(smilesList);
+}
+
+export function livePriceFailureMessage(error: unknown): string | null {
+  return error instanceof PriceServiceError ? error.message : null;
 }

@@ -10,6 +10,8 @@ pinned: false
 
 # ParetoMol Price API
 
+Production live USD quotes on paretomol.com use the Cloudflare Worker at `https://paretomol-price-api.ilkhamfy.workers.dev` (source in `workers/price-api`). This Hugging Face Space remains available as an optional self-hosted proxy.
+
 Lightweight FastAPI Hugging Face Space that queries live commercial chemical pricing APIs server-side (no CORS issues, keys never exposed to browsers) and returns the cheapest USD pack meeting `target_mg` plus best `usd_per_g` / `usd_per_mg`.
 
 ## Supported Secrets

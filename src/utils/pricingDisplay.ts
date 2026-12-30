@@ -69,6 +69,7 @@ export function formatMoleculePrice(
       quote.usdPerG !== null ? `${formatUsd(quote.usdPerG)}/g` : null,
       quote.source && quote.source !== quote.supplier ? `via ${quote.source}` : null,
       quote.quotesCount > 1 ? `${quote.quotesCount} quotes` : null,
+      quote.virtual ? 'made to order' : null,
     ].filter((part): part is string => Boolean(part));
     return {
       status: 'priced',
@@ -86,6 +87,7 @@ export function formatMoleculePrice(
       quote.supplier,
       quote.source && quote.source !== quote.supplier ? `via ${quote.source}` : null,
       quote.quotesCount > 1 ? `${quote.quotesCount} quotes` : null,
+      quote.virtual ? 'made to order' : null,
     ].filter((part): part is string => Boolean(part));
     return {
       status: 'priced',
