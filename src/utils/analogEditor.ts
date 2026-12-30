@@ -394,31 +394,93 @@ export function formatHeteroatomLabel(atom: ParsedAtom, bonds: readonly ParsedBo
   return `${atom.symbol}H${SUBSCRIPT_DIGITS[hCount] ?? String(hCount)}`;
 }
 
+export function findRingCentroidForBond(
+  parsed: ParsedMol2D,
+  bondIdx: number,
+): { x: number; y: number } | null {
+  const target = parsed.bonds[bondIdx];
+  if (!target) return null;
+  const adj: number[][] = Array.from({ length: parsed.atoms.length }, () => []);
+  parsed.bonds.forEach((b, i) => {
+    if (i === bondIdx) return;
+    if (b.a1 < 0 || b.a2 < 0 || b.a1 >= parsed.atoms.length || b.a2 >= parsed.atoms.length) return;
+    adj[b.a1].push(b.a2);
+    adj[b.a2].push(b.a1);
+  });
+
+  const visited = new Set<number>([target.a1]);
+  const queue: number[][] = [[target.a1]];
+  while (queue.length > 0) {
+    const path = queue.shift()!;
+    if (path.length >= 8) continue;
+    const last = path[path.length - 1];
+    for (const nb of adj[last]) {
+      if (nb === target.a2) {
+        const cycle = [...path, nb];
+        if (cycle.length < 3) continue;
+        let sx = 0;
+        let sy = 0;
+        for (const idx of cycle) {
+          sx += parsed.atoms[idx].x;
+          sy += parsed.atoms[idx].y;
+        }
+        return { x: sx / cycle.length, y: sy / cycle.length };
+      }
+      if (!visited.has(nb)) {
+        visited.add(nb);
+        queue.push([...path, nb]);
+      }
+    }
+  }
+  return null;
+}
+
 export function canonicalizeMolblock(
   inputMolblockOrSmiles: string,
-): { smiles: string; molblock: string } | null {
+  trackAtomIdx?: number,
+): { smiles: string; molblock: string; mappedAtomIdx?: number } | null {
   const rdkit = window.RDKitModule;
   if (!rdkit) return null;
+  rdkit.prefer_coordgen?.(true);
+  let mol: ReturnType<typeof rdkit.get_mol> = null;
+  let clean: ReturnType<typeof rdkit.get_mol> = null;
   try {
-    const mol = rdkit.get_mol(inputMolblockOrSmiles);
-    if (!mol || !mol.is_valid()) {
-      mol?.delete();
-      return null;
-    }
+    mol = rdkit.get_mol(inputMolblockOrSmiles);
+    if (!mol || !mol.is_valid()) return null;
     const smiles = mol.get_smiles();
-    mol.delete();
     if (!smiles) return null;
-    // Re-parse canonical SMILES so RDKit computes clean fresh 2D coordinates.
-    const clean = rdkit.get_mol(smiles);
-    if (!clean || !clean.is_valid()) {
-      clean?.delete();
-      return null;
+    // Re-parse canonical SMILES so CoordGen computes clean fresh 2D coordinates.
+    clean = rdkit.get_mol(smiles);
+    if (!clean || !clean.is_valid()) return null;
+    let mappedAtomIdx: number | undefined;
+    if (
+      trackAtomIdx !== undefined
+      && trackAtomIdx >= 0
+      && trackAtomIdx < mol.get_num_atoms()
+    ) {
+      try {
+        const rawMatch = clean.get_substruct_match(mol);
+        if (rawMatch && rawMatch !== '{}' && rawMatch !== '') {
+          const parsedMatch = JSON.parse(rawMatch) as { atoms?: number[] };
+          const mapped = parsedMatch.atoms?.[trackAtomIdx];
+          if (typeof mapped === 'number' && Number.isFinite(mapped) && mapped >= 0) {
+            mappedAtomIdx = mapped;
+          }
+        }
+      } catch {
+        mappedAtomIdx = undefined;
+      }
     }
     const molblock = clean.get_molblock();
-    clean.delete();
-    return molblock ? { smiles, molblock } : null;
+    if (!molblock) return null;
+    return mappedAtomIdx !== undefined
+      ? { smiles, molblock, mappedAtomIdx }
+      : { smiles, molblock };
   } catch {
     return null;
+  } finally {
+    mol?.delete();
+    clean?.delete();
   }
 }
 

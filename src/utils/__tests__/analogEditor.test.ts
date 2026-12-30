@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Molecule } from '../types';
 import {
   attachGroupToAtomInMolblock,
+  canonicalizeMolblock,
   cycleBondOrderInMolblock,
   deleteAtomInMolblock,
   evaluateAnalogAgainstSeries,
+  findRingCentroidForBond,
   formatHeteroatomLabel,
   MEDCHEM_SUBSTITUENT_LIST,
   mutateAtomElementInMolblock,
@@ -12,6 +14,7 @@ import {
   rankAnalogSuggestions,
   type AnalogSuggestion,
 } from '../analogEditor';
+import type { RDKitModule } from '../rdkitTypes';
 
 const ETHANE_MOLBLOCK = [
   'ethane',
@@ -173,4 +176,72 @@ describe('evaluateAnalogAgainstSeries', () => {
     expect(drop.status).toBe('dropped_off_front');
     expect(drop.analogRank).toBeGreaterThan(1);
   });
+});
+
+describe('2D CoordGen layout, ring centroids, and atom tracking', () => {
+  it('returns ring centroid for ring bonds and null for acyclic bonds', () => {
+    const benzeneWithTail = {
+      atoms: [
+        { index: 0, x: 1, y: 0, symbol: 'C', charge: 0 },
+        { index: 1, x: 0.5, y: 0.866, symbol: 'C', charge: 0 },
+        { index: 2, x: -0.5, y: 0.866, symbol: 'C', charge: 0 },
+        { index: 3, x: -1, y: 0, symbol: 'C', charge: 0 },
+        { index: 4, x: -0.5, y: -0.866, symbol: 'C', charge: 0 },
+        { index: 5, x: 0.5, y: -0.866, symbol: 'C', charge: 0 },
+        { index: 6, x: 2.5, y: 0, symbol: 'O', charge: 0 },
+      ],
+      bonds: [
+        { a1: 0, a2: 1, order: 2 },
+        { a1: 1, a2: 2, order: 1 },
+        { a1: 2, a2: 3, order: 2 },
+        { a1: 3, a2: 4, order: 1 },
+        { a1: 4, a2: 5, order: 2 },
+        { a1: 5, a2: 0, order: 1 },
+        { a1: 0, a2: 6, order: 1 },
+      ],
+    };
+    const center = findRingCentroidForBond(benzeneWithTail, 0);
+    expect(center).not.toBeNull();
+    expect(center!.x).toBeCloseTo(0, 3);
+    expect(center!.y).toBeCloseTo(0, 3);
+    expect(findRingCentroidForBond(benzeneWithTail, 6)).toBeNull();
+  });
+
+  it('keeps edited atom selected and avoids CoordGen overlaps on osimertinib + OH', async () => {
+    const mod = (await import('@rdkit/rdkit')) as unknown as { default: () => Promise<RDKitModule> };
+    const RDKit = await mod.default();
+    (globalThis as { window?: { RDKitModule?: RDKitModule }; RDKitModule?: RDKitModule }).RDKitModule = RDKit;
+    (globalThis as { window?: { RDKitModule?: RDKitModule } }).window = { RDKitModule: RDKit };
+
+    const init = canonicalizeMolblock('COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc2nccc(n2)c3cn(C)c4ccccc34');
+    expect(init).not.toBeNull();
+    // Atom 0 of canonical osimertinib is the terminal vinyl carbon (C=CC(=O)...)
+    const edited = attachGroupToAtomInMolblock(init!.molblock, 0, 'OH');
+    const canonical = canonicalizeMolblock(edited, 0);
+    expect(canonical).not.toBeNull();
+    expect(canonical?.mappedAtomIdx).toBeDefined();
+    expect(canonical?.mappedAtomIdx).not.toBe(0);
+
+    const parsed = parseMolblock2D(canonical!.molblock)!;
+    const mappedAtom = parsed.atoms[canonical!.mappedAtomIdx!];
+    expect(mappedAtom.symbol).toBe('C');
+    // Ensure the tracked vinyl carbon is bonded to the newly attached oxygen
+    const bondedToO = parsed.bonds.some((b) => {
+      const other = b.a1 === mappedAtom.index ? b.a2 : b.a2 === mappedAtom.index ? b.a1 : -1;
+      return other >= 0 && parsed.atoms[other].symbol === 'O';
+    });
+    expect(bondedToO).toBe(true);
+
+    // CoordGen should prevent the old 0.85 A non-bonded overlap
+    const bonded = new Set(parsed.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}`));
+    let minNonBonded = Infinity;
+    for (let i = 0; i < parsed.atoms.length; i++) {
+      for (let j = i + 1; j < parsed.atoms.length; j++) {
+        if (bonded.has(`${i}-${j}`)) continue;
+        const d = Math.hypot(parsed.atoms[i].x - parsed.atoms[j].x, parsed.atoms[i].y - parsed.atoms[j].y);
+        if (d < minNonBonded) minNonBonded = d;
+      }
+    }
+    expect(minNonBonded).toBeGreaterThan(1.3);
+  }, 15_000);
 });

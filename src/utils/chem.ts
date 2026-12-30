@@ -26,6 +26,7 @@ export async function initRDKitCache(): Promise<RDKitModule> {
         ? g.initRDKitModule
         : await waitForRDKitInit();
       const mod = await init();
+      mod.prefer_coordgen?.(true);
       g.RDKitModule = mod;
       if (typeof window !== 'undefined') warmQEDAlertQueries(mod);
       return mod;

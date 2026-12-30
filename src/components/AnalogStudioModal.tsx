@@ -23,6 +23,7 @@ import {
   cycleBondOrderInMolblock,
   deleteAtomInMolblock,
   evaluateAnalogAgainstSeries,
+  findRingCentroidForBond,
   formatHeteroatomLabel,
   mutateAtomElementInMolblock,
   parseMolblock2D,
@@ -123,27 +124,30 @@ export default function AnalogStudioModal({
     setAdmetError(null);
   }, [historyPos]);
 
-  const applyMolblockEdit = useCallback((editedMolblock: string, label: string) => {
-    const canonical = canonicalizeMolblock(editedMolblock);
+  const applyMolblockEdit = useCallback((editedMolblock: string, label: string, trackAtomIdx?: number) => {
+    const canonical = canonicalizeMolblock(editedMolblock, trackAtomIdx);
     if (!canonical) {
       setEditError(`Invalid valence after ${label}`);
       return;
     }
     pushEdit(canonical);
+    if (canonical.mappedAtomIdx !== undefined) {
+      setSelectedAtomIdx(canonical.mappedAtomIdx);
+    }
   }, [pushEdit]);
 
   const handleSwapElement = useCallback((symbol: string) => {
     if (!current.molblock || !parsed2D) return;
     const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
     const edited = mutateAtomElementInMolblock(current.molblock, idx, symbol);
-    applyMolblockEdit(edited, `changing atom to ${symbol}`);
+    applyMolblockEdit(edited, `changing atom to ${symbol}`, idx);
   }, [current.molblock, parsed2D, selectedAtomIdx, applyMolblockEdit]);
 
   const handleAttachGroup = useCallback((groupId: SubstituentId) => {
     if (!current.molblock || !parsed2D) return;
     const idx = Math.min(selectedAtomIdx, parsed2D.atoms.length - 1);
     const edited = attachGroupToAtomInMolblock(current.molblock, idx, groupId);
-    applyMolblockEdit(edited, `attaching +${groupId}`);
+    applyMolblockEdit(edited, `attaching +${groupId}`, idx);
   }, [current.molblock, parsed2D, selectedAtomIdx, applyMolblockEdit]);
 
   const handleCycleBond = useCallback((bondIdx: number) => {
@@ -473,14 +477,18 @@ export default function AnalogStudioModal({
           const dx = x2 - x1;
           const dy = y2 - y1;
           const len = Math.hypot(dx, dy) || 1;
-          let nx = (-dy / len) * 2.8;
-          let ny = (dx / len) * 2.8;
-          // Bias double-bond offset inward toward the molecular centroid for cleaner ring depiction
-          const midX = (x1 + x2) / 2;
-          const midY = (y1 + y2) / 2;
-          if ((W / 2 - midX) * nx + (H / 2 - midY) * ny < 0) {
-            nx = -nx;
-            ny = -ny;
+          let ux = -dy / len;
+          let uy = dx / len;
+          const ringCenter = bond.order === 2 ? findRingCentroidForBond(parsed2D, i) : null;
+          if (ringCenter) {
+            const rcx = toX(ringCenter.x);
+            const rcy = toY(ringCenter.y);
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2;
+            if ((rcx - midX) * ux + (rcy - midY) * uy < 0) {
+              ux = -ux;
+              uy = -uy;
+            }
           }
           const isHov = hoveredBondIdx === i;
           const isAlertBond = alertBondSet.has(i);
@@ -499,16 +507,26 @@ export default function AnalogStudioModal({
               {isAlertBond && (
                 <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(224,112,112,0.28)" strokeWidth={7} strokeLinecap="round" />
               )}
-              {bond.order === 2 ? (
+              {bond.order === 2 && ringCenter ? (
                 <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} />
-                  <line x1={x1 + nx * 1.35} y1={y1 + ny * 1.35} x2={x2 + nx * 1.35} y2={y2 + ny * 1.35} />
+                  <line
+                    x1={x1 + dx * 0.15 + ux * 3.2}
+                    y1={y1 + dy * 0.15 + uy * 3.2}
+                    x2={x1 + dx * 0.85 + ux * 3.2}
+                    y2={y1 + dy * 0.85 + uy * 3.2}
+                  />
+                </g>
+              ) : bond.order === 2 ? (
+                <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
+                  <line x1={x1 + ux * 1.7} y1={y1 + uy * 1.7} x2={x2 + ux * 1.7} y2={y2 + uy * 1.7} />
+                  <line x1={x1 - ux * 1.7} y1={y1 - uy * 1.7} x2={x2 - ux * 1.7} y2={y2 - uy * 1.7} />
                 </g>
               ) : bond.order === 3 ? (
                 <g stroke={strokeCol} strokeWidth={1.45} strokeLinecap="round">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} />
-                  <line x1={x1 + nx * 1.35} y1={y1 + ny * 1.35} x2={x2 + nx * 1.35} y2={y2 + ny * 1.35} />
-                  <line x1={x1 - nx * 1.35} y1={y1 - ny * 1.35} x2={x2 - nx * 1.35} y2={y2 - ny * 1.35} />
+                  <line x1={x1 + ux * 3.0} y1={y1 + uy * 3.0} x2={x2 + ux * 3.0} y2={y2 + uy * 3.0} />
+                  <line x1={x1 - ux * 3.0} y1={y1 - uy * 3.0} x2={x2 - ux * 3.0} y2={y2 - uy * 3.0} />
                 </g>
               ) : (
                 <line

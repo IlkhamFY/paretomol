@@ -21,6 +21,7 @@ export interface RDKitModule {
   get_mol: (input: string, details?: string) => RDKitMol | null;
   get_qmol: (smarts: string) => RDKitMol | null;
   get_inchikey_for_inchi?: (inchi: string) => string;
+  prefer_coordgen?: (useCoordgen: boolean) => void;
   version?: () => string;
 }
 
