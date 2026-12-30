@@ -26,6 +26,7 @@ import {
   findRingCentroidForBond,
   formatHeteroatomLabel,
   mutateAtomElementInMolblock,
+  orientMol2DHorizontally,
   parseMolblock2D,
   suggestBetterAnalogs,
   type AnalogSuggestion,
@@ -109,6 +110,12 @@ export default function AnalogStudioModal({
   // Optional user-chosen mini-scatter axes
   const [customAxisX, setCustomAxisX] = useState<string | null>(null);
   const [customAxisY, setCustomAxisY] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [showAllProps, setShowAllProps] = useState(false);
+
+  useEffect(() => {
+    setZoom(1);
+  }, [parentIdx]);
 
   const current = history[historyPos] ?? { smiles: parent.smiles, molblock: '' };
   const hasChanges = (initialState?.smiles ?? parent.smiles) !== current.smiles;
@@ -441,34 +448,86 @@ export default function AnalogStudioModal({
   const renderSvgEditor = () => {
     if (!parsed2D || parsed2D.atoms.length === 0) {
       return (
-        <div className="h-[248px] flex items-center justify-center text-[12px] text-[var(--text2)]">
+        <div className="h-[276px] flex items-center justify-center text-[12px] text-[var(--text2)]">
           RDKit 2D editor loading…
         </div>
       );
     }
-    const xs = parsed2D.atoms.map((a) => a.x);
-    const ys = parsed2D.atoms.map((a) => a.y);
+    const { parsed: oMol, avgBondLen } = orientMol2DHorizontally(parsed2D);
+    const xs = oMol.atoms.map((a) => a.x);
+    const ys = oMol.atoms.map((a) => a.y);
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
     const spanX = maxX - minX || 2;
     const spanY = maxY - minY || 2;
-    const W = 460;
-    const H = 248;
-    const pad = 40;
-    const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+    const W = 520;
+    const H = 276;
+    const pad = 24;
+    const baseScale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+    const scale = baseScale * zoom;
     const cxMid = (minX + maxX) / 2;
     const cyMid = (minY + maxY) / 2;
     const toX = (x: number) => W / 2 + (x - cxMid) * scale;
     const toY = (y: number) => H / 2 - (y - cyMid) * scale;
 
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const bondPx = avgBondLen * scale;
+    const fontSize = clamp(bondPx * 0.44, 9.5, 13.5);
+    const bondStroke = clamp(bondPx * 0.068, 1.3, 2.0);
+    const ringDoubleOffset = clamp(bondPx * 0.145, 2.2, 3.6);
+    const acyclicDoubleHalf = clamp(bondPx * 0.075, 1.2, 1.85);
+    const tripleOffset = clamp(bondPx * 0.135, 2.1, 3.2);
+    const selRadius = clamp(bondPx * 0.42, 8.5, 13.5);
+    const alertRadius = clamp(bondPx * 0.36, 7.5, 11.5);
+    const hitRadius = clamp(bondPx * 0.38, 8, 12);
+    const pillH = fontSize * 1.16;
+
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[248px] block select-none rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)]">
+      <div className="relative rounded-lg bg-[var(--bg-deep)] border border-[var(--border-5)] overflow-hidden">
+        <div className="absolute top-2 right-2 z-10 inline-flex items-center gap-0.5 rounded-md bg-surface/80 backdrop-blur-sm border border-[var(--border-10)] p-0.5 opacity-80 hover:opacity-100 transition-opacity">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}
+            className="w-6 h-5 inline-flex items-center justify-center rounded text-[11px] font-mono text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
+            aria-label="Zoom out structure"
+            title="Zoom out"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            className="h-5 px-1.5 inline-flex items-center justify-center rounded text-[9.5px] font-medium text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
+            aria-label="Reset structure zoom"
+            title="Fit to view"
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.4, Math.round((z + 0.25) * 100) / 100))}
+            className="w-6 h-5 inline-flex items-center justify-center rounded text-[11px] font-mono text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors"
+            aria-label="Zoom in structure"
+            title="Zoom in"
+          >
+            +
+          </button>
+        </div>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full h-[276px] block select-none"
+          onWheel={(e) => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            setZoom((z) => clamp(Math.round((z + (e.deltaY < 0 ? 0.15 : -0.15)) * 100) / 100, 0.75, 2.4));
+          }}
+        >
         {/* Clickable Bonds */}
-        {parsed2D.bonds.map((bond, i) => {
-          const a = parsed2D.atoms[bond.a1];
-          const b = parsed2D.atoms[bond.a2];
+        {oMol.bonds.map((bond, i) => {
+          const a = oMol.atoms[bond.a1];
+          const b = oMol.atoms[bond.a2];
           if (!a || !b) return null;
           const x1 = toX(a.x);
           const y1 = toY(a.y);
@@ -479,7 +538,7 @@ export default function AnalogStudioModal({
           const len = Math.hypot(dx, dy) || 1;
           let ux = -dy / len;
           let uy = dx / len;
-          const ringCenter = bond.order === 2 ? findRingCentroidForBond(parsed2D, i) : null;
+          const ringCenter = bond.order === 2 ? findRingCentroidForBond(oMol, i) : null;
           if (ringCenter) {
             const rcx = toX(ringCenter.x);
             const rcy = toY(ringCenter.y);
@@ -492,7 +551,7 @@ export default function AnalogStudioModal({
           }
           const isHov = hoveredBondIdx === i;
           const isAlertBond = alertBondSet.has(i);
-          const strokeCol = isHov ? '#5CB8AE' : isAlertBond ? '#E07070' : 'rgba(232,230,227,0.75)';
+          const strokeCol = isHov ? '#5CB8AE' : isAlertBond ? '#E07070' : 'rgba(232,230,227,0.78)';
 
           return (
             <g
@@ -505,28 +564,28 @@ export default function AnalogStudioModal({
               <title>Click bond to cycle order (single → double → triple)</title>
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={11} strokeLinecap="round" />
               {isAlertBond && (
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(224,112,112,0.28)" strokeWidth={7} strokeLinecap="round" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(224,112,112,0.28)" strokeWidth={Math.max(5.5, bondStroke * 3.8)} strokeLinecap="round" />
               )}
               {bond.order === 2 && ringCenter ? (
-                <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
+                <g stroke={strokeCol} strokeWidth={bondStroke} strokeLinecap="round">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} />
                   <line
-                    x1={x1 + dx * 0.15 + ux * 3.2}
-                    y1={y1 + dy * 0.15 + uy * 3.2}
-                    x2={x1 + dx * 0.85 + ux * 3.2}
-                    y2={y1 + dy * 0.85 + uy * 3.2}
+                    x1={x1 + dx * 0.16 + ux * ringDoubleOffset}
+                    y1={y1 + dy * 0.16 + uy * ringDoubleOffset}
+                    x2={x1 + dx * 0.84 + ux * ringDoubleOffset}
+                    y2={y1 + dy * 0.84 + uy * ringDoubleOffset}
                   />
                 </g>
               ) : bond.order === 2 ? (
-                <g stroke={strokeCol} strokeWidth={1.7} strokeLinecap="round">
-                  <line x1={x1 + ux * 1.7} y1={y1 + uy * 1.7} x2={x2 + ux * 1.7} y2={y2 + uy * 1.7} />
-                  <line x1={x1 - ux * 1.7} y1={y1 - uy * 1.7} x2={x2 - ux * 1.7} y2={y2 - uy * 1.7} />
+                <g stroke={strokeCol} strokeWidth={bondStroke} strokeLinecap="round">
+                  <line x1={x1 + ux * acyclicDoubleHalf} y1={y1 + uy * acyclicDoubleHalf} x2={x2 + ux * acyclicDoubleHalf} y2={y2 + uy * acyclicDoubleHalf} />
+                  <line x1={x1 - ux * acyclicDoubleHalf} y1={y1 - uy * acyclicDoubleHalf} x2={x2 - ux * acyclicDoubleHalf} y2={y2 - uy * acyclicDoubleHalf} />
                 </g>
               ) : bond.order === 3 ? (
-                <g stroke={strokeCol} strokeWidth={1.45} strokeLinecap="round">
+                <g stroke={strokeCol} strokeWidth={bondStroke * 0.88} strokeLinecap="round">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} />
-                  <line x1={x1 + ux * 3.0} y1={y1 + uy * 3.0} x2={x2 + ux * 3.0} y2={y2 + uy * 3.0} />
-                  <line x1={x1 - ux * 3.0} y1={y1 - uy * 3.0} x2={x2 - ux * 3.0} y2={y2 - uy * 3.0} />
+                  <line x1={x1 + ux * tripleOffset} y1={y1 + uy * tripleOffset} x2={x2 + ux * tripleOffset} y2={y2 + uy * tripleOffset} />
+                  <line x1={x1 - ux * tripleOffset} y1={y1 - uy * tripleOffset} x2={x2 - ux * tripleOffset} y2={y2 - uy * tripleOffset} />
                 </g>
               ) : (
                 <line
@@ -535,7 +594,7 @@ export default function AnalogStudioModal({
                   x2={x2}
                   y2={y2}
                   stroke={strokeCol}
-                  strokeWidth={bond.order === 4 ? 1.8 : 1.9}
+                  strokeWidth={bondStroke * 1.05}
                   strokeDasharray={bond.order === 4 ? '4 2.5' : undefined}
                   strokeLinecap="round"
                 />
@@ -545,15 +604,15 @@ export default function AnalogStudioModal({
         })}
 
         {/* Clickable Atoms */}
-        {parsed2D.atoms.map((atom) => {
+        {oMol.atoms.map((atom) => {
           const ax = toX(atom.x);
           const ay = toY(atom.y);
           const isSel = selectedAtomIdx === atom.index;
           const isHov = hoveredAtomIdx === atom.index;
           const isAlertAtom = alertAtomSet.has(atom.index);
           const isCarbon = atom.symbol === 'C';
-          const label = isCarbon ? 'C' : formatHeteroatomLabel(atom, parsed2D.bonds);
-          const pillW = Math.max(15, label.length * 7.6 + 5);
+          const label = isCarbon ? 'C' : formatHeteroatomLabel(atom, oMol.bonds);
+          const pillW = Math.max(fontSize * 1.05, label.length * fontSize * 0.6 + 3);
           return (
             <g
               key={atom.index}
@@ -566,7 +625,7 @@ export default function AnalogStudioModal({
                 <circle
                   cx={ax}
                   cy={ay}
-                  r={10.5}
+                  r={alertRadius}
                   fill="rgba(224,112,112,0.18)"
                   stroke="rgba(224,112,112,0.68)"
                   strokeWidth={1.2}
@@ -576,28 +635,28 @@ export default function AnalogStudioModal({
                 <circle
                   cx={ax}
                   cy={ay}
-                  r={12.5}
+                  r={selRadius}
                   fill={isSel ? 'rgba(92,184,174,0.18)' : 'rgba(255,255,255,0.08)'}
                   stroke={isSel ? '#5CB8AE' : 'rgba(255,255,255,0.35)'}
                   strokeWidth={isSel ? 1.8 : 1}
                 />
               )}
-              <circle cx={ax} cy={ay} r={10} fill="transparent" />
+              <circle cx={ax} cy={ay} r={hitRadius} fill="transparent" />
               {!isCarbon && (
                 <>
                   <rect
                     x={ax - pillW / 2}
-                    y={ay - 7.5}
+                    y={ay - pillH / 2}
                     width={pillW}
-                    height={15}
-                    rx={4}
+                    height={pillH}
+                    rx={3.5}
                     fill="#0E0D0C"
                   />
                   <text
                     x={ax}
-                    y={ay + 4}
+                    y={ay + fontSize * 0.35}
                     textAnchor="middle"
-                    fontSize={11.5}
+                    fontSize={fontSize}
                     fontWeight={600}
                     fontFamily="Geist, sans-serif"
                     fill={atomColor(atom.symbol)}
@@ -607,12 +666,13 @@ export default function AnalogStudioModal({
                 </>
               )}
               {isCarbon && (isSel || isHov) && (
-                <circle cx={ax} cy={ay} r={3.5} fill={isSel ? '#5CB8AE' : '#E8E6E3'} />
+                <circle cx={ax} cy={ay} r={clamp(bondPx * 0.12, 2.5, 3.8)} fill={isSel ? '#5CB8AE' : '#E8E6E3'} />
               )}
             </g>
           );
         })}
-      </svg>
+        </svg>
+      </div>
     );
   };
 
@@ -744,19 +804,28 @@ export default function AnalogStudioModal({
       }[impact.status]
     : null;
 
-  const deltaRows: { key: keyof Molecule['props']; label: string; dec: number; lowerBetter?: boolean }[] = [
-    { key: 'MW', label: 'MW', dec: 1, lowerBetter: true },
-    { key: 'LogP', label: 'LogP', dec: 2, lowerBetter: true },
-    { key: 'LogD74', label: 'LogD₇.₄', dec: 2, lowerBetter: true },
-    { key: 'LogS', label: 'LogS', dec: 2, lowerBetter: false },
-    { key: 'TPSA', label: 'TPSA', dec: 1, lowerBetter: true },
-    { key: 'QED', label: 'QED', dec: 3, lowerBetter: false },
-    { key: 'SC', label: 'Synth. est.', dec: 1, lowerBetter: true },
+  const deltaRows: { key: keyof Molecule['props']; label: string; dec: number; lowerBetter?: boolean; core?: boolean }[] = [
+    { key: 'MW', label: 'MW', dec: 1, lowerBetter: true, core: true },
+    { key: 'LogP', label: 'LogP', dec: 2, lowerBetter: true, core: true },
+    { key: 'LogD74', label: 'LogD₇.₄', dec: 2, lowerBetter: true, core: true },
+    { key: 'LogS', label: 'LogS', dec: 2, lowerBetter: false, core: true },
+    { key: 'TPSA', label: 'TPSA', dec: 1, lowerBetter: true, core: true },
+    { key: 'QED', label: 'QED', dec: 3, lowerBetter: false, core: true },
+    { key: 'SC', label: 'Synth. est.', dec: 1, lowerBetter: true, core: true },
     { key: 'HBD', label: 'HBD', dec: 0, lowerBetter: true },
     { key: 'HBA', label: 'HBA', dec: 0, lowerBetter: true },
     { key: 'RotBonds', label: 'RotB', dec: 0, lowerBetter: true },
     { key: 'FrCSP3', label: 'Fsp³', dec: 2, lowerBetter: false },
   ];
+
+  const visibleDeltaRows = deltaRows.filter((row) => {
+    if (showAllProps || row.core) return true;
+    const pRaw = parent.props[row.key];
+    const aRaw = analogMol ? analogMol.props[row.key] : undefined;
+    if (typeof pRaw !== 'number' || typeof aRaw !== 'number') return false;
+    return Math.abs(aRaw - pRaw) >= 1e-4;
+  });
+  const hiddenRowCount = deltaRows.length - visibleDeltaRows.length;
 
   const liveAdmetRows = useMemo(() => {
     if (!liveAdmetForCurrent) return [];
@@ -868,83 +937,84 @@ export default function AnalogStudioModal({
               </div>
             )}
 
-            {/* Swap element row */}
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Swap</span>
-              {SWAP_ELEMENTS.map((sym) => (
-                <button
-                  key={sym}
-                  type="button"
-                  onClick={() => handleSwapElement(sym)}
-                  className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: atomColor(sym) }} />
-                  {sym}
-                </button>
-              ))}
-              <span className="hidden sm:inline-block h-4 w-px bg-[var(--border-10)] mx-0.5" />
-              <button
-                type="button"
-                onClick={handleDeleteAtom}
-                className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--bg)] text-[var(--status-fail)] hover:border-status-fail/50 transition-colors"
-                title="Delete selected atom (Del)"
-              >
-                <Trash2 size={11} />
-                Del
-              </button>
-            </div>
-
-            {/* Attach substituent row with Core | MedChem switcher */}
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Attach</span>
-              <div className="inline-flex items-center h-7 p-0.5 rounded-md border border-[var(--border-10)] bg-[var(--bg)] mr-0.5">
-                {(['core', 'medchem'] as const).map((tab) => (
+            {/* Unified Instrument Rail: Swap, Attach & SMILES */}
+            <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Swap</span>
+                {SWAP_ELEMENTS.map((sym) => (
                   <button
-                    key={tab}
+                    key={sym}
                     type="button"
-                    onClick={() => setAttachGroupTab(tab)}
-                    className={`h-6 px-1.5 rounded text-[10px] font-medium transition-colors ${
-                      attachGroupTab === tab
-                        ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                        : 'text-[var(--text2)] hover:text-[var(--text)]'
-                    }`}
+                    onClick={() => handleSwapElement(sym)}
+                    className="inline-flex items-center gap-1.5 h-[26px] px-2 rounded-md text-[11px] font-mono border border-[var(--border-10)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] transition-colors"
                   >
-                    {tab === 'core' ? 'Core' : 'MedChem'}
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: atomColor(sym) }} />
+                    {sym}
+                  </button>
+                ))}
+                <span className="hidden sm:inline-block h-4 w-px bg-[var(--border-10)] mx-0.5" />
+                <button
+                  type="button"
+                  onClick={handleDeleteAtom}
+                  className="inline-flex items-center gap-1 h-[26px] px-2 rounded-md text-[11px] border border-[var(--border-10)] bg-[var(--surface)] text-[var(--status-fail)] hover:border-status-fail/50 transition-colors"
+                  title="Delete selected atom (Del)"
+                >
+                  <Trash2 size={11} />
+                  Del
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[var(--border-5)]">
+                <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">Attach</span>
+                <div className="inline-flex items-center h-[26px] p-0.5 rounded-md border border-[var(--border-10)] bg-[var(--surface)] mr-0.5">
+                  {(['core', 'medchem'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setAttachGroupTab(tab)}
+                      className={`h-5 px-1.5 rounded text-[10px] font-medium transition-colors ${
+                        attachGroupTab === tab
+                          ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                          : 'text-[var(--text2)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {tab === 'core' ? 'Core' : 'MedChem'}
+                    </button>
+                  ))}
+                </div>
+                {activeSubstituents.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => handleAttachGroup(g.id)}
+                    title={g.title}
+                    className="h-[26px] px-1.5 rounded-md text-[10.5px] font-mono border border-[var(--border-10)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors whitespace-nowrap"
+                  >
+                    {g.label}
                   </button>
                 ))}
               </div>
-              {activeSubstituents.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => handleAttachGroup(g.id)}
-                  title={g.title}
-                  className="h-7 px-1.5 rounded-md text-[10.5px] font-mono border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--selection)] hover:text-[var(--selection)] transition-colors whitespace-nowrap"
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
 
-            {/* Direct SMILES bar */}
-            <div className="flex items-center gap-2 pt-0.5">
-              <input
-                type="text"
-                value={smilesInput}
-                onChange={(e) => setSmilesInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleApplySmiles();
-                }}
-                aria-label="Analog SMILES"
-                className="flex-1 min-w-0 h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
-              />
-              <button
-                type="button"
-                onClick={handleApplySmiles}
-                className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--border-10)] text-[var(--text)] hover:border-[var(--accent)] transition-colors shrink-0"
-              >
-                Apply
-              </button>
+              <div className="flex items-center gap-2 pt-1.5 border-t border-[var(--border-5)]">
+                <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--text2)] w-11 shrink-0">SMILES</span>
+                <input
+                  type="text"
+                  value={smilesInput}
+                  onChange={(e) => setSmilesInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleApplySmiles();
+                  }}
+                  aria-label="Analog SMILES"
+                  className="flex-1 min-w-0 h-7 px-2.5 rounded-md text-[10.5px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplySmiles}
+                  className="h-7 px-2.5 rounded-md text-[10.5px] font-medium border border-[var(--border-10)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] transition-colors shrink-0"
+                >
+                  Apply
+                </button>
+              </div>
             </div>
             {editError && (
               <div className="text-[11px] text-[var(--status-warn)]">{editError}</div>
@@ -1183,7 +1253,7 @@ export default function AnalogStudioModal({
                   </tr>
                 </thead>
                 <tbody className="font-mono">
-                  {deltaRows.map((row) => {
+                  {visibleDeltaRows.map((row) => {
                     const pRaw = parent.props[row.key];
                     const aRaw = analogMol ? analogMol.props[row.key] : undefined;
                     const pVal = typeof pRaw === 'number' && Number.isFinite(pRaw) ? pRaw : null;
@@ -1196,13 +1266,13 @@ export default function AnalogStudioModal({
                         : null;
                     return (
                       <tr key={row.key} className="border-b border-[var(--border-5)] last:border-b-0">
-                        <td className="py-[3px] pl-3 font-sans text-[var(--text2)]">{row.label}</td>
-                        <td className="py-[3px] px-2 text-right text-[var(--text2)]">{pVal !== null ? pVal.toFixed(row.dec) : '-'}</td>
-                        <td className="py-[3px] px-2 text-right text-[var(--text-heading)]">
+                        <td className="py-1.5 pl-3 font-sans text-[var(--text2)]">{row.label}</td>
+                        <td className="py-1.5 px-2 text-right text-[var(--text2)]">{pVal !== null ? pVal.toFixed(row.dec) : '-'}</td>
+                        <td className="py-1.5 px-2 text-right text-[var(--text-heading)]">
                           {aVal !== null ? aVal.toFixed(row.dec) : '-'}
                         </td>
                         <td
-                          className={`py-[3px] pr-3 text-right ${
+                          className={`py-1.5 pr-3 text-right ${
                             isBetter === true
                               ? 'text-[var(--status-pass)]'
                               : isBetter === false
@@ -1219,6 +1289,15 @@ export default function AnalogStudioModal({
                   })}
                 </tbody>
               </table>
+              {(hiddenRowCount > 0 || showAllProps) && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllProps((v) => !v)}
+                  className="w-full py-1.5 border-t border-[var(--border-5)] text-[10px] font-medium text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-surface/60 transition-colors"
+                >
+                  {showAllProps ? 'Compact view' : `Show all ${deltaRows.length} properties (+${hiddenRowCount})`}
+                </button>
+              )}
             </div>
 
             {/* Live ParetoADMET Delta table (when scored) */}

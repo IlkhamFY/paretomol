@@ -10,6 +10,7 @@ import {
   formatHeteroatomLabel,
   MEDCHEM_SUBSTITUENT_LIST,
   mutateAtomElementInMolblock,
+  orientMol2DHorizontally,
   parseMolblock2D,
   rankAnalogSuggestions,
   type AnalogSuggestion,
@@ -243,5 +244,31 @@ describe('2D CoordGen layout, ring centroids, and atom tracking', () => {
       }
     }
     expect(minNonBonded).toBeGreaterThan(1.3);
+  }, 15_000);
+
+  it('auto-orients elongated vertical nilotinib horizontally and increases rendered scale', async () => {
+    const mod = (await import('@rdkit/rdkit')) as unknown as { default: () => Promise<RDKitModule> };
+    const RDKit = await mod.default();
+    (globalThis as { window?: { RDKitModule?: RDKitModule }; RDKitModule?: RDKitModule }).RDKitModule = RDKit;
+    (globalThis as { window?: { RDKitModule?: RDKitModule } }).window = { RDKitModule: RDKit };
+
+    const nilo = canonicalizeMolblock('Cc1ccc(C(=O)Nc2cc(C(F)(F)F)cc(-n3ccnc3)c2)cc1Nc1nccc(-c2cccnc2)n1');
+    expect(nilo).not.toBeNull();
+    const raw = parseMolblock2D(nilo!.molblock)!;
+    const rawSpanX = Math.max(...raw.atoms.map((a) => a.x)) - Math.min(...raw.atoms.map((a) => a.x));
+    const rawSpanY = Math.max(...raw.atoms.map((a) => a.y)) - Math.min(...raw.atoms.map((a) => a.y));
+    const rawScale = Math.min((520 - 48) / (rawSpanX || 1), (276 - 48) / (rawSpanY || 1));
+
+    const { parsed: rotated, avgBondLen } = orientMol2DHorizontally(raw);
+    const rotSpanX = Math.max(...rotated.atoms.map((a) => a.x)) - Math.min(...rotated.atoms.map((a) => a.x));
+    const rotSpanY = Math.max(...rotated.atoms.map((a) => a.y)) - Math.min(...rotated.atoms.map((a) => a.y));
+    const rotScale = Math.min((520 - 48) / (rotSpanX || 1), (276 - 48) / (rotSpanY || 1));
+
+    expect(rotSpanX).toBeGreaterThanOrEqual(rotSpanY);
+    // CoordGen normalizes 2D bond lengths to ~1.0 (default RDKit uses ~1.5).
+    expect(avgBondLen).toBeGreaterThan(0.8);
+    if (rawSpanY > rawSpanX) {
+      expect(rotScale / rawScale).toBeGreaterThan(1.5);
+    }
   }, 15_000);
 });

@@ -394,6 +394,79 @@ export function formatHeteroatomLabel(atom: ParsedAtom, bonds: readonly ParsedBo
   return `${atom.symbol}H${SUBSCRIPT_DIGITS[hCount] ?? String(hCount)}`;
 }
 
+export function orientMol2DHorizontally(
+  parsed: ParsedMol2D,
+): { parsed: ParsedMol2D; avgBondLen: number } {
+  const n = parsed.atoms.length;
+  if (n === 0) return { parsed, avgBondLen: 1.5 };
+
+  let mx = 0;
+  let my = 0;
+  for (const a of parsed.atoms) {
+    mx += a.x;
+    my += a.y;
+  }
+  mx /= n;
+  my /= n;
+
+  let cxx = 0;
+  let cyy = 0;
+  let cxy = 0;
+  for (const a of parsed.atoms) {
+    const dx = a.x - mx;
+    const dy = a.y - my;
+    cxx += dx * dx;
+    cyy += dy * dy;
+    cxy += dx * dy;
+  }
+
+  const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const rotate = (atoms: ParsedAtom[], angle: number): ParsedAtom[] => {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return atoms.map((a) => {
+      const dx = a.x - mx;
+      const dy = a.y - my;
+      return {
+        ...a,
+        x: mx + dx * cos - dy * sin,
+        y: my + dx * sin + dy * cos,
+      };
+    });
+  };
+
+  let rotated = rotate(parsed.atoms, -theta);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const a of rotated) {
+    if (a.x < minX) minX = a.x;
+    if (a.x > maxX) maxX = a.x;
+    if (a.y < minY) minY = a.y;
+    if (a.y > maxY) maxY = a.y;
+  }
+  if (maxY - minY > maxX - minX) {
+    rotated = rotate(parsed.atoms, -theta + Math.PI / 2);
+  }
+
+  let bondLenSum = 0;
+  let bondLenCount = 0;
+  for (const b of parsed.bonds) {
+    const a1 = rotated[b.a1];
+    const a2 = rotated[b.a2];
+    if (!a1 || !a2) continue;
+    const d = Math.hypot(a2.x - a1.x, a2.y - a1.y);
+    if (Number.isFinite(d) && d > 1e-4) {
+      bondLenSum += d;
+      bondLenCount++;
+    }
+  }
+  const avgBondLen = bondLenCount > 0 ? bondLenSum / bondLenCount : 1.5;
+
+  return { parsed: { atoms: rotated, bonds: parsed.bonds }, avgBondLen };
+}
+
 export function findRingCentroidForBond(
   parsed: ParsedMol2D,
   bondIdx: number,
