@@ -842,9 +842,9 @@ export default function AnalogStudioModal({
 
             {highlightAlerts && alertSummary.length > 0 && (
               <div className="flex items-center justify-between gap-2 text-[10.5px] text-status-fail/90 px-0.5">
-                <span className="truncate">
-                  Highlighted alerts: {alertSummary.slice(0, 3).join(' · ')}
-                  {alertSummary.length > 3 ? ` +${alertSummary.length - 3}` : ''}
+                <span className="truncate" title={alertSummary.join('\n')}>
+                  Alerts: {alertSummary.slice(0, 2).join(' · ')}
+                  {alertSummary.length > 2 ? ` +${alertSummary.length - 2} more` : ''}
                 </span>
                 <span className="text-[10px] text-[var(--text2)] shrink-0">Click red atoms to edit</span>
               </div>
@@ -1084,14 +1084,14 @@ export default function AnalogStudioModal({
 
             {/* Live MedChem Signal Badges */}
             {analogMol && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <div className="flex flex-wrap items-center gap-1 text-[9.5px] leading-tight">
                 {medchemSignals?.sim !== null && medchemSignals?.sim !== undefined && (
-                  <span className="px-2 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono">
+                  <span className="px-1.5 py-[2px] rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono whitespace-nowrap">
                     Sim {medchemSignals.sim.toFixed(2)}
                   </span>
                 )}
                 {medchemSignals?.aMpo !== null && medchemSignals?.aMpo !== undefined && (
-                  <span className="px-2 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono">
+                  <span className="px-1.5 py-[2px] rounded bg-[var(--surface2)] border border-[var(--border-10)] text-[var(--text)] font-mono whitespace-nowrap">
                     MPO {Math.round(medchemSignals.aMpo)}
                     {medchemSignals.mpoDelta !== null && Math.abs(medchemSignals.mpoDelta) >= 0.5 && (
                       <span className={medchemSignals.mpoDelta > 0 ? 'text-[var(--status-pass)] ml-1' : 'text-[var(--status-warn)] ml-1'}>
@@ -1100,10 +1100,10 @@ export default function AnalogStudioModal({
                     )}
                   </span>
                 )}
-                <span className={`px-2 py-0.5 rounded ${analogMol.filters.lipinski?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
+                <span className={`px-1.5 py-[2px] rounded whitespace-nowrap ${analogMol.filters.lipinski?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
                   Ro5 {analogMol.filters.lipinski?.pass ? 'pass' : 'fail'}
                 </span>
-                <span className={`px-2 py-0.5 rounded ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
+                <span className={`px-1.5 py-[2px] rounded whitespace-nowrap ${analogMol.filters.veber?.pass ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]' : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'}`}>
                   Veber {analogMol.filters.veber?.pass ? 'pass' : 'fail'}
                 </span>
                 {analogMol.ionState && (() => {
@@ -1117,7 +1117,7 @@ export default function AnalogStudioModal({
                       : 'bg-cyan/15 text-[var(--cyan)]';
                   const tip = `pH 7.4: ${lbl}${typeof analogMol.props.pKaBase === 'number' ? ` · pKa(base) ${analogMol.props.pKaBase.toFixed(1)}` : ''}${typeof analogMol.props.pKaAcid === 'number' ? ` · pKa(acid) ${analogMol.props.pKaAcid.toFixed(1)}` : ''}`;
                   return (
-                    <span className={`px-2 py-0.5 rounded ${tone}`} title={tip}>
+                    <span className={`px-1.5 py-[2px] rounded whitespace-nowrap ${tone}`} title={tip}>
                       {lbl}
                     </span>
                   );
@@ -1125,7 +1125,7 @@ export default function AnalogStudioModal({
                 {alerts !== null && (
                   alerts.length === 0 ? (
                     <span
-                      className="px-2 py-0.5 rounded bg-[var(--status-pass-bg)] text-[var(--status-pass)]"
+                      className="px-1.5 py-[2px] rounded bg-[var(--status-pass-bg)] text-[var(--status-pass)] whitespace-nowrap"
                       title="No PAINS/Brenk/NIH alerts"
                     >
                       Alerts clean
@@ -1135,7 +1135,7 @@ export default function AnalogStudioModal({
                       type="button"
                       aria-pressed={highlightAlerts}
                       onClick={() => setHighlightAlerts((v) => !v)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors ${
+                      className={`inline-flex items-center gap-1 px-1.5 py-[2px] rounded border transition-colors whitespace-nowrap ${
                         highlightAlerts
                           ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)] border-status-fail/40'
                           : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-transparent hover:border-status-warn/40'
@@ -1143,7 +1143,7 @@ export default function AnalogStudioModal({
                       title={`${alertSummary.join('\n')}\nClick to toggle red highlight on structure`}
                     >
                       <span
-                        className="w-1.5 h-1.5 rounded-full"
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{ backgroundColor: highlightAlerts ? 'var(--status-fail)' : 'var(--status-warn)' }}
                       />
                       {alerts.length} alert{alerts.length === 1 ? '' : 's'}
@@ -1155,13 +1155,13 @@ export default function AnalogStudioModal({
 
             {/* Delta Table */}
             <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg overflow-hidden">
-              <table className="w-full text-[11px]">
+              <table className="w-full text-[10.5px]">
                 <thead>
-                  <tr className="border-b border-[var(--border-10)] text-[10px] uppercase tracking-[0.05em] text-[var(--text2)]">
-                    <th className="py-1.5 pl-3 text-left font-medium">Property</th>
-                    <th className="py-1.5 px-2 text-right font-medium">Parent</th>
-                    <th className="py-1.5 px-2 text-right font-medium">Analog</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Δ</th>
+                  <tr className="border-b border-[var(--border-10)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--text2)]">
+                    <th className="py-1 pl-3 text-left font-medium">Property</th>
+                    <th className="py-1 px-2 text-right font-medium">Parent</th>
+                    <th className="py-1 px-2 text-right font-medium">Analog</th>
+                    <th className="py-1 pr-3 text-right font-medium">Δ</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono">
@@ -1178,13 +1178,13 @@ export default function AnalogStudioModal({
                         : null;
                     return (
                       <tr key={row.key} className="border-b border-[var(--border-5)] last:border-b-0">
-                        <td className="py-1 pl-3 font-sans text-[var(--text2)]">{row.label}</td>
-                        <td className="py-1 px-2 text-right text-[var(--text2)]">{pVal !== null ? pVal.toFixed(row.dec) : '-'}</td>
-                        <td className="py-1 px-2 text-right text-[var(--text-heading)]">
+                        <td className="py-[3px] pl-3 font-sans text-[var(--text2)]">{row.label}</td>
+                        <td className="py-[3px] px-2 text-right text-[var(--text2)]">{pVal !== null ? pVal.toFixed(row.dec) : '-'}</td>
+                        <td className="py-[3px] px-2 text-right text-[var(--text-heading)]">
                           {aVal !== null ? aVal.toFixed(row.dec) : '-'}
                         </td>
                         <td
-                          className={`py-1 pr-3 text-right ${
+                          className={`py-[3px] pr-3 text-right ${
                             isBetter === true
                               ? 'text-[var(--status-pass)]'
                               : isBetter === false
