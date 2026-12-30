@@ -1593,9 +1593,7 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
               : 'bg-[#21201E] border-accent-fg/45 ring-1 ring-accent-fg/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(157,184,165,0.20),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
             : isHovered
               ? 'bg-surface2/50 border-[var(--border-10)]'
-              : m.paretoRank === 1
-                ? 'bg-[var(--surface)] border-[var(--border-5)] border-l-2 border-l-status-pass/70 hover:border-[var(--border-10)]'
-                : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-surface2/40'
+              : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-surface2/40'
       }`}
     >
       <div className="flex gap-3">

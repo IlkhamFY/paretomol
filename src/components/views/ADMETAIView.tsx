@@ -59,7 +59,7 @@ import { isStrictOfflineMode } from '../../utils/privacy';
 import { isLoopbackUrl, sanitizeSpreadsheetCell } from '../../utils/security';
 
 type Category = 'all' | 'absorption' | 'distribution' | 'metabolism' | 'excretion' | 'toxicity';
-type ApiStatus = 'idle' | 'checking' | 'connected' | 'error';
+type ApiStatus = 'idle' | 'checking' | 'connected' | 'partial' | 'error';
 
 // ---------------------------------------------------------------------------
 // Radar chart — 8 key ADMET endpoints
@@ -689,6 +689,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   // Separate drawer state so switching to ADMET never auto-opens a blocking drawer.
   const [drawerMolIdx, setDrawerMolIdx] = useState<number | null>(null);
   const [apiStatus, setApiStatus] = useState<ApiStatus>('idle');
+  const [partialLabel, setPartialLabel] = useState<string>('Partial');
   const [tierState, setTierState] = useState<TierState>(getTierState);
   const [showTierModal, setShowTierModal] = useState(false);
   const [backend, setBackend] = useState<AdmetBackendId>(getAdmetBackend);
@@ -758,12 +759,24 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     setApiStatus('checking');
     if (backend === 'hybrid') {
       checkHybridHealth().then(({ pareto, admet }) => {
-        setApiStatus(pareto || admet ? 'connected' : 'error');
+        if (pareto && admet) {
+          setApiStatus('connected');
+          setWarnings([]);
+        } else if (pareto || admet) {
+          setApiStatus('partial');
+          setPartialLabel(admet ? 'ADMET-AI only' : 'ParetoADMET only');
+          setWarnings([
+            admet
+              ? 'ParetoADMET Space unreachable. Showing ADMET-AI predictions.'
+              : 'ADMET-AI Space unreachable. Showing ParetoADMET oral endpoints.',
+          ]);
+        } else {
+          setApiStatus('error');
+          setWarnings([
+            'ParetoADMET and ADMET-AI health checks failed. Check your connection or endpoint configuration.',
+          ]);
+        }
         setTierState(getTierState());
-        const next: string[] = [];
-        if (!pareto) next.push('ParetoADMET health check failed. Hybrid mode will show ADMET-AI values if that service responds.');
-        if (!admet) next.push('ADMET-AI health check failed. Hybrid mode will show ParetoADMET oral endpoints if that service responds.');
-        setWarnings(pareto && admet ? [] : next);
       });
       return;
     }
@@ -802,7 +815,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
     predictions.size > 0 ? molecules.map(m => m.smiles).sort().join('|') : null
   );
   useEffect(() => {
-    if (apiStatus !== 'connected' || molecules.length === 0 || loading) return;
+    if ((apiStatus !== 'connected' && apiStatus !== 'partial') || molecules.length === 0 || loading) return;
     const fingerprint = molecules.map(m => m.smiles).sort().join('|');
     if (predictions.size > 0 && predictedForRef.current === fingerprint) return;
     if (predictedForRef.current === fingerprint) return;
@@ -888,7 +901,20 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         Object.keys(cachePercentiles).length > 0 ? cachePercentiles : undefined,
       );
       onPredictionsReady?.(predMap);
-      setApiStatus('connected'); // mark as connected after successful prediction (e.g. Space woke up)
+      if (backend === 'hybrid') {
+        const hasPareto = sourceRows.some(s => Object.values(s).includes('paretoadmet'));
+        const hasAdmet = sourceRows.some(s => Object.values(s).includes('admet-ai'));
+        if (hasPareto && hasAdmet) {
+          setApiStatus('connected');
+        } else if (hasPareto || hasAdmet) {
+          setApiStatus('partial');
+          setPartialLabel(hasAdmet ? 'ADMET-AI only' : 'ParetoADMET only');
+        } else {
+          setApiStatus('error');
+        }
+      } else {
+        setApiStatus('connected'); // mark as connected after successful prediction (e.g. Space woke up)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -1001,17 +1027,32 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   const selectedMol = drawerMolIdx != null ? molecules[drawerMolIdx] : null;
   const selectedPred = selectedMol ? predictions.get(selectedMol.smiles) : null;
 
+  const modelNote = backend === 'hybrid'
+    ? PARETOADMET_HYBRID_NOTE
+    : backend === 'paretoadmet'
+      ? PARETOADMET_ORAL_NOTE
+      : ADMET_AI_NOTE;
+
   const statusBadge = (
-    <span className="inline-flex items-center gap-1.5 h-8 px-2 rounded-lg text-[11px] font-medium border border-[var(--border-10)] bg-[var(--surface)] whitespace-nowrap">
+    <span
+      className={`inline-flex items-center gap-1.5 h-8 px-2 rounded-lg text-[11px] font-medium border bg-[var(--surface)] whitespace-nowrap ${
+        apiStatus === 'partial'
+          ? 'border-status-warn/35 text-[var(--status-warn)]'
+          : 'border-[var(--border-10)]'
+      }`}
+      title={warnings.length > 0 ? warnings.join(' ') : undefined}
+    >
       <span
         className="w-1.5 h-1.5 rounded-full shrink-0"
         style={{
           backgroundColor:
             apiStatus === 'connected' ? 'var(--status-pass)' :
+            apiStatus === 'partial' ? 'var(--status-warn)' :
             apiStatus === 'error' ? 'var(--status-fail)' : 'var(--text2)',
         }}
       />
       {apiStatus === 'connected' ? 'Connected' :
+       apiStatus === 'partial' ? partialLabel :
        apiStatus === 'checking' ? 'Checking...' :
        apiStatus === 'error' ? (tierState.tier === 'personal' ? 'Space sleeping' : 'Error') : 'Not started'}
       {tierState.tier === 'personal' && (
@@ -1028,7 +1069,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* Unified single-row top bar */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1037,6 +1078,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
             onChange={e => handleBackendChange(e.target.value as AdmetBackendId)}
             className="h-8 box-border px-2 py-0 leading-none bg-[var(--surface)] border border-[var(--border-10)] rounded-lg text-[11.5px] text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             aria-label="ParetoADMET model"
+            title={modelNote}
           >
             <option value="hybrid">ParetoADMET (SOTA)</option>
             <option value="paretoadmet">ParetoADMET (4 oral)</option>
@@ -1085,10 +1127,12 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
         )}
       </div>
 
-      {/* Quiet 1-line model description (no bulky box or internal recipe) */}
-      <p className="text-[11.5px] text-[var(--text2)] leading-snug">
-        {backend === 'hybrid' ? PARETOADMET_HYBRID_NOTE : backend === 'paretoadmet' ? PARETOADMET_ORAL_NOTE : ADMET_AI_NOTE}
-      </p>
+      {/* Quiet 1-line model description when empty or configuring endpoint */}
+      {(predictions.size === 0 || showConfig) && (
+        <p className="text-[11.5px] text-[var(--text2)] leading-snug">
+          {modelNote}
+        </p>
+      )}
 
       {/* Progress bar */}
       {loading && (
@@ -1124,7 +1168,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       )}
 
       {warnings.length > 0 && (
-        <div className="px-3 py-2 bg-[var(--status-warn-bg)] border border-status-warn/30 rounded text-[11px] text-[var(--status-warn)] space-y-1">
+        <div className="px-2.5 py-1.5 bg-[var(--status-warn-bg)] border border-status-warn/30 rounded text-[11px] text-[var(--status-warn)] space-y-0.5">
           {warnings.map(w => <p key={w}>{w}</p>)}
         </div>
       )}
@@ -1153,7 +1197,25 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                         return;
                       }
                       setApiStatus('checking');
-                      checkHybridHealth().then(({ pareto, admet }) => setApiStatus(pareto || admet ? 'connected' : 'error'));
+                      checkHybridHealth().then(({ pareto, admet }) => {
+                        if (pareto && admet) {
+                          setApiStatus('connected');
+                          setWarnings([]);
+                        } else if (pareto || admet) {
+                          setApiStatus('partial');
+                          setPartialLabel(admet ? 'ADMET-AI only' : 'ParetoADMET only');
+                          setWarnings([
+                            admet
+                              ? 'ParetoADMET Space unreachable. Showing ADMET-AI predictions.'
+                              : 'ADMET-AI Space unreachable. Showing ParetoADMET oral endpoints.',
+                          ]);
+                        } else {
+                          setApiStatus('error');
+                          setWarnings([
+                            'ParetoADMET and ADMET-AI health checks failed. Check your connection or endpoint configuration.',
+                          ]);
+                        }
+                      });
                     }}
                     className="h-8 px-3 bg-[var(--accent)] text-white text-[11px] font-medium rounded-md hover:bg-[var(--accent2)] transition-colors"
                   >
@@ -1274,17 +1336,17 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       {/* Main table */}
       {predictions.size > 0 && (
         <div>
-        <div className="flex flex-wrap items-center gap-3 mb-2 text-[10.5px] text-[var(--text2)]">
-          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-pass)]" /> Safe &lt;40%</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-warn)]" /> Moderate 40–70%</span>
-          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-fail)]" /> High &gt;70%</span>
-          <span className="text-text2/60">classification endpoints</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1.5 text-[10.5px] text-[var(--text2)]">
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-pass)]" /> Favorable</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-warn)]" /> Moderate</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full bg-[var(--status-fail)]" /> Liability</span>
+          <span className="text-text2/65">Color follows endpoint direction (e.g. high HIA = favorable, high hERG = liability) · Pxx = DrugBank percentile</span>
         </div>
-        <div className="overflow-auto border border-[var(--border-5)] rounded-lg" style={{ maxWidth: '100%', maxHeight: '62vh' }}>
+        <div className="overflow-auto border border-[var(--border-5)] rounded-lg" style={{ maxWidth: '100%', maxHeight: '68vh' }}>
           <table className="min-w-full border-collapse" style={{ width: 'max-content' }}>
             <thead>
               <tr className="bg-[var(--surface)] sticky top-0 z-20">
-                <th className="sticky left-0 bg-[var(--surface)] z-30 px-3 py-2 text-left text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium border-b border-[var(--border-5)]">
+                <th className="sticky left-0 bg-[var(--surface)] z-30 px-3 py-1.5 text-left text-[10px] uppercase tracking-wider text-[var(--text2)] font-medium border-b border-[var(--border-5)]">
                   Molecule
                 </th>
                 {filteredKeys.map(key => {
@@ -1297,7 +1359,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                   return (
                     <th
                       key={key}
-                      className="sticky top-0 bg-[var(--surface)] px-2 py-2 text-center text-[10px] uppercase tracking-wider font-medium border-b border-[var(--border-5)] whitespace-nowrap"
+                      className="sticky top-0 bg-[var(--surface)] px-2 py-1.5 text-center text-[10px] uppercase tracking-wider font-medium border-b border-[var(--border-5)] whitespace-nowrap"
                       style={{ color: meta ? getAdmetAICategoryColor(meta.category) : 'var(--text2)' }}
                       title={meta?.description}
                     >
@@ -1330,7 +1392,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                       isSelected ? 'bg-accent/10' : 'hover:bg-surface2/60'
                     }`}
                   >
-                    <td className={`sticky left-0 z-10 max-w-[180px] truncate px-3 py-1.5 text-[11px] text-[var(--text)] font-medium border-b border-r border-[var(--border-5)] whitespace-nowrap ${
+                    <td className={`sticky left-0 z-10 max-w-[180px] truncate px-3 py-1 text-[11px] text-[var(--text)] font-medium border-b border-r border-[var(--border-5)] whitespace-nowrap ${
                       selectedMolIdx === idx ? 'bg-[var(--row-selected)]' : 'bg-[var(--bg)] group-hover:bg-[var(--surface2)]'
                     }`} title={mol.name.replace(/_/g, ' ')}>
                       <span className="inline-flex items-center gap-1.5 truncate">
@@ -1348,7 +1410,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                     {filteredKeys.map(key => {
                       const v = pred[key];
                       if (v === undefined) {
-                        return <td key={key} className="px-2 py-1.5 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">--</td>;
+                        return <td key={key} className="px-2 py-1 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">--</td>;
                       }
                       const fmt = formatAdmetAIValue(key, v);
                       const pct = percentiles.get(mol.smiles)?.[key];
@@ -1359,7 +1421,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
                         <td
                           key={key}
                           title={pctInfo ? `DrugBank approved: ${pctInfo.sentence}` : undefined}
-                          className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]"
+                          className="px-2 py-1 text-center text-[11px] font-mono border-b border-[var(--border-5)]"
                           style={{ color: fmt.color }}
                         >
                           <div>{fmt.text}</div>
@@ -1383,7 +1445,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       {/* No predictions yet */}
       {predictions.size === 0 && !loading && (
         <div className="flex flex-col items-center justify-center py-12 gap-3 text-[var(--text2)] text-[13px]">
-          {apiStatus === 'connected' ? (
+          {apiStatus === 'connected' || apiStatus === 'partial' ? (
             <>
               <div className="w-4 h-4 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
               <span>Starting predictions...</span>

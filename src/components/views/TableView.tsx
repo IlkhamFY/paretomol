@@ -127,22 +127,22 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
   const filterCols = Array.from(activeFilters);
 
   const thClass = (key: string) =>
-    `p-3 font-medium cursor-pointer select-none whitespace-nowrap hover:text-[var(--text-heading)] transition-colors ${sort?.key === key ? 'text-[var(--text-heading)]' : ''}`;
+    `px-2.5 py-2 font-medium cursor-pointer select-none whitespace-nowrap hover:text-[var(--text-heading)] transition-colors ${sort?.key === key ? 'text-[var(--text-heading)]' : ''}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Filters & MPO profile row */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] text-[var(--text2)] py-1">Show filters:</span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[11px] text-[var(--text2)] py-1 mr-0.5">Show filters:</span>
           {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => (
             <button
               key={fname}
               onClick={() => toggleFilter(fname)}
-              className={`h-7 px-2.5 text-[11px] rounded-full border transition-colors ${
+              className={`h-[26px] px-2.5 text-[11px] rounded-full border transition-colors ${
                 activeFilters.has(fname)
-                  ? 'bg-[var(--status-pass-bg)] border-status-pass/35 text-[var(--status-pass)]'
-                  : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--accent)]'
+                  ? 'bg-[var(--status-pass-bg)] border-status-pass/30 text-[var(--status-pass)]'
+                  : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--border-20)] hover:text-[var(--text)]'
               }`}
             >
               {(fdef as { label: string }).label}
@@ -171,10 +171,10 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     if (id === 'off' && sort?.key === 'mpo') setSort(null);
                   }}
                   title={id === 'off' ? 'Hide MPO score column' : MPO_PROFILE_META[id].desc}
-                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
-                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                      ? 'bg-accent/25 border-accent-fg/45 text-[var(--text-heading)]'
+                      : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {label}
@@ -186,10 +186,14 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
       </div>
 
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-[var(--border-5)] flex items-start justify-between gap-4 flex-wrap">
+        <div className="px-4 py-3 border-b border-[var(--border-5)] flex items-start justify-between gap-4 flex-wrap">
           <div>
             <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Molecular Properties</h3>
-            <p className="text-[12px] text-[var(--text2)]">Click column headers to sort, again to reverse, third click to clear</p>
+            <p className="text-[12px] text-[var(--text2)]">
+              {customPropNames.length > 0
+                ? `Click column headers to sort · ${customPropNames.length} extra column${customPropNames.length === 1 ? '' : 's'} to the right →`
+                : 'Click column headers to sort, again to reverse, third click to clear'}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             {/* Add computed column button */}
@@ -311,11 +315,31 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
           <table className="min-w-full text-left border-collapse text-[12px]" style={{ width: 'max-content' }}>
             <thead className="sticky top-0 z-20">
               <tr className="bg-[var(--bg)] text-[var(--text2)] border-b border-[var(--border-10)] uppercase tracking-wider">
-                <th className="p-3 font-medium whitespace-nowrap min-w-[180px] max-w-[200px] sticky left-0 top-0 bg-[var(--bg)] z-30 border-r border-[var(--border-5)]">Molecule</th>
-                {(['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => (
-                  <th key={key} className={`${thClass(key)} text-right`} onClick={() => handleSort(key)}>
+                <th className="px-2.5 py-2 font-medium whitespace-nowrap min-w-[136px] max-w-[172px] sticky left-0 top-0 bg-[var(--bg)] z-30 border-r border-[var(--border-5)]">Molecule</th>
+                <th className={thClass('paretoRank')} onClick={() => handleSort('paretoRank')}>
+                  Pareto<SortIndicator active={sort?.key === 'paretoRank'} dir={sort?.dir ?? 1} />
+                </th>
+                {mpoProfile !== 'off' && (
+                  <th
+                    className={thClass('mpo')}
+                    onClick={() => handleSort('mpo')}
+                    title={MPO_PROFILE_META[mpoProfile].desc}
+                  >
+                    MPO<SortIndicator active={sort?.key === 'mpo'} dir={sort?.dir ?? 1} />
+                  </th>
+                )}
+                {(['MW', 'LogP', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds'] as const).map(key => (
+                  <th
+                    key={key}
+                    className={`${thClass(key)} text-right`}
+                    onClick={() => handleSort(key)}
+                    title={key === 'LogS' ? 'ESOL LogS (Delaney 2004, offline estimate, log mol/L)' : undefined}
+                  >
                     {key === 'RotBonds' ? 'RotB' : key}<SortIndicator active={sort?.key === key} dir={sort?.dir ?? 1} />
                   </th>
+                ))}
+                {filterCols.map(fn => (
+                  <th key={fn} className="px-2.5 py-2 font-medium whitespace-nowrap">{(DRUG_FILTERS as Record<string, { label: string }>)[fn]?.label}</th>
                 ))}
                 {customPropNames.map(cp => {
                   const isFormula = formulaColumns?.some(fc => fc.name === cp);
@@ -338,27 +362,12 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     </th>
                   );
                 })}
-                {filterCols.map(fn => (
-                  <th key={fn} className="p-3 font-medium whitespace-nowrap">{(DRUG_FILTERS as Record<string, { label: string }>)[fn]?.label}</th>
-                ))}
-                {mpoProfile !== 'off' && (
-                  <th
-                    className={thClass('mpo')}
-                    onClick={() => handleSort('mpo')}
-                    title={MPO_PROFILE_META[mpoProfile].desc}
-                  >
-                    MPO<SortIndicator active={sort?.key === 'mpo'} dir={sort?.dir ?? 1} />
-                  </th>
-                )}
-                <th className="p-3 font-medium cursor-pointer select-none hover:text-[var(--text-heading)] whitespace-nowrap" onClick={() => handleSort('paretoRank')}>
-                  Pareto<SortIndicator active={sort?.key === 'paretoRank'} dir={sort?.dir ?? 1} />
-                </th>
               </tr>
             </thead>
             <tbody>
               {visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8 + customPropNames.length + filterCols.length + (mpoProfile !== 'off' ? 2 : 1)} className="p-6 text-center text-[var(--text2)] text-[12px]">
+                  <td colSpan={9 + (mpoProfile !== 'off' ? 1 : 0) + filterCols.length + customPropNames.length} className="p-6 text-center text-[var(--text2)] text-[12px]">
                     No molecules match "{nameSearch}"
                   </td>
                 </tr>
@@ -379,7 +388,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     onClick={() => setSelectedMolIdx?.(isSelected ? null : originalIdx)}
                   >
                     <td
-                      className={`p-3 font-medium text-[var(--text-heading)] truncate max-w-[200px] sticky left-0 z-10 border-r border-[var(--border-5)] transition-colors ${
+                      className={`px-2.5 py-2 font-medium text-[var(--text-heading)] truncate max-w-[172px] sticky left-0 z-10 border-r border-[var(--border-5)] transition-colors ${
                         isSelected ? 'bg-[var(--row-selected)]' : isHovered ? 'bg-[var(--surface2)]' : 'bg-[var(--surface)] group-hover:bg-[var(--surface2)]'
                       }`}
                       title={displayName}
@@ -387,51 +396,12 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                       {displayName}
                     </td>
 
-                    {(['MW', 'LogP', 'LogS', 'HBD', 'HBA', 'TPSA', 'RotBonds'] as const).map(key => {
-                      const v = m.props[key];
-                      if (key === 'LogS') {
-                        const cls = typeof v !== 'number'
-                          ? 'text-[var(--text2)]'
-                          : v < -6
-                            ? 'text-[var(--status-fail)]'
-                            : v < -4
-                              ? 'text-[var(--status-warn)]'
-                              : 'text-[var(--text2)]';
-                        return (
-                          <td key={key} className={`p-3 font-mono text-right tabular-nums ${cls}`}>
-                            {typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '-'}
-                          </td>
-                        );
-                      }
-                      const num = v as number;
-                      const propDef = PROPERTIES.find(p => p.key === key);
-                      const isBad = propDef?.lipinski ? num > propDef.lipinski.max : false;
-                      const isInt = key === 'HBD' || key === 'HBA' || key === 'RotBonds';
-                      return (
-                        <td key={key} className={`p-3 font-mono text-right tabular-nums ${isBad ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`}>
-                          {isInt ? Math.round(num) : num.toFixed(1)}
-                        </td>
-                      );
-                    })}
-
-                    {customPropNames.map(cp => (
-                      <td key={cp} className="p-3 font-mono text-right tabular-nums text-selection/85">
-                        {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : '-'}
-                      </td>
-                    ))}
-
-                    {filterCols.map(fn => {
-                      const res = m.filters[fn];
-                      return (
-                        <td key={fn} className="p-3">
-                          {res?.pass ? (
-                            <span className="text-[var(--status-pass)]">pass</span>
-                          ) : (
-                            <span className="text-[var(--status-fail)]">{res?.violations || 1} fail</span>
-                          )}
-                        </td>
-                      );
-                    })}
+                    <td
+                      className={`px-2.5 py-2 font-medium whitespace-nowrap ${m.paretoRank === 1 ? 'text-[var(--status-pass)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--status-fail)]'}`}
+                      title={m.paretoRank === null ? `Not ranked: no value for ${m.missingObjectives?.join(', ')}` : undefined}
+                    >
+                      {m.paretoRank === 1 ? 'yes' : m.paretoRank === null ? 'unranked' : 'no'}
+                    </td>
 
                     {mpoProfile !== 'off' && (() => {
                       const mpo = mpoScores[originalIdx];
@@ -441,7 +411,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                       };
                       return (
                         <td
-                          className="p-2.5 whitespace-nowrap"
+                          className="px-2.5 py-1.5 whitespace-nowrap"
                           onMouseEnter={(e) => openHover(e.currentTarget)}
                           onMouseLeave={() => setMpoHover((prev) => (prev?.idx === originalIdx ? null : prev))}
                           onFocus={(e) => openHover(e.currentTarget)}
@@ -469,18 +439,57 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                               )}
                             </span>
                           ) : (
-                            <span className="text-text2/50 font-mono text-[11px]">—</span>
+                            <span className="text-text2/50 font-mono text-[11px]">-</span>
                           )}
                         </td>
                       );
                     })()}
 
-                    <td
-                      className={`p-3 font-medium ${m.paretoRank === 1 ? 'text-[var(--status-pass)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--status-fail)]'}`}
-                      title={m.paretoRank === null ? `Not ranked: no value for ${m.missingObjectives?.join(', ')}` : undefined}
-                    >
-                      {m.paretoRank === 1 ? 'yes' : m.paretoRank === null ? 'unranked' : 'no'}
-                    </td>
+                    {(['MW', 'LogP', 'LogS', 'TPSA', 'HBD', 'HBA', 'RotBonds'] as const).map(key => {
+                      const v = m.props[key];
+                      if (key === 'LogS') {
+                        const cls = typeof v !== 'number'
+                          ? 'text-[var(--text2)]'
+                          : v < -6
+                            ? 'text-[var(--status-fail)]'
+                            : v < -4
+                              ? 'text-[var(--status-warn)]'
+                              : 'text-[var(--text2)]';
+                        return (
+                          <td key={key} className={`px-2.5 py-2 font-mono text-right tabular-nums ${cls}`}>
+                            {typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '-'}
+                          </td>
+                        );
+                      }
+                      const num = v as number;
+                      const propDef = PROPERTIES.find(p => p.key === key);
+                      const isBad = propDef?.lipinski ? num > propDef.lipinski.max : false;
+                      const isInt = key === 'HBD' || key === 'HBA' || key === 'RotBonds';
+                      return (
+                        <td key={key} className={`px-2.5 py-2 font-mono text-right tabular-nums ${isBad ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`}>
+                          {isInt ? Math.round(num) : num.toFixed(1)}
+                        </td>
+                      );
+                    })}
+
+                    {filterCols.map(fn => {
+                      const res = m.filters[fn];
+                      return (
+                        <td key={fn} className="px-2.5 py-2 whitespace-nowrap">
+                          {res?.pass ? (
+                            <span className="text-[var(--status-pass)]">pass</span>
+                          ) : (
+                            <span className="text-[var(--status-fail)]">{res?.violations || 1} fail</span>
+                          )}
+                        </td>
+                      );
+                    })}
+
+                    {customPropNames.map(cp => (
+                      <td key={cp} className="px-2.5 py-2 font-mono text-right tabular-nums text-selection/85">
+                        {m.customProps[cp] != null ? m.customProps[cp].toFixed(2) : '-'}
+                      </td>
+                    ))}
                   </tr>
                 );
               })}
@@ -540,7 +549,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
         const top = flipUp
           ? Math.max(8, mpoHover.rect.top - estHeight - 6)
           : Math.max(8, Math.min(window.innerHeight - estHeight - 8, mpoHover.rect.bottom + 6));
-        const left = Math.min(window.innerWidth - 268, Math.max(8, mpoHover.rect.left - 180 + mpoHover.rect.width));
+        const left = Math.min(window.innerWidth - 268, Math.max(8, mpoHover.rect.left));
         return createPortal(
           <div
             className="fixed z-[90] w-[260px] p-3 rounded-xl border border-[var(--border-10)] surface-popover pointer-events-none"
