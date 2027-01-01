@@ -83,14 +83,14 @@ test('desktop & mobile sweep has no overflow, white borders, or uncaught errors'
     { label: 'Table', open: async () => { await page.getByRole('button', { name: /^Table$/ }).first().click(); } },
     { label: 'Compare', open: async () => { await page.getByRole('button', { name: /^Compare$/ }).first().click(); } },
     { label: 'ParetoADMET', open: async () => { await page.getByRole('button', { name: /^ParetoADMET$/ }).first().click(); } },
+    { label: 'Target 3D', open: async () => { await page.getByRole('button', { name: /^Target 3D$/ }).first().click(); } },
+    { label: 'Scaffolds', open: async () => { await page.getByRole('button', { name: /^Structure$/ }).first().click(); await page.getByRole('button', { name: /^Scaffolds$/ }).first().click(); } },
+    { label: 'Cliffs', open: async () => { await page.getByRole('button', { name: /^Cliffs$/ }).first().click(); } },
+    { label: 'Similarity', open: async () => { await page.getByRole('button', { name: /^Similarity$/ }).first().click(); } },
     { label: 'MPO', open: async () => { await page.getByRole('button', { name: /^Properties$/ }).first().click(); await page.getByRole('button', { name: /^MPO$/ }).first().click(); } },
     { label: 'Scoring', open: async () => { await page.getByRole('button', { name: /^Scoring$/ }).first().click(); } },
-    { label: 'Parallel', open: async () => { await page.getByRole('button', { name: /^Parallel$/ }).first().click(); } },
     { label: 'Radar', open: async () => { await page.getByRole('button', { name: /^Radar$/ }).first().click(); } },
-    { label: 'Scaffolds', open: async () => { await page.getByRole('button', { name: /^Structure$/ }).first().click(); await page.getByRole('button', { name: /^Scaffolds$/ }).first().click(); } },
-    { label: 'Target 3D', open: async () => { await page.getByRole('button', { name: /^Target 3D$/ }).first().click(); } },
-    { label: 'Similarity', open: async () => { await page.getByRole('button', { name: /^Similarity$/ }).first().click(); } },
-    { label: 'Cliffs', open: async () => { await page.getByRole('button', { name: /^Cliffs$/ }).first().click(); } },
+    { label: 'Parallel', open: async () => { await page.getByRole('button', { name: /^Parallel$/ }).first().click(); } },
     { label: 'Stats', open: async () => { await page.getByRole('button', { name: /^Stats$/ }).first().click(); } },
   ];
 
@@ -160,7 +160,6 @@ test('strict offline mode blocks all external chemistry and AI requests', async 
   await expect(page.getByText(/18\s+molecules loaded/i).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: /^ParetoADMET$/ }).first().click();
   await expect(page.getByText(/Strict offline mode blocks remote ADMET requests/i).first()).toBeVisible();
-  await page.getByRole('button', { name: /^Structure$/ }).first().click();
   await page.getByRole('button', { name: /^Target 3D$/ }).first().click();
   await expect(page.getByText(/Strict offline mode blocks/i).first()).toBeVisible();
   await page.waitForTimeout(800);

@@ -199,7 +199,7 @@ export default function Header({
         </button>
       </div>
 
-      {/* Center: 5 clean borderless workspace tabs (desktop only when data is loaded) */}
+      {/* Center: 6 clean borderless workspace tabs (desktop only when data is loaded) */}
       {moleculeCount > 0 && onSelectTab && (
         <nav
           aria-label="Workspace sections"
@@ -213,7 +213,7 @@ export default function Header({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectTab(lastViewByGroupRef.current[grp.id] ?? grp.defaultView)}
-                className={`relative h-12 px-1.5 lg:px-2.5 xl:px-3 text-[12px] lg:text-[12.5px] xl:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-[var(--text-heading)] ${
+                className={`relative h-12 px-1.5 lg:px-2 xl:px-2.5 text-[12px] lg:text-[12.5px] xl:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-[var(--text-heading)] ${
                   isActive
                     ? 'text-[var(--text-heading)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'

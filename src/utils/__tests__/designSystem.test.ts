@@ -60,7 +60,7 @@ describe('Design system static guards', () => {
   });
 
   it('contains zero banned off-palette hex colors in src/components/', () => {
-    const banned = ['#3b82f6', '#60a5fa', '#f97316', '#a855f7', '#0ea5e9', '#1a2523', '#1d2825', '#06b6d4', '#38bdf8'];
+    const banned = ['#3b82f6', '#60a5fa', '#f97316', '#a855f7', '#0ea5e9', '#1a2523', '#1d2825', '#06b6d4', '#38bdf8', '#b6a9c9', '#c7b899', '#d97777'];
     const re = new RegExp(`(?:${banned.map((h) => h.replace('#', '\\#')).join('|')})(?![0-9a-fA-F])`, 'gi');
     const hits: string[] = [];
     for (const file of componentFiles) {

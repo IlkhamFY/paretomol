@@ -1,7 +1,7 @@
-// Single registry for the fifteen analysis views.
+// Single registry for the sixteen analysis views.
 // Top bar, command palette, keyboard shortcuts and the URL all read this same list.
 
-export type ViewGroupId = 'explore' | 'admet' | 'properties' | 'structure' | 'stats';
+export type ViewGroupId = 'explore' | 'admet' | 'target' | 'structure' | 'properties' | 'stats';
 
 export interface ViewDef {
   id: string;
@@ -14,28 +14,35 @@ export interface ViewDef {
 export const VIEW_GROUPS: { id: ViewGroupId; label: string; defaultView: string }[] = [
   { id: 'explore', label: 'Explore', defaultView: 'pareto' },
   { id: 'admet', label: 'ParetoADMET', defaultView: 'admet-ai' },
-  { id: 'properties', label: 'Properties', defaultView: 'mpo' },
+  { id: 'target', label: 'Target 3D', defaultView: 'target' },
   { id: 'structure', label: 'Structure', defaultView: 'scaffolds' },
+  { id: 'properties', label: 'Properties', defaultView: 'mpo' },
   { id: 'stats', label: 'Stats', defaultView: 'statistics' },
 ];
 
-/** Canonical view order (used by number keys and URL resolution). */
+/** Canonical view order (sub-tabs within each group appear in this order). */
 export const VIEWS: ViewDef[] = [
+  // Explore
   { id: 'pareto', label: 'Pareto', group: 'explore', hint: 'Trade-off scatter plots and the non-dominated front' },
+  { id: 'table', label: 'Table', group: 'explore', hint: 'Every descriptor, sortable, with formula columns' },
+  { id: 'compare', label: 'Compare', group: 'explore', hint: 'Two molecules side by side' },
+  // ParetoADMET
   { id: 'admet-ai', label: 'ParetoADMET', group: 'admet', hint: 'Fine-tuned oral endpoints, with ADMET-AI filling the remaining panel in hybrid mode' },
   { id: 'egg', label: 'BOILED-Egg', group: 'admet', hint: 'Passive gut absorption and brain penetration' },
-  { id: 'table', label: 'Table', group: 'explore', hint: 'Every descriptor, sortable, with formula columns' },
   { id: 'makeability', label: 'Make-ability', group: 'admet', hint: 'Synthetic difficulty, vendors and make-or-buy' },
-  { id: 'radar', label: 'Radar', group: 'properties', hint: 'Normalised property profile per molecule' },
+  // Target 3D
+  { id: 'target', label: 'Target 3D', group: 'target', hint: 'Protein binding pocket, 3D contacts, conformer overlay, and Boltz-2 / AF3 bridge' },
+  // Structure
   { id: 'scaffolds', label: 'Scaffolds', group: 'structure', hint: 'Bemis-Murcko cores and their front share' },
-  { id: 'target', label: 'Target 3D', group: 'structure', hint: 'Protein binding pocket, 3D contacts, conformer overlay, and Boltz-2 / AF3 bridge' },
-  { id: 'chemspace', label: 'Chem Space', group: 'structure', hint: 'UMAP, PCA or t-SNE over Morgan fingerprints' },
-  { id: 'scoring', label: 'Scoring', group: 'properties', hint: 'Weighted Chebyshev ranking against a property profile' },
-  { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Geometric-mean desirability score' },
   { id: 'cliffs', label: 'Cliffs', group: 'structure', hint: 'Similar pairs with large property gaps' },
-  { id: 'compare', label: 'Compare', group: 'explore', hint: 'Two molecules side by side' },
-  { id: 'parallel', label: 'Parallel', group: 'properties', hint: 'Parallel coordinates with per-axis brushing' },
+  { id: 'chemspace', label: 'Chem Space', group: 'structure', hint: 'UMAP, PCA or t-SNE over Morgan fingerprints' },
   { id: 'similarity', label: 'Similarity', group: 'structure', hint: 'Pairwise Tanimoto heat map' },
+  // Properties
+  { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Geometric-mean desirability score' },
+  { id: 'scoring', label: 'Scoring', group: 'properties', hint: 'Weighted Chebyshev ranking against a property profile' },
+  { id: 'radar', label: 'Radar', group: 'properties', hint: 'Normalised property profile per molecule' },
+  { id: 'parallel', label: 'Parallel', group: 'properties', hint: 'Parallel coordinates with per-axis brushing' },
+  // Stats
   { id: 'statistics', label: 'Statistics', group: 'stats', hint: 'Distributions, box plots and correlations' },
 ];
 

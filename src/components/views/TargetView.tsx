@@ -79,14 +79,39 @@ const PRESETS: PresetDef[] = [
 const INTERACTION_STYLE: Record<InteractionType, { label: string; color: string; short: string }> = {
   covalent: { label: 'Covalent', color: '#E5B96F', short: 'Cov' },
   hbond: { label: 'H-bond', color: '#4ADE80', short: 'HB' },
-  salt_bridge: { label: 'Salt bridge', color: '#7BA8B8', short: 'Salt' },
+  salt_bridge: { label: 'Salt bridge', color: '#9DB8A5', short: 'Salt' },
   water_bridge: { label: 'Water bridge', color: '#7BA8B8', short: 'H2O' },
-  halogen: { label: 'Halogen', color: '#B6A9C9', short: 'Hal' },
-  pi_stack: { label: 'π-stack', color: '#C7B899', short: 'π' },
-  cation_pi: { label: 'Cation-π', color: '#C7B899', short: 'Cat-π' },
-  hydrophobic: { label: 'Hydrophobic', color: '#8B857F', short: 'Hyd' },
+  halogen: { label: 'Halogen', color: '#C489A4', short: 'Hal' },
+  pi_stack: { label: 'π-stack', color: '#9DB8A5', short: 'π' },
+  cation_pi: { label: 'Cation-π', color: '#9DB8A5', short: 'Cat-π' },
+  hydrophobic: { label: 'Hydrophobic', color: '#9C9893', short: 'Hyd' },
   clash: { label: 'Clash', color: '#E07070', short: 'Clash' },
 };
+
+function buildElemMap(carbonColor: string): Record<string, string> {
+  return {
+    C: carbonColor,
+    N: '#7BA8B8',
+    O: '#E07070',
+    S: '#E5B96F',
+    P: '#E5B96F',
+    F: '#4ADE80',
+    Cl: '#4ADE80',
+    CL: '#4ADE80',
+    Br: '#C489A4',
+    BR: '#C489A4',
+    I: '#C489A4',
+    H: '#9C9893',
+  };
+}
+
+function plddtColor(atom: { b?: number }): string {
+  const b = atom.b ?? 0;
+  if (b >= 90) return '#4ADE80';
+  if (b >= 70) return '#9DB8A5';
+  if (b >= 50) return '#E5B96F';
+  return '#E07070';
+}
 
 const INTERACTION_ORDER: InteractionType[] = [
   'covalent',
@@ -313,7 +338,7 @@ const ProjectedLabelsOverlay = React.memo(function ProjectedLabelsOverlay({
                   y1={placed.anchorY}
                   x2={placed.x}
                   y2={placed.y}
-                  stroke={isHighlighted ? 'rgba(92,184,174,0.55)' : 'rgba(255,255,255,0.22)'}
+                  stroke={isHighlighted ? 'rgba(157,184,165,0.65)' : 'rgba(255,255,255,0.22)'}
                   strokeWidth={isHighlighted ? 1.25 : 1}
                 />
               )}
@@ -348,7 +373,7 @@ const ProjectedLabelsOverlay = React.memo(function ProjectedLabelsOverlay({
             }}
             className={`absolute pointer-events-auto bg-bg/85 backdrop-blur-sm border rounded-md px-1.5 py-0.5 text-[10px] font-mono tabular-nums inline-flex items-center gap-1 shadow-sm transition-opacity cursor-pointer select-none whitespace-nowrap leading-none ${
               isHighlighted
-                ? 'border-selection bg-[var(--surface2)] text-[var(--text-heading)] z-20'
+                ? 'border-accent-fg/70 bg-[var(--surface2)] text-[var(--text-heading)] z-20'
                 : 'border-[var(--border-10)] text-[var(--text-heading)] z-10'
             } ${isDimmed ? 'opacity-35' : 'opacity-100'}`}
           >
@@ -460,8 +485,8 @@ function RadialPocketMap({
   const rx = 128;
   const ry = 84;
   const activeKey = hoveredResKey ?? focusedResKey;
-  const hubColor = isOverlay ? '#E5B96F' : '#5CB8AE';
-  const hubStroke = isOverlay ? 'rgba(229,185,111,0.5)' : 'rgba(92,184,174,0.45)';
+  const hubColor = isOverlay ? '#E5B96F' : '#9DB8A5';
+  const hubStroke = isOverlay ? 'rgba(229,185,111,0.5)' : 'rgba(157,184,165,0.45)';
   const displayLigand = ligandName.length > 10 ? `${ligandName.slice(0, 9)}…` : ligandName;
 
   return (
@@ -574,7 +599,7 @@ function RadialPocketMap({
           const pillW = Math.max(58, Math.round(textLen * 5.7 + 20));
           const pillH = 22;
           const borderStroke = isHighlighted
-            ? 'var(--selection)'
+            ? 'var(--accent-fg)'
             : node.type === 'clash'
               ? 'rgba(224,112,112,0.55)'
               : 'var(--border-10)';
@@ -1051,7 +1076,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
           { hetflag: false },
           {
             cartoon: {
-              colorscheme: { prop: 'b', gradient: 'roygb', min: 50, max: 95 },
+              colorfunc: plddtColor,
               opacity: 1,
             },
           },
@@ -1059,7 +1084,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
       } else {
         viewer.setStyle(
           { hetflag: false },
-          { cartoon: { color: '#57534E', opacity: 1 } },
+          { cartoon: { color: '#4D4A45', opacity: 1 } },
         );
       }
 
@@ -1080,7 +1105,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
               hetflag: true,
             })),
           },
-          { sphere: { radius: 0.34, color: '#D97777' } },
+          { sphere: { radius: 0.34, color: '#7BA8B8' } },
         );
       }
       if (activeSet?.activeMetals?.length) {
@@ -1094,7 +1119,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
               hetflag: true,
             })),
           },
-          { sphere: { radius: 0.55, color: '#B6A9C9' } },
+          { sphere: { radius: 0.55, color: '#9DB8A5' } },
         );
       }
 
@@ -1107,41 +1132,26 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
         };
         if (overlayResult) {
           viewer.setStyle(ligSel, {
-            stick: { radius: 0.11, color: '#5CB8AE', opacity: 0.42 },
+            stick: { radius: 0.11, color: '#9C9893', opacity: 0.38 },
           });
         } else {
-          viewer.setStyle(
-            { ...ligSel, not: { elem: 'C' } },
-            {
-              stick: { radius: 0.18, colorscheme: 'Jmol' },
-              sphere: { scale: 0.2, colorscheme: 'Jmol' },
-            },
-          );
-          viewer.setStyle(
-            { ...ligSel, elem: 'C' },
-            {
-              stick: { radius: 0.18, color: '#5CB8AE' },
-              sphere: { scale: 0.2, color: '#5CB8AE' },
-            },
-          );
+          const ligScheme = { prop: 'elem', map: buildElemMap('#D4D2CE') };
+          viewer.setStyle(ligSel, {
+            stick: { radius: 0.18, colorscheme: ligScheme },
+            sphere: { scale: 0.2, colorscheme: ligScheme },
+          });
         }
       }
 
       if (overlayResult) {
+        const overlayScheme = { prop: 'elem', map: buildElemMap('#E5B96F') };
         viewer.addModel(overlayResult.result.transformedSdf, 'sdf');
         viewer.setStyle({ model: -1, elem: 'H' }, { hidden: true });
         viewer.setStyle(
-          { model: -1, not: { elem: ['C', 'H'] } },
+          { model: -1, not: { elem: 'H' } },
           {
-            stick: { radius: 0.19, colorscheme: 'Jmol' },
-            sphere: { scale: 0.21, colorscheme: 'Jmol' },
-          },
-        );
-        viewer.setStyle(
-          { model: -1, elem: 'C' },
-          {
-            stick: { radius: 0.19, color: '#E5B96F' },
-            sphere: { scale: 0.21, color: '#E5B96F' },
+            stick: { radius: 0.19, colorscheme: overlayScheme },
+            sphere: { scale: 0.21, colorscheme: overlayScheme },
           },
         );
       }
@@ -1151,14 +1161,8 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
           or: activeSet.residues.map((r) => ({ chain: r.chain, resi: r.resSeq, hetflag: false })),
         };
         viewer.addStyle?.(pocketSel, {
-          stick: { radius: 0.09, colorscheme: 'Jmol' },
+          stick: { radius: 0.09, colorscheme: { prop: 'elem', map: buildElemMap('#9C9893') } },
         });
-        viewer.addStyle?.(
-          {
-            and: [pocketSel, { elem: 'C' }],
-          },
-          { stick: { radius: 0.09, color: '#8A857E' } },
-        );
 
         viewer.setHoverDuration?.(120);
         viewer.setHoverable?.(
@@ -1184,7 +1188,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
             const surfType = mol3d.SurfaceType?.SES ?? 4;
             viewer.addSurface?.(
               surfType,
-              { opacity: 0.40, color: '#D6D3CE' },
+              { opacity: 0.38, color: '#D4D2CE' },
               pocketSel,
               { hetflag: false },
             );
@@ -1608,7 +1612,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
         <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden flex flex-col min-w-0">
           <div className="h-[44px] px-3 border-b border-[var(--border-5)] flex items-center justify-between gap-2 flex-nowrap shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <Box size={14} className="text-[var(--selection)] shrink-0" />
+              <Box size={14} className="text-[var(--accent-fg)] shrink-0" />
               {metadata ? (
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="px-1.5 py-0.5 rounded bg-[var(--surface2)] border border-[var(--border-10)] font-mono text-[10.5px] font-medium text-[var(--text-heading)] shrink-0">
@@ -1732,7 +1736,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
 
             {!structure && !loading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3">
-                <FlaskConical size={26} className="text-[var(--selection)] opacity-75" />
+                <FlaskConical size={26} className="text-[var(--accent-fg)] opacity-75" />
                 <div className="space-y-1 max-w-sm">
                   <div className="text-[14px] font-medium text-[var(--text-heading)]">Inspect a protein binding pocket in 3D</div>
                   <p className="text-[12px] text-[var(--text2)] leading-relaxed">
@@ -1841,10 +1845,10 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    overlayResult ? 'bg-[var(--yellow)]' : 'bg-[var(--selection)]'
+                    overlayResult ? 'bg-[var(--yellow)]' : 'bg-[var(--accent-fg)]'
                   }`}
                 />
-                <span className={`truncate ${overlayResult ? 'text-[var(--yellow)]' : 'text-[var(--selection)]'}`}>
+                <span className={`truncate ${overlayResult ? 'text-[var(--yellow)]' : 'text-[var(--accent-fg)]'}`}>
                   {overlayResult
                     ? `${overlayResult.molName.replace(/_/g, ' ')} · overlay`
                     : `${activeLigand?.resName} · ref`}
@@ -1893,7 +1897,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
                         <button
                           type="button"
                           onClick={() => setEnabledTypes(new Set(INTERACTION_ORDER))}
-                          className="h-6 px-2 rounded-md text-[10px] font-mono text-[var(--selection)] hover:bg-surface2/60 transition-colors"
+                          className="h-6 px-2 rounded-md text-[10px] font-mono text-[var(--accent-fg)] hover:bg-surface2/60 transition-colors"
                         >
                           All
                         </button>
@@ -1902,7 +1906,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
                         <button
                           type="button"
                           onClick={handleResetCamera}
-                          className="ml-auto inline-flex items-center gap-1 h-6 px-2 rounded-md bg-[var(--surface2)] border border-selection/40 text-[10px] font-mono text-[var(--text-heading)] hover:border-selection transition-colors"
+                          className="ml-auto inline-flex items-center gap-1 h-6 px-2 rounded-md bg-[var(--surface2)] border border-accent-fg/45 text-[10px] font-mono text-[var(--text-heading)] hover:border-accent-fg/70 transition-colors"
                           title="Reset focus and camera"
                         >
                           Focused: {focusedResLabel}
@@ -2261,7 +2265,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
                         <div key={row.id} className="p-2 rounded-lg bg-[var(--bg)] border border-[var(--border-5)] space-y-1.5">
                           <div className="flex items-center justify-between gap-2 text-[10.5px]">
                             <span className="font-mono text-[var(--text-heading)] truncate">{row.filename}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-[var(--surface2)] text-[var(--selection)] font-mono shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--surface2)] text-[var(--accent-fg)] font-mono shrink-0">
                               {row.parsed.sourceEngine}
                             </span>
                           </div>
