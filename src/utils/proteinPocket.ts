@@ -57,8 +57,10 @@ export type InteractionType =
   | 'covalent'
   | 'hbond'
   | 'salt_bridge'
+  | 'water_bridge'
   | 'halogen'
   | 'pi_stack'
+  | 'cation_pi'
   | 'hydrophobic'
   | 'clash';
 
@@ -74,6 +76,7 @@ export interface PocketInteraction {
   distance: number;
   pPos: [number, number, number];
   lPos: [number, number, number];
+  bridgePos?: [number, number, number];
   detail: string;
 }
 
@@ -96,6 +99,28 @@ export interface PocketAnalysis {
   boxSize: [number, number, number];
   pocketPLDDT: number | null;
   polarFraction: number;
+  bridgingWaters: AtomRecord[];
+  activeMetals: AtomRecord[];
+}
+
+export interface ProjectedLabelInput {
+  id: string;
+  anchorX: number;
+  anchorY: number;
+  width: number;
+  height: number;
+  priority: number;
+}
+
+export interface PlacedLabel {
+  id: string;
+  anchorX: number;
+  anchorY: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  displaced: boolean;
 }
 
 export interface OverlayAtom {
@@ -195,8 +220,71 @@ const HYDROPHOBIC_RESIDUES = new Set([
 const BACKBONE_ATOMS = new Set(['N', 'CA', 'C', 'O', 'OXT']);
 const POLAR_PROTEIN_ELEMENTS = new Set(['N', 'O', 'S']);
 const POLAR_LIGAND_ELEMENTS = new Set(['N', 'O', 'F', 'S']);
+const BRIDGE_POLAR_ELEMENTS = new Set(['N', 'O', 'S']);
 const HALOGEN_ELEMENTS = new Set(['CL', 'BR', 'I']);
 const HYDROPHOBIC_LIGAND_ELEMENTS = new Set(['C', 'CL', 'BR', 'I', 'F']);
+const WATER_RES_NAMES = new Set(['HOH', 'WAT', 'DOD', 'H2O', 'TIP']);
+const METAL_ELEMENTS = new Set(['ZN', 'MG', 'MN', 'FE', 'CA', 'CU', 'NI', 'CO']);
+
+const ACCEPTOR_ONLY_SIDECHAIN_ATOMS: Record<string, Set<string>> = {
+  ASP: new Set(['OD1', 'OD2']),
+  GLU: new Set(['OE1', 'OE2']),
+  ASN: new Set(['OD1']),
+  GLN: new Set(['OE1']),
+};
+
+const HBOND_DONOR_SIDECHAIN_ATOMS: Record<string, Set<string>> = {
+  SER: new Set(['OG']),
+  THR: new Set(['OG1']),
+  TYR: new Set(['OH']),
+  LYS: new Set(['NZ']),
+  ARG: new Set(['NE', 'NH1', 'NH2']),
+  ASN: new Set(['ND2']),
+  GLN: new Set(['NE2']),
+  TRP: new Set(['NE1']),
+  HIS: new Set(['ND1', 'NE2']),
+};
+
+function isProteinAcceptorOnly(p: AtomRecord): boolean {
+  if (p.name === 'O') return true;
+  return ACCEPTOR_ONLY_SIDECHAIN_ATOMS[p.resName]?.has(p.name) ?? false;
+}
+
+function isProteinHBondDonor(p: AtomRecord): boolean {
+  if (p.name === 'N') return true;
+  return HBOND_DONOR_SIDECHAIN_ATOMS[p.resName]?.has(p.name) ?? false;
+}
+
+function angleDegAtVertex(
+  vertex: [number, number, number],
+  a: [number, number, number],
+  b: [number, number, number],
+): number {
+  const ux = a[0] - vertex[0];
+  const uy = a[1] - vertex[1];
+  const uz = a[2] - vertex[2];
+  const vx = b[0] - vertex[0];
+  const vy = b[1] - vertex[1];
+  const vz = b[2] - vertex[2];
+  const uLen = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  const vLen = Math.sqrt(vx * vx + vy * vy + vz * vz);
+  if (uLen < 1e-6 || vLen < 1e-6) return 0;
+  const cosTheta = Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / (uLen * vLen)));
+  return (Math.acos(cosTheta) * 180) / Math.PI;
+}
+
+function lateralOffset(
+  origin: [number, number, number],
+  target: [number, number, number],
+  normal: [number, number, number],
+  dist: number,
+): number {
+  const vx = target[0] - origin[0];
+  const vy = target[1] - origin[1];
+  const vz = target[2] - origin[2];
+  const proj = vx * normal[0] + vy * normal[1] + vz * normal[2];
+  return Math.sqrt(Math.max(0, dist * dist - proj * proj));
+}
 
 const PDB_ID_RE = /^[A-Za-z0-9]{4}$/;
 const UNIPROT_ID_RE = /^[A-Za-z0-9_-]{4,16}$/;
@@ -586,8 +674,10 @@ function emptyCounts(): Record<InteractionType, number> {
     covalent: 0,
     hbond: 0,
     salt_bridge: 0,
+    water_bridge: 0,
     halogen: 0,
     pi_stack: 0,
+    cation_pi: 0,
     hydrophobic: 0,
     clash: 0,
   };
@@ -608,6 +698,8 @@ export function analyzePocket(
       boxSize: [16, 16, 16],
       pocketPLDDT: null,
       polarFraction: 0,
+      bridgingWaters: [],
+      activeMetals: [],
     };
   }
 
@@ -633,6 +725,40 @@ export function analyzePocket(
     Number(Math.max(16, maxY - minY + pad * 2).toFixed(1)),
     Number(Math.max(16, maxZ - minZ + pad * 2).toFixed(1)),
   ];
+
+  // Build ligand covalent neighbor stats (<= 1.65 Å) and bonded carbons for halogens (<= 2.2 Å).
+  const ligAcceptorOnly: boolean[] = new Array<boolean>(heavyLigand.length).fill(false);
+  const ligBondedCarbon: Array<OverlayAtom | null> = new Array<OverlayAtom | null>(heavyLigand.length).fill(null);
+  const ligBondedCarbonDist: number[] = new Array<number>(heavyLigand.length).fill(Infinity);
+  const ligNeighborCount: number[] = new Array<number>(heavyLigand.length).fill(0);
+  const ligMinNeighborDist: number[] = new Array<number>(heavyLigand.length).fill(Infinity);
+
+  for (let i = 0; i < heavyLigand.length; i++) {
+    const a = heavyLigand[i];
+    for (let j = i + 1; j < heavyLigand.length; j++) {
+      const b = heavyLigand[j];
+      const d = Math.sqrt(distSq(a.x, a.y, a.z, b.x, b.y, b.z));
+      if (d <= 1.65) {
+        ligNeighborCount[i]++;
+        ligNeighborCount[j]++;
+        if (d < ligMinNeighborDist[i]) ligMinNeighborDist[i] = d;
+        if (d < ligMinNeighborDist[j]) ligMinNeighborDist[j] = d;
+      }
+      if (d <= 2.2) {
+        if (HALOGEN_ELEMENTS.has(a.element) && b.element === 'C' && d < ligBondedCarbonDist[i]) {
+          ligBondedCarbon[i] = b;
+          ligBondedCarbonDist[i] = d;
+        }
+        if (HALOGEN_ELEMENTS.has(b.element) && a.element === 'C' && d < ligBondedCarbonDist[j]) {
+          ligBondedCarbon[j] = a;
+          ligBondedCarbonDist[j] = d;
+        }
+      }
+    }
+    if (a.element === 'O') {
+      ligAcceptorOnly[i] = ligNeighborCount[i] >= 2 || (ligNeighborCount[i] === 1 && ligMinNeighborDist[i] < 1.29);
+    }
+  }
 
   const expand = Math.max(pocketCutoff, 5.8);
   const nearAtoms = structure.proteinAtoms.filter(
@@ -666,7 +792,8 @@ export function analyzePocket(
     else pocketAtomByRes.set(rKey, [p]);
 
     let minD = Infinity;
-    for (const l of heavyLigand) {
+    for (let li = 0; li < heavyLigand.length; li++) {
+      const l = heavyLigand[li];
       const d = Math.sqrt(distSq(p.x, p.y, p.z, l.x, l.y, l.z));
       if (d < minD) minD = d;
 
@@ -722,7 +849,8 @@ export function analyzePocket(
 
       const isCat = CATIONIC_SIDECHAIN_ATOMS[p.resName]?.has(p.name) ?? false;
       const isAn = ANIONIC_SIDECHAIN_ATOMS[p.resName]?.has(p.name) ?? false;
-      if ((isCat && l.element === 'O' && d <= 4.0) || (isAn && l.element === 'N' && d <= 4.0)) {
+      const isSaltBridge = (isCat && l.element === 'O' && d <= 4.0) || (isAn && l.element === 'N' && d <= 4.0);
+      if (isSaltBridge) {
         const key = `salt:${rKey}:${p.name}:${l.name}`;
         if (!seenPairKey.has(key)) {
           seenPairKey.add(key);
@@ -744,48 +872,63 @@ export function analyzePocket(
         }
       }
 
-      if (d >= 2.3 && d <= 3.5 && POLAR_PROTEIN_ELEMENTS.has(p.element) && POLAR_LIGAND_ELEMENTS.has(l.element)) {
-        const key = `hb:${rKey}:${p.name}:${l.name}`;
-        if (!seenPairKey.has(key)) {
-          seenPairKey.add(key);
-          const isBackbone = p.name === 'N' || p.name === 'O';
-          interactions.push({
-            id: key,
-            type: 'hbond',
-            chain: p.chain,
-            resName: p.resName,
-            resSeq: p.resSeq,
-            residueLabel: label,
-            proteinAtom: p.name,
-            ligandAtom: l.name,
-            distance: Number(d.toFixed(2)),
-            pPos,
-            lPos,
-            detail: isBackbone ? 'Backbone' : 'Sidechain',
-          });
-          ensureRes(p).interactions.add('hbond');
+      if (
+        !isSaltBridge &&
+        d >= 2.3 &&
+        d <= 3.5 &&
+        POLAR_PROTEIN_ELEMENTS.has(p.element) &&
+        POLAR_LIGAND_ELEMENTS.has(l.element)
+      ) {
+        const bothAcceptorOnly = isProteinAcceptorOnly(p) && ligAcceptorOnly[li];
+        const invalidFluorine = l.element === 'F' && !isProteinHBondDonor(p);
+        if (!bothAcceptorOnly && !invalidFluorine) {
+          const key = `hb:${rKey}:${p.name}:${l.name}`;
+          if (!seenPairKey.has(key)) {
+            seenPairKey.add(key);
+            const isBackbone = p.name === 'N' || p.name === 'O';
+            interactions.push({
+              id: key,
+              type: 'hbond',
+              chain: p.chain,
+              resName: p.resName,
+              resSeq: p.resSeq,
+              residueLabel: label,
+              proteinAtom: p.name,
+              ligandAtom: l.name,
+              distance: Number(d.toFixed(2)),
+              pPos,
+              lPos,
+              detail: isBackbone ? 'Backbone' : 'Sidechain',
+            });
+            ensureRes(p).interactions.add('hbond');
+          }
         }
       }
 
-      if (d <= 3.7 && HALOGEN_ELEMENTS.has(l.element) && POLAR_PROTEIN_ELEMENTS.has(p.element)) {
-        const key = `hal:${rKey}:${p.name}:${l.name}`;
-        if (!seenPairKey.has(key)) {
-          seenPairKey.add(key);
-          interactions.push({
-            id: key,
-            type: 'halogen',
-            chain: p.chain,
-            resName: p.resName,
-            resSeq: p.resSeq,
-            residueLabel: label,
-            proteinAtom: p.name,
-            ligandAtom: l.name,
-            distance: Number(d.toFixed(2)),
-            pPos,
-            lPos,
-            detail: `${l.element} bond`,
-          });
-          ensureRes(p).interactions.add('halogen');
+      if (d <= 4.0 && HALOGEN_ELEMENTS.has(l.element) && POLAR_PROTEIN_ELEMENTS.has(p.element)) {
+        const bondedC = ligBondedCarbon[li];
+        const sigmaHoleOk =
+          !bondedC || angleDegAtVertex(lPos, [bondedC.x, bondedC.y, bondedC.z], pPos) >= 130;
+        if (sigmaHoleOk) {
+          const key = `hal:${rKey}:${p.name}:${l.name}`;
+          if (!seenPairKey.has(key)) {
+            seenPairKey.add(key);
+            interactions.push({
+              id: key,
+              type: 'halogen',
+              chain: p.chain,
+              resName: p.resName,
+              resSeq: p.resSeq,
+              residueLabel: label,
+              proteinAtom: p.name,
+              ligandAtom: l.name,
+              distance: Number(d.toFixed(2)),
+              pPos,
+              lPos,
+              detail: `${l.element} bond`,
+            });
+            ensureRes(p).interactions.add('halogen');
+          }
         }
       }
 
@@ -838,44 +981,172 @@ export function analyzePocket(
 
   const ligandRings = detectLigandRings(heavyLigand);
   if (ligandRings.length > 0) {
+    const bestCationPi = new Map<string, PocketInteraction>();
     for (const [rKey, atoms] of pocketAtomByRes.entries()) {
       const first = atoms[0];
       const ringSet = AROMATIC_RES_ATOMS[first.resName];
-      if (!ringSet) continue;
-      const ringAtoms = atoms.filter((a) => ringSet.has(a.name));
-      if (ringAtoms.length < 5) continue;
-      const pCentroid = meanPoint(ringAtoms);
-      const pNormal = fitPlaneNormal(
-        ringAtoms.map((a) => [a.x, a.y, a.z]),
-        pCentroid,
-      );
-      if (!pNormal) continue;
-      for (const lRing of ligandRings) {
-        const d = dist3(pCentroid, lRing.centroid);
-        if (d > 5.5) continue;
-        const dot = Math.abs(
-          pNormal[0] * lRing.normal[0] + pNormal[1] * lRing.normal[1] + pNormal[2] * lRing.normal[2],
-        );
-        const angleDeg = (Math.acos(Math.min(1, dot)) * 180) / Math.PI;
-        const geometry = angleDeg < 35 ? 'Parallel' : angleDeg > 55 ? 'T-shaped' : 'Tilted';
-        interactions.push({
-          id: `pi:${rKey}:${lRing.label}`,
-          type: 'pi_stack',
-          chain: first.chain,
-          resName: first.resName,
-          resSeq: first.resSeq,
-          residueLabel: `${first.resName}${first.resSeq}`,
-          proteinAtom: 'ring',
-          ligandAtom: lRing.label,
-          distance: Number(d.toFixed(2)),
-          pPos: pCentroid,
-          lPos: lRing.centroid,
-          detail: geometry,
-        });
-        ensureRes(first).interactions.add('pi_stack');
-        break;
+      if (ringSet) {
+        const ringAtoms = atoms.filter((a) => ringSet.has(a.name));
+        if (ringAtoms.length >= 5) {
+          const pCentroid = meanPoint(ringAtoms);
+          const pNormal = fitPlaneNormal(
+            ringAtoms.map((a) => [a.x, a.y, a.z]),
+            pCentroid,
+          );
+          if (pNormal) {
+            for (const lRing of ligandRings) {
+              const d = dist3(pCentroid, lRing.centroid);
+              if (d > 5.5) continue;
+              if (lateralOffset(pCentroid, lRing.centroid, pNormal, d) > 2.2) continue;
+              const dot = Math.abs(
+                pNormal[0] * lRing.normal[0] + pNormal[1] * lRing.normal[1] + pNormal[2] * lRing.normal[2],
+              );
+              const angleDeg = (Math.acos(Math.min(1, dot)) * 180) / Math.PI;
+              const geometry = angleDeg < 35 ? 'Parallel' : angleDeg > 55 ? 'T-shaped' : 'Tilted';
+              interactions.push({
+                id: `pi:${rKey}:${lRing.label}`,
+                type: 'pi_stack',
+                chain: first.chain,
+                resName: first.resName,
+                resSeq: first.resSeq,
+                residueLabel: `${first.resName}${first.resSeq}`,
+                proteinAtom: 'ring',
+                ligandAtom: lRing.label,
+                distance: Number(d.toFixed(2)),
+                pPos: pCentroid,
+                lPos: lRing.centroid,
+                detail: geometry,
+              });
+              ensureRes(first).interactions.add('pi_stack');
+              break;
+            }
+          }
+        }
+      }
+
+      const catSet = CATIONIC_SIDECHAIN_ATOMS[first.resName];
+      if (catSet) {
+        for (const p of atoms) {
+          if (!catSet.has(p.name)) continue;
+          const pPos: [number, number, number] = [p.x, p.y, p.z];
+          for (const lRing of ligandRings) {
+            const d = dist3(pPos, lRing.centroid);
+            if (d > 5.5) continue;
+            if (lateralOffset(lRing.centroid, pPos, lRing.normal, d) > 2.2) continue;
+            const prev = bestCationPi.get(rKey);
+            if (!prev || d < prev.distance) {
+              bestCationPi.set(rKey, {
+                id: `catpi:${rKey}`,
+                type: 'cation_pi',
+                chain: p.chain,
+                resName: p.resName,
+                resSeq: p.resSeq,
+                residueLabel: `${p.resName}${p.resSeq}`,
+                proteinAtom: p.name,
+                ligandAtom: lRing.label,
+                distance: Number(d.toFixed(2)),
+                pPos,
+                lPos: lRing.centroid,
+                detail: 'Cation-pi',
+              });
+            }
+          }
+        }
       }
     }
+
+    for (const [rKey, cp] of bestCationPi.entries()) {
+      interactions.push(cp);
+      const entry = residueMap.get(rKey);
+      if (entry) entry.interactions.add('cation_pi');
+    }
+  }
+
+  // Water bridge detection (HOH/WAT/DOD/H2O/TIP O within 3.5 Å of both polar ligand & polar protein).
+  const polarLigand = heavyLigand.filter((l) => BRIDGE_POLAR_ELEMENTS.has(l.element));
+  const bestWaterBridge = new Map<string, { ix: PocketInteraction; water: AtomRecord }>();
+  const bridgingWaterMap = new Map<string, AtomRecord>();
+  const waterExpand = 3.55;
+  const candidateWaters = polarLigand.length > 0
+    ? structure.hetAtoms.filter(
+      (h) =>
+        WATER_RES_NAMES.has(h.resName) &&
+        h.element === 'O' &&
+        h.x >= minX - waterExpand && h.x <= maxX + waterExpand &&
+        h.y >= minY - waterExpand && h.y <= maxY + waterExpand &&
+        h.z >= minZ - waterExpand && h.z <= maxZ + waterExpand,
+    )
+    : [];
+
+  if (candidateWaters.length > 0) {
+    const protExpand = Math.max(pocketCutoff, 7.1);
+    const polarProteinNear = structure.proteinAtoms.filter(
+      (p) =>
+        BRIDGE_POLAR_ELEMENTS.has(p.element) &&
+        p.x >= minX - protExpand && p.x <= maxX + protExpand &&
+        p.y >= minY - protExpand && p.y <= maxY + protExpand &&
+        p.z >= minZ - protExpand && p.z <= maxZ + protExpand,
+    );
+
+    for (const w of candidateWaters) {
+      let bestLig: OverlayAtom | null = null;
+      let dWL = Infinity;
+      for (const l of polarLigand) {
+        const d = Math.sqrt(distSq(w.x, w.y, w.z, l.x, l.y, l.z));
+        if (d <= 3.5 && d < dWL) {
+          dWL = d;
+          bestLig = l;
+        }
+      }
+      if (!bestLig) continue;
+
+      const wPos: [number, number, number] = [w.x, w.y, w.z];
+      const lPos: [number, number, number] = [bestLig.x, bestLig.y, bestLig.z];
+      for (const p of polarProteinNear) {
+        const dPW = Math.sqrt(distSq(p.x, p.y, p.z, w.x, w.y, w.z));
+        if (dPW > 3.5) continue;
+        const rKey = `${p.chain}:${p.resName}${p.resSeq}`;
+        const scoreDist = Number(Math.max(dPW, dWL).toFixed(2));
+        const prev = bestWaterBridge.get(rKey);
+        if (!prev || scoreDist < prev.ix.distance) {
+          bestWaterBridge.set(rKey, {
+            ix: {
+              id: `wb:${rKey}`,
+              type: 'water_bridge',
+              chain: p.chain,
+              resName: p.resName,
+              resSeq: p.resSeq,
+              residueLabel: `${p.resName}${p.resSeq}`,
+              proteinAtom: p.name,
+              ligandAtom: bestLig.name,
+              distance: scoreDist,
+              pPos: [p.x, p.y, p.z],
+              lPos,
+              bridgePos: wPos,
+              detail: 'H2O bridge',
+            },
+            water: w,
+          });
+        }
+      }
+    }
+
+    for (const [rKey, { ix, water }] of bestWaterBridge.entries()) {
+      interactions.push(ix);
+      const entry = residueMap.get(rKey);
+      if (entry) entry.interactions.add('water_bridge');
+      const wKey = `${water.chain}:${water.resName}:${water.resSeq}:${water.serial}`;
+      bridgingWaterMap.set(wKey, water);
+    }
+  }
+  const bridgingWaters = Array.from(bridgingWaterMap.values());
+
+  // Active-site metal ions within 5.0 Å of any heavy ligand atom.
+  const activeMetals: AtomRecord[] = [];
+  for (const h of structure.hetAtoms) {
+    if (!METAL_ELEMENTS.has(h.element)) continue;
+    const isNear = heavyLigand.some((l) => distSq(h.x, h.y, h.z, l.x, l.y, l.z) <= 25.0);
+    if (isNear) activeMetals.push(h);
   }
 
   const counts = emptyCounts();
@@ -886,9 +1157,11 @@ export function analyzePocket(
     clash: 1,
     salt_bridge: 2,
     hbond: 3,
-    halogen: 4,
-    pi_stack: 5,
-    hydrophobic: 6,
+    water_bridge: 4,
+    halogen: 5,
+    pi_stack: 6,
+    cation_pi: 7,
+    hydrophobic: 8,
   };
   interactions.sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || a.distance - b.distance);
 
@@ -914,8 +1187,8 @@ export function analyzePocket(
   }
   residues.sort((a, b) => a.minDist - b.minDist);
 
-  const polarCount = counts.hbond + counts.salt_bridge + counts.halogen;
-  const totalContacts = polarCount + counts.hydrophobic + counts.pi_stack;
+  const polarCount = counts.hbond + counts.salt_bridge + counts.water_bridge + counts.halogen;
+  const totalContacts = polarCount + counts.hydrophobic + counts.pi_stack + counts.cation_pi;
   const polarFraction = totalContacts > 0 ? Number((polarCount / totalContacts).toFixed(2)) : 0;
 
   return {
@@ -926,7 +1199,132 @@ export function analyzePocket(
     boxSize,
     pocketPLDDT: structure.isConfidenceBFactor && plddtCount > 0 ? Number((plddtSum / plddtCount).toFixed(1)) : null,
     polarFraction,
+    bridgingWaters,
+    activeMetals,
   };
+}
+
+// ─── Screen-Space Label Collision Avoidance (Pure, Deterministic) ──────────
+
+function clampCenter(val: number, half: number, limit: number, pad: number): number {
+  const lo = pad + half;
+  const hi = limit - pad - half;
+  if (lo > hi) return limit / 2;
+  return Math.min(hi, Math.max(lo, val));
+}
+
+export function layoutProjectedLabels(
+  inputs: ProjectedLabelInput[],
+  bounds: { width: number; height: number; pad?: number; centerX?: number; centerY?: number },
+): PlacedLabel[] {
+  if (inputs.length === 0) return [];
+  const pad = bounds.pad ?? 8;
+  const cx = bounds.centerX ?? bounds.width / 2;
+  const cy = bounds.centerY ?? bounds.height / 2;
+  const gap = 6;
+  const radialPush = 18;
+  const spring = 0.08;
+  const iterations = 12;
+
+  interface WorkingLabel {
+    origIdx: number;
+    id: string;
+    anchorX: number;
+    anchorY: number;
+    initX: number;
+    initY: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    priority: number;
+  }
+
+  const working: WorkingLabel[] = inputs
+    .map((item, origIdx) => {
+      const dx = item.anchorX - cx;
+      const dy = item.anchorY - cy;
+      const len = Math.hypot(dx, dy);
+      const fallbackAngle = (origIdx / inputs.length) * Math.PI * 2 - Math.PI / 2;
+      const ux = len > 1e-3 ? dx / len : Math.cos(fallbackAngle);
+      const uy = len > 1e-3 ? dy / len : Math.sin(fallbackAngle);
+      const initX = clampCenter(item.anchorX + ux * radialPush, item.width / 2, bounds.width, pad);
+      const initY = clampCenter(item.anchorY + uy * radialPush, item.height / 2, bounds.height, pad);
+      return {
+        origIdx,
+        id: item.id,
+        anchorX: item.anchorX,
+        anchorY: item.anchorY,
+        initX,
+        initY,
+        x: initX,
+        y: initY,
+        width: item.width,
+        height: item.height,
+        priority: item.priority,
+      };
+    })
+    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
+
+  for (let iter = 0; iter < iterations; iter++) {
+    if (iter < iterations - 2) {
+      for (const item of working) {
+        item.x += (item.initX - item.x) * spring;
+        item.y += (item.initY - item.y) * spring;
+      }
+    }
+
+    for (let i = 0; i < working.length; i++) {
+      const a = working[i];
+      for (let j = i + 1; j < working.length; j++) {
+        const b = working[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const minW = (a.width + b.width) / 2 + gap;
+        const minH = (a.height + b.height) / 2 + gap;
+        if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) {
+          const angle = ((j - i) * 2.3999632) % (Math.PI * 2);
+          dx = Math.cos(angle) * 0.5;
+          dy = Math.sin(angle) * 0.5;
+        }
+        const overlapX = minW - Math.abs(dx);
+        const overlapY = minH - Math.abs(dy);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+
+        const wA = a.priority > b.priority ? 0.35 : 0.5;
+        const wB = 1 - wA;
+        if (overlapX < overlapY) {
+          const sign = dx >= 0 ? 1 : -1;
+          a.x -= sign * overlapX * wA;
+          b.x += sign * overlapX * wB;
+        } else {
+          const sign = dy >= 0 ? 1 : -1;
+          a.y -= sign * overlapY * wA;
+          b.y += sign * overlapY * wB;
+        }
+      }
+    }
+
+    for (const item of working) {
+      item.x = clampCenter(item.x, item.width / 2, bounds.width, pad);
+      item.y = clampCenter(item.y, item.height / 2, bounds.height, pad);
+    }
+  }
+
+  const out = new Array<PlacedLabel>(inputs.length);
+  for (const item of working) {
+    out[item.origIdx] = {
+      id: item.id,
+      anchorX: item.anchorX,
+      anchorY: item.anchorY,
+      x: item.x,
+      y: item.y,
+      width: item.width,
+      height: item.height,
+      displaced: Math.hypot(item.x - item.anchorX, item.y - item.anchorY) > 10,
+    };
+  }
+  return out;
 }
 
 // ─── Rigid 3D Conformer Overlay (Proper SO(3) Principal Axes) ──────────────

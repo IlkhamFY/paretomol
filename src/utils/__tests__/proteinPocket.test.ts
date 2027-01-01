@@ -8,6 +8,7 @@ import {
   exportBoltzApiJson,
   fetchAlphaFoldStructure,
   fetchPdbStructure,
+  layoutProjectedLabels,
   parseCofoldMetrics,
   parseSdfAtoms,
   parseStructure,
@@ -282,5 +283,201 @@ describe('proteinPocket', () => {
     expect(inferObjectiveDirection('Pocket_Contacts')).toBe('max');
     expect(inferObjectiveDirection('Pocket_Overlap')).toBe('max');
     expect(inferObjectiveDirection('Pocket_Clashes')).toBe('min');
+  });
+
+  it('does not double-count a salt bridge as an H-bond for the same atom pair', () => {
+    const pdb = [
+      padAtomLine('ATOM  ', 1, 'CA', 'ASP', 'A', 855, 0.0, 4.0, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 2, 'OD1', 'ASP', 'A', 855, 0.0, 2.9, 0.0, 20.0, 'O'),
+      padAtomLine('HETATM', 101, 'N1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'N'),
+      padAtomLine('HETATM', 102, 'C1', 'LIG', 'A', 900, 1.4, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 103, 'C2', 'LIG', 'A', 900, 2.8, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'C3', 'LIG', 'A', 900, 4.2, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 105, 'C4', 'LIG', 'A', 900, 5.6, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 106, 'C5', 'LIG', 'A', 900, 7.0, 0.0, 0.0, 18.0, 'C'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(
+      analysis.interactions.some(
+        (i) => i.type === 'salt_bridge' && i.residueLabel === 'ASP855' && i.proteinAtom === 'OD1' && i.ligandAtom === 'N1',
+      ),
+    ).toBe(true);
+    expect(
+      analysis.interactions.some(
+        (i) => i.type === 'hbond' && i.residueLabel === 'ASP855' && i.proteinAtom === 'OD1' && i.ligandAtom === 'N1',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects acceptor-only O...O and F...O pairs as H-bonds', () => {
+    const pdb = [
+      // Backbone carbonyl O close to ligand carbonyl O (1.22 Å C=O) and ligand ether O (2 heavy neighbors)
+      padAtomLine('ATOM  ', 1, 'O', 'MET', 'A', 769, 0.0, 2.9, 0.0, 20.0, 'O'),
+      padAtomLine('ATOM  ', 2, 'O', 'LEU', 'A', 770, 5.0, 2.9, 0.0, 20.0, 'O'),
+      // Acceptor-only sidechain O close to ligand F
+      padAtomLine('ATOM  ', 3, 'OD1', 'ASP', 'A', 771, 10.0, 2.9, 0.0, 20.0, 'O'),
+      // Valid protein donor N near ligand carbonyl O (must still pass)
+      padAtomLine('ATOM  ', 4, 'N', 'GLY', 'A', 772, 0.0, -2.9, 0.0, 20.0, 'N'),
+      // Ligand carbonyl O1 (C1-O1 = 1.22 Å)
+      padAtomLine('HETATM', 101, 'O1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'O'),
+      padAtomLine('HETATM', 102, 'C1', 'LIG', 'A', 900, 1.22, 0.0, 0.0, 18.0, 'C'),
+      // Ligand ether O2 (2 carbon neighbors at 1.42 Å each)
+      padAtomLine('HETATM', 103, 'C2', 'LIG', 'A', 900, 3.58, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'O2', 'LIG', 'A', 900, 5.0, 0.0, 0.0, 18.0, 'O'),
+      padAtomLine('HETATM', 105, 'C3', 'LIG', 'A', 900, 6.42, 0.0, 0.0, 18.0, 'C'),
+      // Ligand F1
+      padAtomLine('HETATM', 106, 'F1', 'LIG', 'A', 900, 10.0, 0.0, 0.0, 18.0, 'F'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(analysis.interactions.some((i) => i.type === 'hbond' && i.residueLabel === 'MET769')).toBe(false);
+    expect(analysis.interactions.some((i) => i.type === 'hbond' && i.residueLabel === 'LEU770')).toBe(false);
+    expect(analysis.interactions.some((i) => i.type === 'hbond' && i.residueLabel === 'ASP771')).toBe(false);
+    expect(analysis.interactions.some((i) => i.type === 'hbond' && i.residueLabel === 'GLY772')).toBe(true);
+  });
+
+  it('detects water bridges with bridgePos and populates bridgingWaters', () => {
+    const pdb = [
+      padAtomLine('ATOM  ', 1, 'CA', 'THR', 'A', 766, 0.0, 6.8, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 2, 'OG1', 'THR', 'A', 766, 0.0, 5.6, 0.0, 20.0, 'O'),
+      padAtomLine('HETATM', 101, 'N1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'N'),
+      padAtomLine('HETATM', 102, 'C1', 'LIG', 'A', 900, 1.4, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 103, 'C2', 'LIG', 'A', 900, 2.8, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'C3', 'LIG', 'A', 900, 4.2, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 105, 'C4', 'LIG', 'A', 900, 5.6, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 106, 'C5', 'LIG', 'A', 900, 7.0, 0.0, 0.0, 18.0, 'C'),
+      // Bridging water at y = 2.8 (2.8 Å from both THR766:OG1 and LIG:N1)
+      padAtomLine('HETATM', 201, 'O', 'HOH', 'A', 1001, 0.0, 2.8, 0.0, 25.0, 'O'),
+      // Distant non-bridging water
+      padAtomLine('HETATM', 202, 'O', 'HOH', 'A', 1002, 15.0, 15.0, 15.0, 30.0, 'O'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(analysis.counts.water_bridge).toBeGreaterThanOrEqual(1);
+    const wb = analysis.interactions.find((i) => i.type === 'water_bridge' && i.residueLabel === 'THR766');
+    expect(wb).toBeDefined();
+    expect(wb?.bridgePos).toEqual([0, 2.8, 0]);
+    expect(wb?.detail).toBe('H2O bridge');
+    expect(analysis.bridgingWaters).toHaveLength(1);
+    expect(analysis.bridgingWaters[0].resSeq).toBe(1001);
+  });
+
+  it('collects only active-site metal ions within 5 Å into activeMetals', () => {
+    const pdb = [
+      padAtomLine('ATOM  ', 1, 'CA', 'HIS', 'A', 100, 0.0, 5.0, 0.0, 20.0, 'C'),
+      padAtomLine('HETATM', 101, 'O1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'O'),
+      padAtomLine('HETATM', 102, 'C1', 'LIG', 'A', 900, 1.4, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 103, 'C2', 'LIG', 'A', 900, 2.8, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'C3', 'LIG', 'A', 900, 4.2, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 105, 'C4', 'LIG', 'A', 900, 5.6, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 106, 'C5', 'LIG', 'A', 900, 7.0, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 201, 'ZN', 'ZN', 'A', 1101, 0.0, 2.3, 0.0, 15.0, 'ZN'),
+      padAtomLine('HETATM', 202, 'ZN', 'ZN', 'A', 1102, 15.0, 0.0, 0.0, 15.0, 'ZN'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(analysis.activeMetals).toHaveLength(1);
+    expect(analysis.activeMetals[0].element).toBe('ZN');
+    expect(analysis.activeMetals[0].resSeq).toBe(1101);
+  });
+
+  it('detects cation_pi interaction between LYS:NZ and a ligand aromatic ring', () => {
+    const pdb = [
+      padAtomLine('ATOM  ', 1, 'CA', 'LYS', 'A', 745, 0.0, 1.4, 6.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 2, 'NZ', 'LYS', 'A', 745, 0.0, 1.4, 3.8, 20.0, 'N'),
+      padAtomLine('HETATM', 101, 'C1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 102, 'C2', 'LIG', 'A', 900, 1.2, 0.7, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 103, 'C3', 'LIG', 'A', 900, 1.2, 2.1, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'C4', 'LIG', 'A', 900, 0.0, 2.8, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 105, 'C5', 'LIG', 'A', 900, -1.2, 2.1, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 106, 'C6', 'LIG', 'A', 900, -1.2, 0.7, 0.0, 18.0, 'C'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(analysis.counts.cation_pi).toBe(1);
+    const cp = analysis.interactions.find((i) => i.type === 'cation_pi');
+    expect(cp?.residueLabel).toBe('LYS745');
+    expect(cp?.proteinAtom).toBe('NZ');
+    expect(cp?.detail).toBe('Cation-pi');
+  });
+
+  it('enforces halogen sigma-hole angle >= 130 deg and pi-stack lateral offset <= 2.2 A', () => {
+    const pdb = [
+      // Bent halogen approach (90 deg at CL1): C1-CL1 along +X, O at +Y from CL1
+      padAtomLine('ATOM  ', 1, 'O', 'THR', 'A', 10, 0.0, 3.2, 0.0, 20.0, 'O'),
+      // Linear halogen approach (180 deg at CL1): C1-CL1 along +X, O along -X from CL1? Wait C1 at (1.7,0,0), CL1 at (0,0,0), O at (-3.2,0,0) -> 180 deg
+      padAtomLine('ATOM  ', 2, 'O', 'SER', 'A', 11, -3.2, 0.0, 0.0, 20.0, 'O'),
+      // Side-by-side PHE ring (d = 4.03 Å <= 5.5, lateral offset = 3.5 Å > 2.2)
+      padAtomLine('ATOM  ', 3, 'CG', 'PHE', 'A', 20, 3.5, 0.0, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 4, 'CD1', 'PHE', 'A', 20, 4.7, 0.7, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 5, 'CE1', 'PHE', 'A', 20, 4.7, 2.1, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 6, 'CZ', 'PHE', 'A', 20, 3.5, 2.8, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 7, 'CE2', 'PHE', 'A', 20, 2.3, 2.1, 0.0, 20.0, 'C'),
+      padAtomLine('ATOM  ', 8, 'CD2', 'PHE', 'A', 20, 2.3, 0.7, 0.0, 20.0, 'C'),
+      padAtomLine('HETATM', 101, 'CL1', 'LIG', 'A', 900, 0.0, 0.0, 0.0, 18.0, 'CL'),
+      padAtomLine('HETATM', 102, 'C1', 'LIG', 'A', 900, 1.7, 0.0, 0.0, 18.0, 'C'),
+      padAtomLine('HETATM', 103, 'C2', 'LIG', 'A', 900, 1.2, 0.7, 2.0, 18.0, 'C'),
+      padAtomLine('HETATM', 104, 'C3', 'LIG', 'A', 900, 1.2, 2.1, 2.0, 18.0, 'C'),
+      padAtomLine('HETATM', 105, 'C4', 'LIG', 'A', 900, 0.0, 2.8, 2.0, 18.0, 'C'),
+      padAtomLine('HETATM', 106, 'C5', 'LIG', 'A', 900, -1.2, 2.1, 2.0, 18.0, 'C'),
+      padAtomLine('HETATM', 107, 'C6', 'LIG', 'A', 900, -1.2, 0.7, 2.0, 18.0, 'C'),
+      padAtomLine('HETATM', 108, 'C7', 'LIG', 'A', 900, 0.0, 0.0, 2.0, 18.0, 'C'),
+      'END',
+    ].join('\n');
+
+    const s = parseStructure(pdb, 'pdb');
+    const analysis = analyzePocket(s, s.ligands[0].atoms);
+
+    expect(analysis.interactions.some((i) => i.type === 'halogen' && i.residueLabel === 'THR10')).toBe(false);
+    expect(analysis.interactions.some((i) => i.type === 'halogen' && i.residueLabel === 'SER11')).toBe(true);
+    expect(analysis.interactions.some((i) => i.type === 'pi_stack' && i.residueLabel === 'PHE20')).toBe(false);
+  });
+
+  it('layoutProjectedLabels separates 4 identical overlapping labels within canvas bounds', () => {
+    const inputs = [
+      { id: 'a', anchorX: 200, anchorY: 150, width: 72, height: 22, priority: 10 },
+      { id: 'b', anchorX: 200, anchorY: 150, width: 72, height: 22, priority: 8 },
+      { id: 'c', anchorX: 200, anchorY: 150, width: 72, height: 22, priority: 6 },
+      { id: 'd', anchorX: 200, anchorY: 150, width: 72, height: 22, priority: 4 },
+    ];
+    const bounds = { width: 400, height: 300, pad: 8 };
+    const placed = layoutProjectedLabels(inputs, bounds);
+
+    expect(placed).toHaveLength(4);
+    expect(placed.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+
+    for (const p of placed) {
+      expect(p.x - p.width / 2).toBeGreaterThanOrEqual(bounds.pad);
+      expect(p.x + p.width / 2).toBeLessThanOrEqual(bounds.width - bounds.pad);
+      expect(p.y - p.height / 2).toBeGreaterThanOrEqual(bounds.pad);
+      expect(p.y + p.height / 2).toBeLessThanOrEqual(bounds.height - bounds.pad);
+      expect(p.displaced).toBe(true);
+    }
+
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        const overlapX = (a.width + b.width) / 2 - Math.abs(b.x - a.x);
+        const overlapY = (a.height + b.height) / 2 - Math.abs(b.y - a.y);
+        expect(overlapX > 0 && overlapY > 0).toBe(false);
+      }
+    }
   });
 });

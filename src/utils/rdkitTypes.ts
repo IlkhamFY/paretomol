@@ -29,6 +29,29 @@ export interface Mol3DModelHandle {
   getID?: () => number;
 }
 
+export interface Mol3DCoord {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Mol3DScreenCoord {
+  x: number;
+  y: number;
+}
+
+export interface Mol3DAtomInfo {
+  chain?: string;
+  resi?: number;
+  resn?: string;
+  atom?: string;
+  elem?: string;
+  hetflag?: boolean;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
 export interface Mol3DViewerHandle {
   addModel: (data: string, format: string) => Mol3DModelHandle | void;
   removeModel?: (model: Mol3DModelHandle) => void;
@@ -52,13 +75,35 @@ export interface Mol3DViewerHandle {
   clear: () => void;
   setBackgroundColor: (color: string, alpha?: number) => void;
   resize: () => void;
+  modelToScreen?: (coords: Mol3DCoord | Mol3DCoord[]) => Mol3DScreenCoord | Mol3DScreenCoord[];
+  setViewChangeCallback?: (cb: ((view: number[]) => void) | null) => void;
+  setHoverable?: (
+    sel: Record<string, unknown>,
+    hoverable: boolean,
+    hoverCb?: (atom: Mol3DAtomInfo) => void,
+    unhoverCb?: (atom: Mol3DAtomInfo) => void,
+  ) => void;
+  setHoverDuration?: (ms: number) => void;
+  setClickable?: (
+    sel: Record<string, unknown>,
+    clickable: boolean,
+    clickCb?: (atom: Mol3DAtomInfo) => void,
+  ) => void;
+  setSlab?: (near: number, far: number) => void;
+  getView?: () => number[];
+  setView?: (view: number[], animationDuration?: number) => void;
 }
 
 export interface Mol3DNamespace {
   SurfaceType?: { VDW: number; MS: number; SAS: number; SES: number };
   createViewer: (
     element: HTMLElement,
-    config: { backgroundColor: string; backgroundAlpha?: number; antialias?: boolean },
+    config: {
+      backgroundColor: string;
+      backgroundAlpha?: number;
+      antialias?: boolean;
+      ambientOcclusion?: boolean | { strength?: number; radius?: number };
+    },
   ) => Mol3DViewerHandle;
 }
 
