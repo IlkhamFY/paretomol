@@ -322,6 +322,20 @@ score = 1 + 9 · (1 − exp(−(raw − 1) / 6.6))   → clamped to 1–10`}</pr
           </>
         ),
       },
+      {
+        id: 'target-3d',
+        q: 'How does Target 3D (protein pocket & co-folding bridge) work?',
+        a: (
+          <>
+            <p>Open <strong>Structure → Target 3D</strong> to inspect protein-ligand binding pockets in 3D via 3Dmol.js. Load a structure by 4-character RCSB PDB ID (for example <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">1M17</code> or <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">4ZAU</code>), UniProt accession (AlphaFold DB, for example <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">P00533</code>), or drop a local <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">.pdb</code> / <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">.cif</code> file. Under Strict offline mode, remote RCSB and AlphaFold DB fetches are blocked while local files remain fully supported.</p>
+            <ul className="list-disc pl-5 mt-2 space-y-1">
+              <li><strong>Contacts (PLIF)</strong>: detects covalent bonds (e.g. Cys797), H-bonds, salt bridges, halogen bonds, pi-stacking, hydrophobic contacts, and steric clashes in the browser, with a 2D radial pocket map and copyable AutoDock Vina box coordinates.</li>
+              <li><strong>Series Fit</strong>: performs a rigid principal-axis 3D conformer overlay against the bound crystal ligand (proper rotation preserving chirality) and computes pocket contact/clash counts. This is a fast geometric overlay, not flexible docking.</li>
+              <li><strong>Co-Fold Bridge</strong>: exports Boltz-2 YAML, AlphaFold 3 JSON, or Boltz API JSON for the selected compound or Pareto Front 1, and imports confidence/affinity JSON outputs (<code className="bg-[var(--surface2)] px-1 rounded text-[12px]">ipTM</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">pTM</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">pLDDT</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Boltz_pIC50</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Boltz_Prob</code>, <code className="bg-[var(--surface2)] px-1 rounded text-[12px]">Boltz_Opt</code>) directly as Pareto objectives.</li>
+            </ul>
+          </>
+        ),
+      },
     ],
   },
   {

@@ -28,6 +28,7 @@ export const VIEWS: ViewDef[] = [
   { id: 'makeability', label: 'Make-ability', group: 'admet', hint: 'Synthetic difficulty, vendors and make-or-buy' },
   { id: 'radar', label: 'Radar', group: 'properties', hint: 'Normalised property profile per molecule' },
   { id: 'scaffolds', label: 'Scaffolds', group: 'structure', hint: 'Bemis-Murcko cores and their front share' },
+  { id: 'target', label: 'Target 3D', group: 'structure', hint: 'Protein binding pocket, 3D contacts, conformer overlay, and Boltz-2 / AF3 bridge' },
   { id: 'chemspace', label: 'Chem Space', group: 'structure', hint: 'UMAP, PCA or t-SNE over Morgan fingerprints' },
   { id: 'scoring', label: 'Scoring', group: 'properties', hint: 'Weighted Chebyshev ranking against a property profile' },
   { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Geometric-mean desirability score' },

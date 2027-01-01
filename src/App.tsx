@@ -539,6 +539,45 @@ export default function App() {
     setMolecules(updated);
   };
 
+  const handleMergeCustomProps = useCallback((
+    updates: Map<string, Record<string, number>>,
+    objectiveSpecs?: Array<{ key: string; direction: 'min' | 'max' }>,
+  ) => {
+    if (updates.size === 0) return;
+    const addedKeys = new Set<string>();
+    setMolecules((prev) => prev.map((m) => {
+      const patch = updates.get(m.smiles);
+      if (!patch) return m;
+      const nextCustom = { ...m.customProps };
+      for (const [k, v] of Object.entries(patch)) {
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          nextCustom[k] = v;
+          addedKeys.add(k);
+        }
+      }
+      return { ...m, customProps: nextCustom };
+    }));
+    if (addedKeys.size > 0) {
+      setCustomPropNames((prev) => {
+        const next = [...prev];
+        for (const k of addedKeys) {
+          if (!next.includes(k)) next.push(k);
+        }
+        return next.length === prev.length ? prev : next;
+      });
+    }
+    if (objectiveSpecs && objectiveSpecs.length > 0) {
+      setParetoObjectives((prev) => {
+        const next = [...prev];
+        for (const spec of objectiveSpecs) {
+          if (!addedKeys.has(spec.key)) continue;
+          if (!next.some((o) => o.key === spec.key)) next.push(spec);
+        }
+        return next.length === prev.length ? prev : next;
+      });
+    }
+  }, []);
+
   // Compute make-ability scores (Ertl SA, RAScore, SCScore) for every molecule via the
   // micro-service. Lifted to App so it can be triggered from either the sidebar or the
   // Make-ability tab; merges results into customProps, prop names, and Pareto objectives.
@@ -1195,6 +1234,7 @@ export default function App() {
             customPropNames={allCustomPropNames}
             paretoObjectives={paretoObjectives}
             onADMETPredictions={handleADMETPredictions}
+            onMergeCustomProps={handleMergeCustomProps}
             onComputeMakeability={handleComputeMakeability}
             onCheckBuyability={handleCheckBuyability}
             onCheckAvailability={handleCheckAvailability}

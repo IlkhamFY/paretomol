@@ -89,6 +89,16 @@ const EXACT_DIRECTIONS: Record<string, Direction> = {
   qed: 'max',
   logs: 'max',
   esol: 'max',
+  iptm: 'max',
+  ptm: 'max',
+  plddt: 'max',
+  boltzpic50: 'max',
+  boltzprob: 'max',
+  boltzopt: 'max',
+  pockethbonds: 'max',
+  pocketcontacts: 'max',
+  pocketoverlap: 'max',
+  pocketclashes: 'min',
 };
 
 export function inferObjectiveDirection(name: string): Direction | null {

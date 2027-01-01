@@ -25,10 +25,28 @@ export interface RDKitModule {
   version?: () => string;
 }
 
+export interface Mol3DModelHandle {
+  getID?: () => number;
+}
+
 export interface Mol3DViewerHandle {
-  addModel: (data: string, format: string) => void;
-  setStyle: (sel: Record<string, never>, style: Record<string, unknown>) => void;
-  zoomTo: () => void;
+  addModel: (data: string, format: string) => Mol3DModelHandle | void;
+  removeModel?: (model: Mol3DModelHandle) => void;
+  setStyle: (sel: Record<string, unknown>, style: Record<string, unknown>) => void;
+  addStyle?: (sel: Record<string, unknown>, style: Record<string, unknown>) => void;
+  addSurface?: (
+    type: number | string,
+    style: Record<string, unknown>,
+    atomsel?: Record<string, unknown>,
+    allsel?: Record<string, unknown>,
+  ) => unknown;
+  removeAllSurfaces?: () => void;
+  addCylinder?: (spec: Record<string, unknown>) => unknown;
+  addLabel?: (text: string, options: Record<string, unknown>, sel?: Record<string, unknown>) => unknown;
+  removeAllShapes?: () => void;
+  removeAllLabels?: () => void;
+  zoomTo: (sel?: Record<string, unknown>, animationDuration?: number) => void;
+  zoom?: (factor: number, animationDuration?: number) => void;
   spin: (axis: string | boolean, speed?: number) => void;
   render: () => void;
   clear: () => void;
@@ -37,6 +55,7 @@ export interface Mol3DViewerHandle {
 }
 
 export interface Mol3DNamespace {
+  SurfaceType?: { VDW: number; MS: number; SAS: number; SES: number };
   createViewer: (
     element: HTMLElement,
     config: { backgroundColor: string; backgroundAlpha?: number; antialias?: boolean },

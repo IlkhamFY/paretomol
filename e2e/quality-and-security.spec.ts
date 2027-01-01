@@ -2,6 +2,7 @@ import { test, expect, waitForRDKit, analyse, type Page } from './rdkit';
 
 const FORBIDDEN_OFFLINE_HOSTS = [
   'pubchem.ncbi.nlm.nih.gov',
+  'rcsb.org',
   'ebi.ac.uk',
   'hf.space',
   'huggingface.co',
@@ -58,6 +59,8 @@ async function checkViewportQuality(page: Page, label: string): Promise<void> {
 test('desktop & mobile sweep has no overflow, white borders, or uncaught errors', async ({ page }) => {
   await page.route('**/*.hf.space/**', (route) => route.abort('failed'));
   await page.route('https://pubchem.ncbi.nlm.nih.gov/**', (route) => route.abort('failed'));
+  await page.route('https://*.rcsb.org/**', (route) => route.abort('failed'));
+  await page.route('https://alphafold.ebi.ac.uk/**', (route) => route.abort('failed'));
 
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
@@ -85,6 +88,7 @@ test('desktop & mobile sweep has no overflow, white borders, or uncaught errors'
     { label: 'Parallel', open: async () => { await page.getByRole('button', { name: /^Parallel$/ }).first().click(); } },
     { label: 'Radar', open: async () => { await page.getByRole('button', { name: /^Radar$/ }).first().click(); } },
     { label: 'Scaffolds', open: async () => { await page.getByRole('button', { name: /^Structure$/ }).first().click(); await page.getByRole('button', { name: /^Scaffolds$/ }).first().click(); } },
+    { label: 'Target 3D', open: async () => { await page.getByRole('button', { name: /^Target 3D$/ }).first().click(); } },
     { label: 'Similarity', open: async () => { await page.getByRole('button', { name: /^Similarity$/ }).first().click(); } },
     { label: 'Cliffs', open: async () => { await page.getByRole('button', { name: /^Cliffs$/ }).first().click(); } },
     { label: 'Stats', open: async () => { await page.getByRole('button', { name: /^Stats$/ }).first().click(); } },
@@ -156,6 +160,9 @@ test('strict offline mode blocks all external chemistry and AI requests', async 
   await expect(page.getByText(/18\s+molecules loaded/i).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: /^ParetoADMET$/ }).first().click();
   await expect(page.getByText(/Strict offline mode blocks remote ADMET requests/i).first()).toBeVisible();
+  await page.getByRole('button', { name: /^Structure$/ }).first().click();
+  await page.getByRole('button', { name: /^Target 3D$/ }).first().click();
+  await expect(page.getByText(/Strict offline mode blocks/i).first()).toBeVisible();
   await page.waitForTimeout(800);
 
   expect(leakedUrls, 'external URLs leaked under strict offline mode').toEqual([]);
@@ -164,6 +171,8 @@ test('strict offline mode blocks all external chemistry and AI requests', async 
 test('neutralizes HTML injection in molecule names and formula column names on tooltip hover', async ({ page }) => {
   await page.route('**/*.hf.space/**', (route) => route.abort('failed'));
   await page.route('https://pubchem.ncbi.nlm.nih.gov/**', (route) => route.abort('failed'));
+  await page.route('https://*.rcsb.org/**', (route) => route.abort('failed'));
+  await page.route('https://alphafold.ebi.ac.uk/**', (route) => route.abort('failed'));
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
@@ -212,6 +221,8 @@ test('neutralizes HTML injection in molecule names and formula column names on t
 test('covers sanitize & desalt, scaffold fragment filter, and keyboard overlays', async ({ page }) => {
   await page.route('**/*.hf.space/**', (route) => route.abort('failed'));
   await page.route('https://pubchem.ncbi.nlm.nih.gov/**', (route) => route.abort('failed'));
+  await page.route('https://*.rcsb.org/**', (route) => route.abort('failed'));
+  await page.route('https://alphafold.ebi.ac.uk/**', (route) => route.abort('failed'));
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');

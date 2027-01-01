@@ -26,6 +26,7 @@ const SimilarityMatrixView = lazy(() => import('./views/SimilarityMatrixView'));
 const ActivityCliffsView = lazy(() => import('./views/ActivityCliffsView'));
 const MPOView = lazy(() => import('./views/MPOView'));
 const ScaffoldView = lazy(() => import('./views/ScaffoldView'));
+const TargetView = lazy(() => import('./views/TargetView'));
 const ChemSpaceView = lazy(() => import('./views/ChemSpaceView'));
 const ADMETAIView = lazy(() => import('./views/ADMETAIView'));
 const StatisticsView = lazy(() => import('./views/StatisticsView'));
@@ -34,7 +35,7 @@ const MakeabilityView = lazy(() => import('./views/MakeabilityView'));
 export default function Content({
   molecules, compareIndices, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, setHoveredMolIdx,
   exportContainerRef, setCompareIndices, isInitialLoading, customPropNames = [], paretoObjectives = [],
-  onADMETPredictions, onComputeMakeability, onCheckBuyability, onCheckAvailability, onFetchLivePrices, onExportScores,
+  onADMETPredictions, onMergeCustomProps, onComputeMakeability, onCheckBuyability, onCheckAvailability, onFetchLivePrices, onExportScores,
   onLoadExample, onLoadFlagship, onFocusInput, onOpenParetoADMET,
   activeTab: activeTabProp, setActiveTab: setActiveTabProp, showFDARef: showFDARefProp, setShowFDARef: setShowFDARefProp,
   onToast, shortlist, toggleShortlist, formulaColumns, setFormulaColumns,
@@ -54,6 +55,10 @@ export default function Content({
   customPropNames?: string[];
   paretoObjectives?: ParetoObjective[];
   onADMETPredictions?: (predictions: Map<string, Record<string, number>>) => void;
+  onMergeCustomProps?: (
+    updates: Map<string, Record<string, number>>,
+    objectiveSpecs?: Array<{ key: string; direction: 'min' | 'max' }>,
+  ) => void;
   onComputeMakeability?: () => Promise<{ sa: number; ra: number; sc: number; total: number }>;
   onCheckBuyability?: () => Promise<{ resolved: number; buyable: number; total: number }>;
   onCheckAvailability?: () => Promise<{ inZinc: number; total: number }>;
@@ -402,6 +407,15 @@ export default function Content({
               onComparePair={setCompareIndices ? (i, j) => { setCompareIndices([i, j]); setActiveTab('compare'); } : undefined}
             />
           )}
+          {activeTab === 'target' && (
+            <TargetView
+              molecules={deferredMolecules}
+              selectedMolIdx={selectedMolIdx}
+              setSelectedMolIdx={setSelectedMolIdx}
+              onMergeCustomProps={onMergeCustomProps}
+              onToast={onToast}
+            />
+          )}
           {activeTab === 'chemspace' && <ChemSpaceView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'scoring' && <ScoringView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'mpo' && <MPOView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
@@ -434,6 +448,7 @@ function SuspenseFallback({ tab }: { tab: string }) {
     case 'parallel':
       return <CanvasSkeleton />;
     case 'scaffolds':
+    case 'target':
     case 'compare':
     case 'cliffs':
     case 'statistics':
