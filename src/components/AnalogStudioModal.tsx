@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Redo2, RotateCcw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowRight, Box, Redo2, RotateCcw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../utils/types';
 import {
   detectStructuralAlerts,
@@ -40,6 +40,7 @@ interface AnalogStudioModalProps {
   onClose: () => void;
   onAddAnalog: (analog: Molecule) => void;
   onReplaceParent: (parentIdx: number, analog: Molecule) => void;
+  onCheckInProtein?: (analog: Molecule, isNewAnalog: boolean) => void;
 }
 
 const ATOM_COLORS: Record<string, string> = {
@@ -76,6 +77,7 @@ export default function AnalogStudioModal({
   onClose,
   onAddAnalog,
   onReplaceParent,
+  onCheckInProtein,
 }: AnalogStudioModalProps) {
   const parent = molecules[parentIdx];
   const initialState = useMemo(() => canonicalizeMolblock(parent.smiles), [parent.smiles]);
@@ -443,6 +445,15 @@ export default function AnalogStudioModal({
     if (!analogMol) return;
     onReplaceParent(parentIdx, { ...analogMol, name: analogName.trim() || `${parent.name}_analog` });
     onClose();
+  };
+
+  const handleCheckInProtein = () => {
+    if (!onCheckInProtein) return;
+    if (hasChanges && analogMol) {
+      onCheckInProtein({ ...analogMol, name: analogName.trim() || `${parent.name}_analog` }, true);
+      return;
+    }
+    onCheckInProtein(parent, false);
   };
 
   const renderSvgEditor = () => {
@@ -1360,6 +1371,19 @@ export default function AnalogStudioModal({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-full sm:w-auto">
+            {onCheckInProtein && (
+              <button
+                type="button"
+                onClick={handleCheckInProtein}
+                disabled={hasChanges && !analogMol}
+                title={hasChanges ? 'Add analog and overlay in ParetoProtein 3D pocket' : 'Open parent molecule in ParetoProtein 3D pocket'}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-md text-[11.5px] sm:text-[12px] font-medium border border-[var(--border-10)] bg-[var(--surface2)] text-[var(--text-heading)] hover:border-accent-fg/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+              >
+                <Box size={12} className="shrink-0" />
+                <span className="sm:hidden">3D Pocket</span>
+                <span className="hidden sm:inline">Check in ParetoProtein</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleReplace}

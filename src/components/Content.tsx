@@ -42,6 +42,7 @@ export default function Content({
   setParetoObjectives, constraints = {}, setConstraints, frontDepth = 1, setFrontDepth,
   excludedBy = {}, excludedCount = 0, pinned, togglePin, clearPins,
   substructureFilter = '', setSubstructureFilter,
+  proteinOverlayRequest = null, onConsumeProteinOverlay,
 }: {
   molecules: Molecule[];
   compareIndices: number[];
@@ -89,6 +90,8 @@ export default function Content({
   clearPins?: () => void;
   substructureFilter?: string;
   setSubstructureFilter?: (s: string) => void;
+  proteinOverlayRequest?: { smiles: string; nonce: number } | null;
+  onConsumeProteinOverlay?: () => void;
 }) {
   const initialTab = resolveViewId(getInitialTabFromUrl()) ?? 'pareto';
   const [localActiveTab, setLocalActiveTabRaw] = useState(initialTab);
@@ -414,9 +417,18 @@ export default function Content({
               setSelectedMolIdx={setSelectedMolIdx}
               onMergeCustomProps={onMergeCustomProps}
               onToast={onToast}
+              overlayRequest={proteinOverlayRequest}
+              onConsumeOverlayRequest={onConsumeProteinOverlay}
             />
           )}
-          {activeTab === 'chemspace' && <ChemSpaceView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
+          {activeTab === 'chemspace' && (
+            <ChemSpaceView
+              molecules={deferredMolecules}
+              selectedMolIdx={selectedMolIdx}
+              setSelectedMolIdx={setSelectedMolIdx}
+              customPropNames={customPropNames}
+            />
+          )}
           {activeTab === 'scoring' && <ScoringView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'mpo' && <MPOView molecules={deferredMolecules} selectedMolIdx={selectedMolIdx} setSelectedMolIdx={setSelectedMolIdx} />}
           {activeTab === 'cliffs' && <ActivityCliffsView molecules={deferredMolecules} onComparePair={setCompareIndices ? (i, j) => { setCompareIndices([i, j]); setActiveTab('compare'); } : undefined} />}

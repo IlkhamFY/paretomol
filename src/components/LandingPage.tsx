@@ -30,15 +30,15 @@ function nextReadyIndex(current: number): number {
 const VALUE_PILLARS = [
   {
     title: 'Private by architecture',
-    body: 'RDKit WASM runs locally in your tab. Evaluate proprietary series without sending structures to a server.',
+    body: 'RDKit WASM runs locally in your tab. Evaluate proprietary chemical series and local PDB/CIF complexes without uploading structures.',
   },
   {
-    title: 'One workspace, zero glue',
-    body: 'Pareto fronts, MPO, BOILED-Egg, scaffolds, cliffs, and 3D conformers without switching tools.',
+    title: 'Full medchem loop',
+    body: 'Pareto fronts, ParetoProtein 3D pockets with Boltz-2/AF3 export, Analog Studio, scaffolds, activity cliffs, and live MolPort quotes.',
   },
   {
     title: 'Grounded in real benchmarks',
-    body: 'Score with state-of-the-art ParetoADMET, compare against FDA oral drugs, and fetch live ChEMBL assays.',
+    body: 'Score with state-of-the-art ParetoADMET, compare against FDA oral drugs, compute pKa/LogD7.4/ESOL, and pull live ChEMBL assays.',
   },
 ] as const;
 
@@ -117,7 +117,7 @@ export default function LandingPage({
         </h1>
 
         <p className="text-[13.5px] sm:text-[14.5px] text-[var(--text2)] leading-relaxed mt-3 max-w-[540px] mx-auto">
-          Balance potency, ADMET liability, scaffolds, and activity cliffs in one workspace. Runs locally via RDKit WASM. No uploads, no credits, no login.
+          Balance potency, SOTA ParetoADMET, 3D protein pockets, and analog design in one local-first workspace. No uploads, no credits, no login.
         </p>
 
         <div className="flex items-center justify-center mt-5">
@@ -164,6 +164,8 @@ export default function LandingPage({
               </button>
             </>
           )}
+          <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">ParetoProtein 3D</span>
           <span className="text-[var(--border-20)]" aria-hidden="true">·</span>
           <a
             href="https://doi.org/10.1039/d6dd00366d"

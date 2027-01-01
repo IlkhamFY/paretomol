@@ -70,6 +70,7 @@ export default function App() {
   const [docsOpen, setDocsOpen] = useState(() => new URLSearchParams(window.location.search).has('docs'));
   const [paretoAdmetOpen, setParetoAdmetOpen] = useState(() => new URLSearchParams(window.location.search).has('paretoadmet'));
   const [analogTargetIdx, setAnalogTargetIdx] = useState<number | null>(null);
+  const [proteinOverlayRequest, setProteinOverlayRequest] = useState<{ smiles: string; nonce: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(380);
   const isDraggingRef = useRef(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1016,6 +1017,29 @@ export default function App() {
     setToast(`Replaced with ${analog.name}`);
   }, []);
 
+  const handleCheckInProtein = useCallback((mol: Molecule, isNewAnalog: boolean) => {
+    const exactIdx = molecules.findIndex((m) => m.smiles === mol.smiles && m.name === mol.name);
+    if (isNewAnalog) {
+      if (exactIdx >= 0) {
+        setSelectedMolIdx(exactIdx);
+      } else {
+        setMolecules((prev) => [...prev, mol]);
+        setSelectedMolIdx(molecules.length);
+      }
+    } else {
+      const targetIdx = exactIdx >= 0 ? exactIdx : molecules.findIndex((m) => m.smiles === mol.smiles);
+      if (targetIdx >= 0) setSelectedMolIdx(targetIdx);
+    }
+    setAnalogTargetIdx(null);
+    setActiveTab('paretoprotein');
+    setProteinOverlayRequest({ smiles: mol.smiles, nonce: Date.now() });
+    setToast(`Opening ${mol.name} in ParetoProtein…`);
+  }, [molecules, setActiveTab]);
+
+  const handleConsumeProteinOverlay = useCallback(() => {
+    setProteinOverlayRequest(null);
+  }, []);
+
   const paletteCommands = useMemo<PaletteCommand[]>(() => {
     const hasMols = molecules.length > 0;
     const cmds: PaletteCommand[] = [];
@@ -1269,6 +1293,8 @@ export default function App() {
               setSelectedMolIdx(null);
               setCompareIndices([]);
             }}
+            proteinOverlayRequest={proteinOverlayRequest}
+            onConsumeProteinOverlay={handleConsumeProteinOverlay}
           />
         </div>
       </main>
@@ -1309,6 +1335,7 @@ export default function App() {
             onClose={() => setAnalogTargetIdx(null)}
             onAddAnalog={handleAddAnalog}
             onReplaceParent={handleReplaceWithAnalog}
+            onCheckInProtein={handleCheckInProtein}
           />
         </Suspense>
       )}

@@ -3,6 +3,7 @@ import { inferObjectiveDirection } from '../objectives';
 import {
   alignConformerToPocket,
   analyzePocket,
+  clearStructureCache,
   exportAf3Json,
   exportBoltz2Yaml,
   exportBoltzApiJson,
@@ -132,6 +133,7 @@ const SAMPLE_SDF = [
 ].join('\n');
 
 afterEach(() => {
+  clearStructureCache();
   vi.unstubAllGlobals();
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('paretomol_strict_offline');
@@ -270,6 +272,42 @@ describe('proteinPocket', () => {
     await expect(fetchPdbStructure('1M17')).rejects.toThrow(/Strict offline mode/i);
     await expect(fetchAlphaFoldStructure('P00533')).rejects.toThrow(/Strict offline mode/i);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('caches and deduplicates fetchPdbStructure calls in memory', async () => {
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.includes('/rest/v1/core/entry/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            struct: { title: 'Cached EGFR Test Complex' },
+            rcsb_entry_info: { resolution_combined: [2.6] },
+            exptl: [{ method: 'X-RAY DIFFRACTION' }],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => SAMPLE_PDB,
+      };
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const [first, concurrent] = await Promise.all([
+      fetchPdbStructure('1M17'),
+      fetchPdbStructure('1m17'),
+    ]);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(concurrent).toBe(first);
+
+    const cached = await fetchPdbStructure('1M17');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(cached).toBe(first);
+    expect(cached.metadata.id).toBe('1M17');
+    expect(cached.metadata.title).toBe('Cached EGFR Test Complex');
+    expect(cached.metadata.resolution).toBe(2.6);
   });
 
   it('infers Pareto objective directions for structural and co-folding metrics', () => {

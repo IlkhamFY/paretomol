@@ -26,6 +26,7 @@ import type {
 } from '../../utils/rdkitTypes';
 import { waitFor3Dmol } from '../../utils/cdnReady';
 import { fetchConformer } from '../../utils/conformerCache';
+import { buildMol3DElemMap, plddtColor } from '../../utils/mol3dTheme';
 import { isStrictOfflineMode } from '../../utils/privacy';
 import {
   alignConformerToPocket,
@@ -57,6 +58,8 @@ interface TargetViewProps {
     objectiveSpecs?: Array<{ key: string; direction: 'min' | 'max' }>,
   ) => void;
   onToast?: (msg: string) => void;
+  overlayRequest?: { smiles: string; nonce: number } | null;
+  onConsumeOverlayRequest?: () => void;
 }
 
 type PanelTab = 'contacts' | 'fit' | 'cofold';
@@ -87,31 +90,6 @@ const INTERACTION_STYLE: Record<InteractionType, { label: string; color: string;
   hydrophobic: { label: 'Hydrophobic', color: '#9C9893', short: 'Hyd' },
   clash: { label: 'Clash', color: '#E07070', short: 'Clash' },
 };
-
-function buildElemMap(carbonColor: string): Record<string, string> {
-  return {
-    C: carbonColor,
-    N: '#7BA8B8',
-    O: '#E07070',
-    S: '#E5B96F',
-    P: '#E5B96F',
-    F: '#4ADE80',
-    Cl: '#4ADE80',
-    CL: '#4ADE80',
-    Br: '#C489A4',
-    BR: '#C489A4',
-    I: '#C489A4',
-    H: '#9C9893',
-  };
-}
-
-function plddtColor(atom: { b?: number }): string {
-  const b = atom.b ?? 0;
-  if (b >= 90) return '#4ADE80';
-  if (b >= 70) return '#9DB8A5';
-  if (b >= 50) return '#E5B96F';
-  return '#E07070';
-}
 
 const INTERACTION_ORDER: InteractionType[] = [
   'covalent',
@@ -657,7 +635,15 @@ interface PendingImportRow {
   targetMolIdx: number;
 }
 
-function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCustomProps, onToast }: TargetViewProps) {
+function TargetView({
+  molecules,
+  selectedMolIdx,
+  setSelectedMolIdx,
+  onMergeCustomProps,
+  onToast,
+  overlayRequest = null,
+  onConsumeOverlayRequest,
+}: TargetViewProps) {
   const [queryId, setQueryId] = useState('1M17');
   const [structure, setStructure] = useState<ParsedStructure | null>(null);
   const [metadata, setMetadata] = useState<StructureMetadata | null>(null);
@@ -701,6 +687,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
   const rafRef = useRef<number | null>(null);
   const initialViewRef = useRef<number[] | null>(null);
   const lastSceneKeyRef = useRef<string>('');
+  const lastHandledNonceRef = useRef<number | null>(null);
 
   const strictOffline = isStrictOfflineMode();
 
@@ -1135,7 +1122,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
             stick: { radius: 0.11, color: '#9C9893', opacity: 0.38 },
           });
         } else {
-          const ligScheme = { prop: 'elem', map: buildElemMap('#D4D2CE') };
+          const ligScheme = { prop: 'elem', map: buildMol3DElemMap('#D4D2CE') };
           viewer.setStyle(ligSel, {
             stick: { radius: 0.18, colorscheme: ligScheme },
             sphere: { scale: 0.2, colorscheme: ligScheme },
@@ -1144,7 +1131,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
       }
 
       if (overlayResult) {
-        const overlayScheme = { prop: 'elem', map: buildElemMap('#E5B96F') };
+        const overlayScheme = { prop: 'elem', map: buildMol3DElemMap('#E5B96F') };
         viewer.addModel(overlayResult.result.transformedSdf, 'sdf');
         viewer.setStyle({ model: -1, elem: 'H' }, { hidden: true });
         viewer.setStyle(
@@ -1161,7 +1148,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
           or: activeSet.residues.map((r) => ({ chain: r.chain, resi: r.resSeq, hetflag: false })),
         };
         viewer.addStyle?.(pocketSel, {
-          stick: { radius: 0.09, colorscheme: { prop: 'elem', map: buildElemMap('#9C9893') } },
+          stick: { radius: 0.09, colorscheme: { prop: 'elem', map: buildMol3DElemMap('#9C9893') } },
         });
 
         viewer.setHoverDuration?.(120);
@@ -1324,6 +1311,40 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
       setOverlayLoading(false);
     }
   }, [structure, activeLigand, molecules, setSelectedMolIdx, onToast]);
+
+  useEffect(() => {
+    if (!overlayRequest) return;
+    if (lastHandledNonceRef.current === overlayRequest.nonce) return;
+
+    const targetIdx = molecules.findIndex((m) => m.smiles === overlayRequest.smiles);
+    if (targetIdx < 0) return;
+
+    setPanelTab('fit');
+    setFitMolIdx(targetIdx);
+    setSelectedMolIdx?.(targetIdx);
+
+    if (strictOffline) {
+      lastHandledNonceRef.current = overlayRequest.nonce;
+      setOverlayError('Strict offline mode blocks PubChem 3D conformer downloads. Drop a local co-fold structure instead.');
+      onConsumeOverlayRequest?.();
+      return;
+    }
+
+    if (!structure || !activeLigand) return;
+
+    lastHandledNonceRef.current = overlayRequest.nonce;
+    void runOverlayForIndex(targetIdx);
+    onConsumeOverlayRequest?.();
+  }, [
+    overlayRequest,
+    molecules,
+    structure,
+    activeLigand,
+    strictOffline,
+    runOverlayForIndex,
+    onConsumeOverlayRequest,
+    setSelectedMolIdx,
+  ]);
 
   const handleApplyOverlayToPareto = useCallback(() => {
     if (!overlayResult || !onMergeCustomProps) return;
@@ -2085,7 +2106,7 @@ function TargetView({ molecules, selectedMolIdx, setSelectedMolIdx, onMergeCusto
                   )}
 
                   <p className="text-[10.5px] text-[var(--text2)] leading-snug">
-                    Gold sticks show the rigid principal-axis conformer overlay against teal crystal reference (not flexible docking).
+                    Gold sticks show the rigid principal-axis conformer overlay against ghosted crystal reference (not flexible docking).
                   </p>
                 </div>
 

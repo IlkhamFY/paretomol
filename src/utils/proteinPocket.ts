@@ -1742,6 +1742,14 @@ export function parseCofoldMetrics(filename: string, rawJson: string): ParsedCof
 
 const OFFLINE_ERROR = 'Strict offline mode blocks remote protein fetches. Drop a local .pdb or .cif file instead.';
 
+const structureCache = new Map<string, FetchedStructure>();
+const inflightStructureFetches = new Map<string, Promise<FetchedStructure>>();
+
+export function clearStructureCache(): void {
+  structureCache.clear();
+  inflightStructureFetches.clear();
+}
+
 export async function fetchPdbStructure(rawId: string): Promise<FetchedStructure> {
   if (isStrictOfflineMode()) throw new Error(OFFLINE_ERROR);
   const id = rawId.trim().toUpperCase();
@@ -1749,55 +1757,70 @@ export async function fetchPdbStructure(rawId: string): Promise<FetchedStructure
     throw new Error('Enter a 4-character PDB ID (e.g. 1M17) or a UniProt accession (e.g. P00533).');
   }
 
-  const metaPromise = fetch(`https://data.rcsb.org/rest/v1/core/entry/${id}`)
-    .then(async (res) => {
-      if (!res.ok) return null;
-      return (await res.json()) as Record<string, unknown>;
-    })
-    .catch(() => null);
+  const cacheKey = `pdb:${id}`;
+  const cached = structureCache.get(cacheKey);
+  if (cached) return cached;
+  const inflight = inflightStructureFetches.get(cacheKey);
+  if (inflight) return inflight;
 
-  let format: 'pdb' | 'cif' = 'pdb';
-  let resp = await fetch(`https://files.rcsb.org/download/${id}.pdb`);
-  if (!resp.ok) {
-    format = 'cif';
-    resp = await fetch(`https://files.rcsb.org/download/${id}.cif`);
-  }
-  if (!resp.ok) {
-    throw new Error(`RCSB PDB entry ${id} not found (HTTP ${resp.status}).`);
-  }
-  const text = await resp.text();
-  const structure = parseStructure(text, format);
-  const metaJson = await metaPromise;
+  const task = (async (): Promise<FetchedStructure> => {
+    const metaPromise = fetch(`https://data.rcsb.org/rest/v1/core/entry/${id}`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as Record<string, unknown>;
+      })
+      .catch(() => null);
 
-  let resolution: number | null = null;
-  let method: string | null = null;
-  let title = structure.title;
-  if (metaJson) {
-    const structObj = metaJson.struct as Record<string, unknown> | undefined;
-    if (typeof structObj?.title === 'string' && structObj.title.trim()) {
-      title = structObj.title.trim();
+    let format: 'pdb' | 'cif' = 'pdb';
+    let resp = await fetch(`https://files.rcsb.org/download/${id}.pdb`);
+    if (!resp.ok) {
+      format = 'cif';
+      resp = await fetch(`https://files.rcsb.org/download/${id}.cif`);
     }
-    const entryInfo = metaJson.rcsb_entry_info as Record<string, unknown> | undefined;
-    const resArr = entryInfo?.resolution_combined;
-    if (Array.isArray(resArr) && typeof resArr[0] === 'number') {
-      resolution = Number(resArr[0].toFixed(2));
+    if (!resp.ok) {
+      throw new Error(`RCSB PDB entry ${id} not found (HTTP ${resp.status}).`);
     }
-    const exptl = metaJson.exptl;
-    if (Array.isArray(exptl) && exptl[0] && typeof (exptl[0] as Record<string, unknown>).method === 'string') {
-      method = String((exptl[0] as Record<string, unknown>).method);
-    }
-  }
+    const text = await resp.text();
+    const structure = parseStructure(text, format);
+    const metaJson = await metaPromise;
 
-  return {
-    structure: { ...structure, title },
-    metadata: {
-      source: 'rcsb',
-      id,
-      title,
-      resolution,
-      method,
-    },
-  };
+    let resolution: number | null = null;
+    let method: string | null = null;
+    let title = structure.title;
+    if (metaJson) {
+      const structObj = metaJson.struct as Record<string, unknown> | undefined;
+      if (typeof structObj?.title === 'string' && structObj.title.trim()) {
+        title = structObj.title.trim();
+      }
+      const entryInfo = metaJson.rcsb_entry_info as Record<string, unknown> | undefined;
+      const resArr = entryInfo?.resolution_combined;
+      if (Array.isArray(resArr) && typeof resArr[0] === 'number') {
+        resolution = Number(resArr[0].toFixed(2));
+      }
+      const exptl = metaJson.exptl;
+      if (Array.isArray(exptl) && exptl[0] && typeof (exptl[0] as Record<string, unknown>).method === 'string') {
+        method = String((exptl[0] as Record<string, unknown>).method);
+      }
+    }
+
+    const result: FetchedStructure = {
+      structure: { ...structure, title },
+      metadata: {
+        source: 'rcsb',
+        id,
+        title,
+        resolution,
+        method,
+      },
+    };
+    structureCache.set(cacheKey, result);
+    return result;
+  })().finally(() => {
+    inflightStructureFetches.delete(cacheKey);
+  });
+
+  inflightStructureFetches.set(cacheKey, task);
+  return task;
 }
 
 export async function fetchAlphaFoldStructure(rawId: string): Promise<FetchedStructure> {
@@ -1807,43 +1830,58 @@ export async function fetchAlphaFoldStructure(rawId: string): Promise<FetchedStr
     throw new Error('Enter a valid UniProt accession (e.g. P00533).');
   }
 
-  const apiResp = await fetch(`https://alphafold.ebi.ac.uk/api/prediction/${encodeURIComponent(id)}`);
-  if (!apiResp.ok) {
-    throw new Error(`AlphaFold DB entry ${id} not found (HTTP ${apiResp.status}).`);
-  }
-  const entries = (await apiResp.json()) as Array<Record<string, unknown>>;
-  const first = Array.isArray(entries) ? entries[0] : null;
-  if (!first) {
-    throw new Error(`AlphaFold DB returned no predicted models for ${id}.`);
-  }
+  const cacheKey = `af:${id}`;
+  const cached = structureCache.get(cacheKey);
+  if (cached) return cached;
+  const inflight = inflightStructureFetches.get(cacheKey);
+  if (inflight) return inflight;
 
-  const pdbUrl = typeof first.pdbUrl === 'string' ? first.pdbUrl : null;
-  const cifUrl = typeof first.cifUrl === 'string' ? first.cifUrl : null;
-  const modelUrl = pdbUrl ?? cifUrl;
-  const format: 'pdb' | 'cif' = pdbUrl ? 'pdb' : 'cif';
-  if (!modelUrl) {
-    throw new Error(`AlphaFold DB entry ${id} has no downloadable coordinates.`);
-  }
+  const task = (async (): Promise<FetchedStructure> => {
+    const apiResp = await fetch(`https://alphafold.ebi.ac.uk/api/prediction/${encodeURIComponent(id)}`);
+    if (!apiResp.ok) {
+      throw new Error(`AlphaFold DB entry ${id} not found (HTTP ${apiResp.status}).`);
+    }
+    const entries = (await apiResp.json()) as Array<Record<string, unknown>>;
+    const first = Array.isArray(entries) ? entries[0] : null;
+    if (!first) {
+      throw new Error(`AlphaFold DB returned no predicted models for ${id}.`);
+    }
 
-  const modelResp = await fetch(modelUrl);
-  if (!modelResp.ok) {
-    throw new Error(`Failed to download AlphaFold model for ${id} (HTTP ${modelResp.status}).`);
-  }
-  const text = await modelResp.text();
-  const parsed = parseStructure(text, format);
-  const gene = typeof first.gene === 'string' ? first.gene : id;
-  const desc = typeof first.uniprotDescription === 'string' ? first.uniprotDescription : parsed.title;
-  const organism = typeof first.organismScientificName === 'string' ? first.organismScientificName : null;
-  const entryId = typeof first.entryId === 'string' ? first.entryId : `AF-${id}`;
+    const pdbUrl = typeof first.pdbUrl === 'string' ? first.pdbUrl : null;
+    const cifUrl = typeof first.cifUrl === 'string' ? first.cifUrl : null;
+    const modelUrl = pdbUrl ?? cifUrl;
+    const format: 'pdb' | 'cif' = pdbUrl ? 'pdb' : 'cif';
+    if (!modelUrl) {
+      throw new Error(`AlphaFold DB entry ${id} has no downloadable coordinates.`);
+    }
 
-  return {
-    structure: { ...parsed, title: `${gene} (${desc})`, isConfidenceBFactor: true },
-    metadata: {
-      source: 'alphafold',
-      id: entryId,
-      title: `${gene}: ${desc}`,
-      method: 'AlphaFold DB',
-      organism,
-    },
-  };
+    const modelResp = await fetch(modelUrl);
+    if (!modelResp.ok) {
+      throw new Error(`Failed to download AlphaFold model for ${id} (HTTP ${modelResp.status}).`);
+    }
+    const text = await modelResp.text();
+    const parsed = parseStructure(text, format);
+    const gene = typeof first.gene === 'string' ? first.gene : id;
+    const desc = typeof first.uniprotDescription === 'string' ? first.uniprotDescription : parsed.title;
+    const organism = typeof first.organismScientificName === 'string' ? first.organismScientificName : null;
+    const entryId = typeof first.entryId === 'string' ? first.entryId : `AF-${id}`;
+
+    const result: FetchedStructure = {
+      structure: { ...parsed, title: `${gene} (${desc})`, isConfidenceBFactor: true },
+      metadata: {
+        source: 'alphafold',
+        id: entryId,
+        title: `${gene}: ${desc}`,
+        method: 'AlphaFold DB',
+        organism,
+      },
+    };
+    structureCache.set(cacheKey, result);
+    return result;
+  })().finally(() => {
+    inflightStructureFetches.delete(cacheKey);
+  });
+
+  inflightStructureFetches.set(cacheKey, task);
+  return task;
 }

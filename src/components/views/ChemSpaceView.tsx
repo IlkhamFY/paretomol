@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { UMAP } from 'umap-js';
 import type { Molecule } from '../../utils/types';
 import { PROPERTIES } from '../../utils/types';
@@ -9,27 +9,20 @@ interface ChemSpaceViewProps {
   molecules: Molecule[];
   selectedMolIdx?: number | null;
   setSelectedMolIdx?: (idx: number | null) => void;
+  customPropNames?: string[];
 }
 
-type ColorBy =
-  | 'pareto'
-  | 'lipinski'
-  | 'MW'
-  | 'LogP'
-  | 'HBD'
-  | 'HBA'
-  | 'TPSA'
-  | 'RotBonds'
-  | 'FrCSP3'
-  | 'HeavyAtoms'
-  | 'MR';
+type ColorBy = string;
 
 type ProjectionMethod = 'umap' | 'pca' | 'tsne';
 
-const COLOR_OPTIONS: { value: ColorBy; label: string }[] = [
-  { value: 'pareto', label: 'Pareto Rank' },
-  { value: 'lipinski', label: 'Lipinski Pass/Fail' },
-  ...PROPERTIES.map(p => ({ value: p.key as ColorBy, label: p.label })),
+const MISSING_POINT_COLOR = '#4D4A45';
+const RAMP_LOW = '#7BA8B8';   // --cyan
+const RAMP_MID = '#E5B96F';   // --yellow
+const RAMP_HIGH = '#4ADE80';  // --green
+
+const BUILTIN_EXTRA_OPTIONS: { value: string; label: string }[] = [
+  { value: 'pKaBase', label: 'Basic pKa' },
 ];
 
 const PROJECTION_OPTIONS: { value: ProjectionMethod; label: string }[] = [
@@ -44,7 +37,15 @@ const FP_OPTIONS: { value: number; label: string }[] = [
   { value: 6, label: 'ECFP12 (r=6)' },
 ];
 
-/** Convert bit-string fingerprint → Float32Array for UMAP */
+function readNumericValue(mol: Molecule, key: string): number | null {
+  const builtIn = (mol.props as unknown as Record<string, unknown>)[key];
+  if (typeof builtIn === 'number' && Number.isFinite(builtIn)) return builtIn;
+  const custom = mol.customProps?.[key];
+  if (typeof custom === 'number' && Number.isFinite(custom)) return custom;
+  return null;
+}
+
+/** Convert bit-string fingerprint to numeric array for projection */
 function fpToVector(fp: string): number[] {
   const out = new Array(fp.length);
   for (let i = 0; i < fp.length; i++) {
@@ -53,24 +54,38 @@ function fpToVector(fp: string): number[] {
   return out;
 }
 
-/** Linear interpolation between two hex colours (RRGGBB) at t ∈ [0,1] */
+/** Linear interpolation between two hex colours (RRGGBB) at t in [0, 1] */
 function lerpColor(hex1: string, hex2: string, t: number): string {
+  const clamped = Math.min(1, Math.max(0, t));
   const r1 = parseInt(hex1.slice(1, 3), 16);
   const g1 = parseInt(hex1.slice(3, 5), 16);
   const b1 = parseInt(hex1.slice(5, 7), 16);
   const r2 = parseInt(hex2.slice(1, 3), 16);
   const g2 = parseInt(hex2.slice(3, 5), 16);
   const b2 = parseInt(hex2.slice(5, 7), 16);
-  const r = Math.round(r1 + (r2 - r1) * t);
-  const g = Math.round(g1 + (g2 - g1) * t);
-  const b = Math.round(b1 + (b2 - b1) * t);
+  const r = Math.round(r1 + (r2 - r1) * clamped);
+  const g = Math.round(g1 + (g2 - g1) * clamped);
+  const b = Math.round(b1 + (b2 - b1) * clamped);
   return `rgb(${r},${g},${b})`;
+}
+
+function rampColor(t: number): string {
+  const clamped = Math.min(1, Math.max(0, t));
+  if (clamped <= 0.5) return lerpColor(RAMP_LOW, RAMP_MID, clamped * 2);
+  return lerpColor(RAMP_MID, RAMP_HIGH, (clamped - 0.5) * 2);
+}
+
+function formatTooltipNum(val: number): string {
+  if (Math.abs(val) >= 100) return val.toFixed(1);
+  if (Number.isInteger(val)) return String(val);
+  return val.toFixed(2);
 }
 
 function ChemSpaceView({
   molecules,
   selectedMolIdx,
   setSelectedMolIdx,
+  customPropNames = [],
 }: ChemSpaceViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,12 +100,73 @@ function ChemSpaceView({
   const [error, setError] = useState<string | null>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
+  // Build available color-by options including built-in and custom properties
+  const { builtInColorOptions, customColorOptions, optionLabelMap } = useMemo(() => {
+    const seen = new Set<string>();
+    const builtIn: { value: string; label: string }[] = [];
+    for (const p of PROPERTIES) {
+      if (!seen.has(p.key)) {
+        seen.add(p.key);
+        builtIn.push({ value: p.key, label: p.label });
+      }
+    }
+    for (const extra of BUILTIN_EXTRA_OPTIONS) {
+      if (!seen.has(extra.value)) {
+        seen.add(extra.value);
+        builtIn.push(extra);
+      }
+    }
+
+    const custom: { value: string; label: string }[] = [];
+    for (const name of customPropNames) {
+      if (name === 'PubChemCID' || seen.has(name)) continue;
+      seen.add(name);
+      custom.push({ value: name, label: name });
+    }
+
+    const labels = new Map<string, string>([
+      ['pareto', 'Pareto Rank'],
+      ['lipinski', 'Lipinski Pass/Fail'],
+    ]);
+    builtIn.forEach(o => labels.set(o.value, o.label));
+    custom.forEach(o => labels.set(o.value, o.label));
+
+    return { builtInColorOptions: builtIn, customColorOptions: custom, optionLabelMap: labels };
+  }, [customPropNames]);
+
+  // Reset colorBy to 'pareto' if a previously selected custom property disappears
+  useEffect(() => {
+    if (!optionLabelMap.has(colorBy)) {
+      setColorBy('pareto');
+    }
+  }, [optionLabelMap, colorBy]);
+
+  // Precompute numeric range and missing count for the active gradient property
+  const numericStats = useMemo(() => {
+    if (colorBy === 'pareto' || colorBy === 'lipinski') {
+      return { min: 0, max: 1, missingCount: 0, hasValues: false };
+    }
+    let min = Infinity;
+    let max = -Infinity;
+    let missingCount = 0;
+    for (const mol of molecules) {
+      const val = readNumericValue(mol, colorBy);
+      if (val === null) {
+        missingCount += 1;
+        continue;
+      }
+      if (val < min) min = val;
+      if (val > max) max = val;
+    }
+    const hasValues = Number.isFinite(min) && Number.isFinite(max);
+    return { min: hasValues ? min : 0, max: hasValues ? max : 1, missingCount, hasValues };
+  }, [colorBy, molecules]);
+
   // ── Zoom / Pan state ────────────────────────────────────────────────────────
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const isPanning = useRef(false);
   const panStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
-  // Store base positions (before transform) to apply transform on hit-test
   const basePositionsRef = useRef<{ x: number; y: number; idx: number }[]>([]);
 
   const resetView = useCallback(() => { setZoom(1); setOffset({ x: 0, y: 0 }); }, []);
@@ -106,16 +182,13 @@ function ChemSpaceView({
     setError(null);
     setEmbedding(null);
 
-    // Defer to next tick so the spinner renders first
     const timer = setTimeout(async () => {
       try {
         const fps = morganFpStrings(molecules, fpRadius).map(fpToVector);
 
-        // Check for degenerate case: all identical fingerprints
         const first = fps[0];
         const allSame = fps.every(fp => fp.every((v, i) => v === first[i]));
         if (allSame) {
-          // Fall back to jittered grid layout
           const fake: number[][] = molecules.map((_, i) => [
             Math.cos((2 * Math.PI * i) / molecules.length),
             Math.sin((2 * Math.PI * i) / molecules.length),
@@ -158,25 +231,23 @@ function ChemSpaceView({
 
   // ── Get point color ─────────────────────────────────────────────────────────
   const getColor = useCallback(
-    (mol: Molecule, _idx: number) => {
+    (mol: Molecule) => {
       if (colorBy === 'pareto') {
-        if (mol.paretoRank === 1) return 'rgba(95,195,135,0.92)';  // green: rank-1
-        return 'rgba(120,115,110,0.70)';                            // gray: dominated
+        if (mol.paretoRank === 1) return 'rgba(74, 222, 128, 0.92)';
+        if (mol.paretoRank === null) return MISSING_POINT_COLOR;
+        return 'rgba(156, 152, 147, 0.65)';
       }
       if (colorBy === 'lipinski') {
         return mol.filters.lipinski?.pass
-          ? 'rgba(95,195,135,0.92)'   // green pass
-          : 'rgba(239,100,80,0.85)';  // red fail
+          ? 'rgba(74, 222, 128, 0.92)'
+          : 'rgba(224, 112, 112, 0.85)';
       }
-      // Property gradient: purple → gold
-      const propKey = colorBy as keyof typeof mol.props;
-      const vals = molecules.map(m => m.props[propKey as keyof typeof m.props] as number);
-      const min = Math.min(...vals);
-      const max = Math.max(...vals);
-      const t = max === min ? 0.5 : ((mol.props[propKey as keyof typeof mol.props] as number) - min) / (max - min);
-      return lerpColor('#7b5ea7', '#e8b84b', t);
+      const val = readNumericValue(mol, colorBy);
+      if (val === null || !numericStats.hasValues) return MISSING_POINT_COLOR;
+      const t = numericStats.max === numericStats.min ? 0.5 : (val - numericStats.min) / (numericStats.max - numericStats.min);
+      return rampColor(t);
     },
-    [colorBy, molecules]
+    [colorBy, numericStats]
   );
 
   // ── Draw canvas ─────────────────────────────────────────────────────────────
@@ -200,11 +271,9 @@ function ChemSpaceView({
     const H = rect.height;
     const pad = 40;
 
-    // Background
     ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     ctx.fillRect(0, 0, W, H);
 
-    // Map embedding to canvas (base coordinates, no zoom/pan)
     const xs = embedding.map(p => p[0]);
     const ys = embedding.map(p => p[1]);
     const xMin = Math.min(...xs), xMax = Math.max(...xs);
@@ -216,24 +285,22 @@ function ChemSpaceView({
       return pad + ((v - xMin) / xRange) * (W - 2 * pad);
     }
     function toBaseY(v: number) {
-      return pad + ((yMax - v) / yRange) * (H - 2 * pad); // flip Y
+      return pad + ((yMax - v) / yRange) * (H - 2 * pad);
     }
 
-    // Apply zoom/pan transform
     ctx.save();
     ctx.translate(offset.x, offset.y);
     ctx.scale(zoom, zoom);
 
     const basePositions: { x: number; y: number; idx: number }[] = [];
 
-    // Draw points in base space (transform is on ctx)
     embedding.forEach((pt, i) => {
       const px = toBaseX(pt[0]);
       const py = toBaseY(pt[1]);
       const mol = molecules[i];
       basePositions.push({ x: px, y: py, idx: i });
 
-      const color = getColor(mol, i);
+      const color = getColor(mol);
       const r = 7;
 
       ctx.beginPath();
@@ -269,13 +336,11 @@ function ChemSpaceView({
 
     ctx.restore();
 
-    // Store base positions (hit-test converts mouse coords to base space)
     basePositionsRef.current = basePositions;
-    molPositionsRef.current = basePositions; // kept for backwards compat
+    molPositionsRef.current = basePositions;
   }, [embedding, molecules, selectedMolIdx, hoveredIdx, getColor, zoom, offset]);
 
   // ── Mouse handlers ──────────────────────────────────────────────────────────
-  // Convert screen coords → base (pre-transform) coords
   function screenToBase(clientX: number, clientY: number) {
     if (!containerRef.current) return { x: 0, y: 0 };
     const rect = containerRef.current.getBoundingClientRect();
@@ -286,7 +351,6 @@ function ChemSpaceView({
 
   function getHitMol(e: React.MouseEvent<HTMLCanvasElement>) {
     const { x, y } = screenToBase(e.clientX, e.clientY);
-    // Hit radius in base space (12px screen → 12/zoom base)
     const hitR = 12 / zoom;
     return basePositionsRef.current.find(p => Math.hypot(p.x - x, p.y - y) < hitR) ?? null;
   }
@@ -307,10 +371,20 @@ function ChemSpaceView({
         const rect = containerRef.current!.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
+        const mol = molecules[hit.idx];
+        const baseName = mol.name.replace(/_/g, ' ');
+        let labelText = baseName;
+        if (colorBy !== 'pareto' && colorBy !== 'lipinski') {
+          const val = readNumericValue(mol, colorBy);
+          const propLabel = optionLabelMap.get(colorBy) ?? colorBy;
+          labelText = val === null
+            ? `${baseName} · ${propLabel}: N/A`
+            : `${baseName} · ${propLabel}: ${formatTooltipNum(val)}`;
+        }
         tooltipRef.current.style.display = 'block';
-        tooltipRef.current.style.left = `${Math.max(6, Math.min(x + 12, rect.width - 190))}px`;
+        tooltipRef.current.style.left = `${Math.max(6, Math.min(x + 12, rect.width - 240))}px`;
         tooltipRef.current.style.top = `${Math.max(y - 36, 4)}px`;
-        tooltipRef.current.textContent = molecules[hit.idx].name.replace(/_/g, ' ');
+        tooltipRef.current.textContent = labelText;
       } else {
         tooltipRef.current.style.display = 'none';
       }
@@ -331,7 +405,6 @@ function ChemSpaceView({
   function handleMouseUp(e: React.MouseEvent<HTMLCanvasElement>) {
     const moved = Math.hypot(e.clientX - panStart.current.x, e.clientY - panStart.current.y);
     isPanning.current = false;
-    // Only fire click if barely moved (not a drag)
     if (moved < 4) {
       const hit = getHitMol(e);
       setSelectedMolIdx?.(hit ? hit.idx : null);
@@ -342,7 +415,6 @@ function ChemSpaceView({
     // Handled in mouseUp to distinguish drag from click
   }
 
-  // Wheel zoom: zoom toward cursor position
   function handleWheel(e: React.WheelEvent<HTMLCanvasElement>) {
     e.preventDefault();
     if (!containerRef.current) return;
@@ -352,7 +424,6 @@ function ChemSpaceView({
     const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     setZoom(prev => {
       const next = Math.min(Math.max(prev * delta, 0.5), 12);
-      // Adjust offset so zoom is centered on cursor
       setOffset(prevOff => ({
         x: mx - (mx - prevOff.x) * (next / prev),
         y: my - (my - prevOff.y) * (next / prev),
@@ -362,21 +433,22 @@ function ChemSpaceView({
   }
 
   // ── Legend items for pareto / lipinski ──────────────────────────────────────
+  const unrankedCount = colorBy === 'pareto' ? molecules.filter(m => m.paretoRank === null).length : 0;
   const legendItems =
     colorBy === 'pareto'
       ? [
           { color: 'var(--status-pass)', label: 'Pareto rank 1 (non-dominated)' },
           { color: 'rgba(156,152,147,0.65)', label: 'Dominated' },
+          ...(unrankedCount > 0 ? [{ color: MISSING_POINT_COLOR, label: `Unranked (${unrankedCount})` }] : []),
         ]
       : colorBy === 'lipinski'
       ? [
           { color: 'var(--status-pass)', label: 'Lipinski pass' },
           { color: 'var(--status-fail)', label: 'Lipinski fail' },
         ]
-      : null;  // gradient — handled separately
+      : null;
 
-  const propMeta = PROPERTIES.find(p => p.key === colorBy);
-
+  const activeColorLabel = optionLabelMap.get(colorBy) ?? colorBy;
   const projectionLabel = projection === 'umap' ? 'UMAP' : projection === 'pca' ? 'PCA' : 't-SNE';
   const spinnerLabel = projection === 'pca' ? 'Computing PCA projection…' : `Computing ${projectionLabel} projection…`;
 
@@ -386,7 +458,7 @@ function ChemSpaceView({
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
         <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">Need at least 3 molecules</h3>
         <p className="text-[var(--text2)] text-[13px] max-w-sm mx-auto">
-          UMAP requires ≥ 3 molecules to compute a meaningful 2D projection. Add more molecules and the chemical space map will appear here.
+          {projectionLabel} requires at least 3 molecules to compute a meaningful 2D projection. Add more molecules and the chemical space map will appear here.
         </p>
       </div>
     );
@@ -401,7 +473,7 @@ function ChemSpaceView({
           <p className="text-[12px] text-[var(--text2)] mt-0.5">
             2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits). Closer points are more structurally similar.
             {projection === 'tsne' && molecules.length < 4 && (
-              <span className="ml-2 text-[var(--status-warn)]">(t-SNE requires ≥ 4 molecules; showing PCA fallback)</span>
+              <span className="ml-2 text-[var(--status-warn)]">(t-SNE requires &ge; 4 molecules; showing PCA fallback)</span>
             )}
           </p>
         </div>
@@ -443,12 +515,25 @@ function ChemSpaceView({
             <select
               id="color-by"
               value={colorBy}
-              onChange={e => setColorBy(e.target.value as ColorBy)}
-              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
+              onChange={e => setColorBy(e.target.value)}
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)] max-w-[190px]"
             >
-              {COLOR_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
+              <optgroup label="Ranking & Filters">
+                <option value="pareto">Pareto Rank</option>
+                <option value="lipinski">Lipinski Pass/Fail</option>
+              </optgroup>
+              <optgroup label="Physicochemical">
+                {builtInColorOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </optgroup>
+              {customColorOptions.length > 0 && (
+                <optgroup label="Custom / Dataset">
+                  {customColorOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </div>
         </div>
@@ -467,14 +552,27 @@ function ChemSpaceView({
             </div>
           ))
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--text2)]">Low</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[var(--text2)] font-mono text-[11px]">
+              {numericStats.hasValues ? formatTooltipNum(numericStats.min) : 'Low'}
+            </span>
             <span
-              className="inline-block w-24 h-2 rounded"
-              style={{ background: 'linear-gradient(to right, #7b5ea7, #e8b84b)' }}
+              className="inline-block w-28 h-2 rounded"
+              style={{ background: `linear-gradient(to right, ${RAMP_LOW}, ${RAMP_MID}, ${RAMP_HIGH})` }}
             />
-            <span className="text-[var(--text2)]">High</span>
-            {propMeta && <span className="text-[var(--text)] ml-1">{propMeta.label}</span>}
+            <span className="text-[var(--text2)] font-mono text-[11px]">
+              {numericStats.hasValues ? formatTooltipNum(numericStats.max) : 'High'}
+            </span>
+            <span className="text-[var(--text)] ml-1">{activeColorLabel}</span>
+            {numericStats.missingCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 ml-2 text-[11px] text-[var(--text2)]">
+                <span
+                  className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                  style={{ background: MISSING_POINT_COLOR, border: '1px solid var(--border-5)' }}
+                />
+                Missing ({numericStats.missingCount})
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -490,7 +588,7 @@ function ChemSpaceView({
             <div className="w-6 h-6 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
             <p className="text-[13px] text-[var(--text2)]">{spinnerLabel}</p>
             {projection !== 'pca' && (
-              <p className="text-[11px] text-text2/60">This takes 2–5 seconds for large sets</p>
+              <p className="text-[11px] text-text2/60">This takes 2-5 seconds for large sets</p>
             )}
           </div>
         )}
@@ -514,7 +612,7 @@ function ChemSpaceView({
           onWheel={handleWheel}
         />
 
-        {/* Zoom controls (matching EggView) */}
+        {/* Zoom controls */}
         <div className="absolute top-3 right-3 z-10 inline-flex items-center p-0.5 rounded-lg bg-surface/95 backdrop-blur-md surface-popover">
           {zoom !== 1 && (
             <button
@@ -569,14 +667,14 @@ function ChemSpaceView({
         {/* Tooltip */}
         <div
           ref={tooltipRef}
-          className="absolute pointer-events-none hidden px-2.5 py-1 rounded-md text-[11px] font-medium text-[var(--text-heading)] bg-[var(--surface)] border border-[var(--border-10)] shadow-lg max-w-[180px] truncate z-20"
+          className="absolute pointer-events-none hidden px-2.5 py-1 rounded-md text-[11px] font-medium text-[var(--text-heading)] bg-[var(--surface)] border border-[var(--border-10)] shadow-lg max-w-[240px] truncate z-20"
         />
       </div>
 
       {/* Footer explanation */}
       <div className="mt-4 text-[11px] text-[var(--text2)] leading-relaxed">
         <strong>How to read:</strong> Each point is one molecule. Distance reflects structural similarity via Morgan fingerprints; clusters indicate scaffold families.
-        Click a point to select that molecule. Hover to see its name. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>.
+        Click a point to select that molecule. Hover to see its name and active property value. <strong>Scroll to zoom</strong>, <strong>drag to pan</strong>.
       </div>
     </div>
   );
