@@ -14,7 +14,7 @@ export interface ViewDef {
 export const VIEW_GROUPS: { id: ViewGroupId; label: string; defaultView: string }[] = [
   { id: 'explore', label: 'Explore', defaultView: 'pareto' },
   { id: 'admet', label: 'ParetoADMET', defaultView: 'admet-ai' },
-  { id: 'target', label: 'Target 3D', defaultView: 'target' },
+  { id: 'target', label: 'ParetoProtein', defaultView: 'paretoprotein' },
   { id: 'structure', label: 'Structure', defaultView: 'scaffolds' },
   { id: 'properties', label: 'Properties', defaultView: 'mpo' },
   { id: 'stats', label: 'Stats', defaultView: 'statistics' },
@@ -30,8 +30,8 @@ export const VIEWS: ViewDef[] = [
   { id: 'admet-ai', label: 'ParetoADMET', group: 'admet', hint: 'Fine-tuned oral endpoints, with ADMET-AI filling the remaining panel in hybrid mode' },
   { id: 'egg', label: 'BOILED-Egg', group: 'admet', hint: 'Passive gut absorption and brain penetration' },
   { id: 'makeability', label: 'Make-ability', group: 'admet', hint: 'Synthetic difficulty, vendors and make-or-buy' },
-  // Target 3D
-  { id: 'target', label: 'Target 3D', group: 'target', hint: 'Protein binding pocket, 3D contacts, conformer overlay, and Boltz-2 / AF3 bridge' },
+  // ParetoProtein
+  { id: 'paretoprotein', label: 'ParetoProtein', group: 'target', hint: 'Protein binding pocket, 3D contacts, conformer overlay, and Boltz-2 / AF3 bridge' },
   // Structure
   { id: 'scaffolds', label: 'Scaffolds', group: 'structure', hint: 'Bemis-Murcko cores and their front share' },
   { id: 'cliffs', label: 'Cliffs', group: 'structure', hint: 'Similar pairs with large property gaps' },
@@ -49,6 +49,7 @@ export const VIEWS: ViewDef[] = [
 export const VIEW_IDS = VIEWS.map((v) => v.id);
 
 export const LEGACY_VIEW_IDS: Record<string, string> = {
+  target: 'paretoprotein',
   histograms: 'statistics',
   boxplots: 'statistics',
   correlations: 'statistics',

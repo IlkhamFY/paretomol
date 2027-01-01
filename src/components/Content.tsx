@@ -407,7 +407,7 @@ export default function Content({
               onComparePair={setCompareIndices ? (i, j) => { setCompareIndices([i, j]); setActiveTab('compare'); } : undefined}
             />
           )}
-          {activeTab === 'target' && (
+          {activeTab === 'paretoprotein' && (
             <TargetView
               molecules={deferredMolecules}
               selectedMolIdx={selectedMolIdx}
@@ -448,7 +448,7 @@ function SuspenseFallback({ tab }: { tab: string }) {
     case 'parallel':
       return <CanvasSkeleton />;
     case 'scaffolds':
-    case 'target':
+    case 'paretoprotein':
     case 'compare':
     case 'cliffs':
     case 'statistics':
