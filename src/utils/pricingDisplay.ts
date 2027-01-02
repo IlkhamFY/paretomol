@@ -159,7 +159,7 @@ export function formatMoleculePrice(
     return {
       status: 'vendors',
       text: `${count} vendor${count === 1 ? '' : 's'}`,
-      detail: `${count} PubChem chemical vendor${count === 1 ? '' : 's'}${vendorSuffix} — click to view quotes`,
+      detail: `${count} PubChem chemical vendor${count === 1 ? '' : 's'}${vendorSuffix}, click to view quotes`,
       tone: count >= 50 ? 'pass' : 'warn',
       url: pubchemVendorsUrl(cid),
       linkLabel: cid ? 'Vendors' : null,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Download } from 'lucide-react';
 import type { Molecule, ParetoObjective } from '../../utils/types';
 import { initRDKitCache, getMolSvg } from '../../utils/chem';
 import type { RDKitModule } from '../../utils/rdkitTypes';
@@ -22,8 +23,11 @@ const MMP_OUTCOME_STYLE: Record<MmpOutcome, { label: string; color: string; bg: 
   worsening: { label: 'Worsening', color: 'var(--status-fail)', bg: 'var(--status-fail-bg)' },
 };
 
+const SPECULAR_ACTIVE =
+  'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]';
+
 function formatDelta(val: number | null | undefined): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+  if (val === null || val === undefined || !Number.isFinite(val)) return '-';
   const sign = val > 0 ? '+' : '';
   const abs = Math.abs(val);
   if (abs >= 100) return `${sign}${val.toFixed(0)}`;
@@ -116,11 +120,11 @@ function themeSvg(svg: string): string {
     .replace(/<rect[^>]*style=['"][^'"]*fill:\s*(white|#FFFFFF)[^'"]*['"][^>]*>/gi, (m) =>
       m.replace(/fill:\s*(white|#FFFFFF)/i, 'fill:transparent')
     )
-    .replace(/fill:#0000FF/gi, 'fill:#809FFF')
-    .replace(/fill:#FF0000/gi, 'fill:#FF8A80')
-    .replace(/fill:#00CC00/gi, 'fill:#69DB7C')
-    .replace(/fill:#33CCCC/gi, 'fill:#66E0E0')
-    .replace(/fill:#B2B200/gi, 'fill:#E0D64A');
+    .replace(/fill:#0000FF/gi, 'fill:#7BA8B8')
+    .replace(/fill:#FF0000/gi, 'fill:#E07070')
+    .replace(/fill:#00CC00/gi, 'fill:#4ADE80')
+    .replace(/fill:#33CCCC/gi, 'fill:#5CB8AE')
+    .replace(/fill:#B2B200/gi, 'fill:#E5B96F');
 }
 
 function scalableSvg(svg: string): string {
@@ -436,9 +440,11 @@ function ScaffoldView({
   /* ─── ADMET/Safety computations ──────────────────── */
 
   const availableEndpoints = useMemo(() => {
+    const minObs = Math.min(3, molecules.length);
+    if (minObs === 0) return [];
     return (PRIMARY_ADMET_KEYS as unknown as string[]).filter(ep => {
       let n = 0;
-      for (const mol of molecules) { if (getVal(mol, ep) !== null) n++; if (n >= 3) return true; }
+      for (const mol of molecules) { if (getVal(mol, ep) !== null) n++; if (n >= minObs) return true; }
       return false;
     });
   }, [molecules]);
@@ -490,11 +496,31 @@ function ScaffoldView({
     selectedScaffold ? reports.find(r => r.scaffold.smiles === selectedScaffold) : null,
     [selectedScaffold, reports]);
 
+  const meanOnlyRows = useMemo(() => {
+    if (!activeScaffold || activeReport || !hasAdmet) return [];
+    const scaffoldMols = activeScaffold.molIndices.map(i => molecules[i]).filter((m): m is Molecule => !!m);
+    const restSet = new Set(activeScaffold.molIndices);
+    const restMols = molecules.filter((_, i) => !restSet.has(i));
+    return availableEndpoints.map(ep => {
+      const sv = scaffoldMols.map(m => getVal(m, ep)).filter((v): v is number => v !== null);
+      const rv = restMols.map(m => getVal(m, ep)).filter((v): v is number => v !== null);
+      const sm = sv.length ? sv.reduce((a, b) => a + b, 0) / sv.length : null;
+      const rm = rv.length ? rv.reduce((a, b) => a + b, 0) / rv.length : null;
+      const delta = sm !== null && rm !== null ? sm - rm : 0;
+      const meta = ADMET_AI_PROPERTY_META[ep];
+      const cat = meta?.category || 'toxicity';
+      const isBinary = meta?.type === 'classification';
+      const fracAbove = isBinary && sv.length > 0 ? sv.filter(v => v > 0.5).length / sv.length : null;
+      return { endpoint: ep, scaffoldMean: sm, restMean: rm, delta, fracAbove, category: cat };
+    });
+  }, [activeScaffold, activeReport, hasAdmet, molecules, availableEndpoints]);
+
   const maxDelta = useMemo(() => {
     let m = 0;
     for (const r of reports) for (const e of r.endpoints) m = Math.max(m, Math.abs(e.delta));
+    for (const row of meanOnlyRows) m = Math.max(m, Math.abs(row.delta));
     return m || 1;
-  }, [reports]);
+  }, [reports, meanOnlyRows]);
 
   const handleSelectScaffold = useCallback((smiles: string) => {
     setSelectedScaffold(smiles);
@@ -520,14 +546,14 @@ function ScaffoldView({
     return (
       <div className="flex items-center justify-center h-40 gap-3 text-[var(--text2)] text-[13px]">
         <div className="w-4 h-4 border-2 border-accent/30 border-t-[var(--accent)] rounded-full animate-spin" />
-        Computing Murcko scaffolds...
+        Computing Murcko scaffolds…
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-8 text-center text-[var(--status-fail)] text-[13px]">
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5 text-center text-[var(--status-fail)] text-[13px]">
         {error}
       </div>
     );
@@ -548,8 +574,8 @@ function ScaffoldView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Scaffold Analysis</h3>
-          <p className="text-[12px] text-[var(--text2)] mt-0.5">
-            {scaffolds.length} unique scaffold{scaffolds.length !== 1 ? 's' : ''} across {molecules.length} molecules
+          <p className="text-[12px] text-[var(--text2)] mt-0.5 tabular-nums">
+            {scaffolds.length} unique scaffold{scaffolds.length !== 1 ? 's' : ''} across {molecules.length} molecule{molecules.length !== 1 ? 's' : ''}
             {scaffolds.length === 30 ? ' (top 30)' : ''}
             {hasAdmet && <> · {availableEndpoints.length} ADMET endpoints</>}
             {hasStats && <> · {reports.length} testable (n≥3)</>}
@@ -558,14 +584,16 @@ function ScaffoldView({
         <div className="flex items-center gap-2">
           {bestScaffold && bestScaffold.count > 1 && (
             <button
-              className="text-[11px] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+              type="button"
+              className="h-7 px-2.5 rounded-md text-[11px] text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--border-10)] transition-colors tabular-nums"
               onClick={() => { handleSelectScaffold(bestScaffold.smiles); setSubTab('detail'); }}
             >
               Best: {(bestScaffold.paretoFraction * 100).toFixed(0)}% Pareto, {bestScaffold.count} mols
             </button>
           )}
           <button
-            className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)] transition-colors"
+            type="button"
+            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium rounded-md border border-[var(--border-10)] bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] transition-colors"
             title="Export scaffold summary as CSV"
             onClick={() => {
               const admetCols = availableEndpoints.slice(0, 10);
@@ -595,31 +623,31 @@ function ScaffoldView({
               URL.revokeObjectURL(url);
             }}
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
+            <Download size={12} />
             CSV
           </button>
         </div>
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex items-center gap-1 border-b border-[var(--border-5)]">
+      <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-10)]">
         {SUB_TABS.map(t => {
           const showBadge = t.id === 'safety' && totalAlerts > 0;
           return (
             <button
               key={t.id}
+              type="button"
+              aria-pressed={subTab === t.id}
               onClick={() => setSubTab(t.id)}
-              className={`px-3 py-1.5 text-[12px] font-medium transition-colors border-b-2 flex items-center gap-1.5 ${
+              className={`h-7 px-3 rounded-md text-[11.5px] font-medium transition-colors flex items-center gap-1.5 ${
                 subTab === t.id
-                  ? 'border-[var(--accent)] text-[var(--text-heading)]'
-                  : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'
+                  ? SPECULAR_ACTIVE
+                  : 'text-[var(--text2)] hover:text-[var(--text)]'
               }`}
             >
               {t.label}
               {showBadge && (
-                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--status-fail-bg)] text-[var(--status-fail)] leading-none">
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--status-fail-bg)] text-[var(--status-fail)] leading-none tabular-nums">
                   {totalAlerts}
                 </span>
               )}
@@ -650,7 +678,7 @@ function ScaffoldView({
                 {r.scaffold.svg ? (
                   <div className="w-8 h-6 shrink-0" dangerouslySetInnerHTML={{ __html: r.scaffold.svg }} />
                 ) : (
-                  <span className="text-[9px] text-[var(--text2)] w-8 shrink-0">{r.scaffold.smiles === '' ? 'acyc' : '...'}</span>
+                  <span className="text-[9px] text-[var(--text2)] w-8 shrink-0">{r.scaffold.smiles === '' ? 'acyc' : '…'}</span>
                 )}
                 <span className="text-[var(--text)] font-medium">{r.scaffold.count} mols</span>
                 <span className="text-[var(--status-fail)] font-semibold">{r.liabilityCount}</span>
@@ -715,7 +743,7 @@ function ScaffoldView({
                         <div
                           key={shift.key}
                           className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--bg)] border border-[var(--border-5)] text-[11px]"
-                          title={`With ${activeFragment.def.label}: median ${shift.medianIn?.toFixed(2) ?? '—'} (n=${shift.nIn}) vs without: ${shift.medianOut?.toFixed(2) ?? '—'} (n=${shift.nOut})`}
+                          title={`With ${activeFragment.def.label}: median ${shift.medianIn?.toFixed(2) ?? '-'} (n=${shift.nIn}) vs without: ${shift.medianOut?.toFixed(2) ?? '-'} (n=${shift.nOut})`}
                         >
                           <span className="text-[var(--text2)]">{ADMET_AI_PROPERTY_META[shift.key]?.label ?? shift.key}</span>
                           <span className="font-mono font-semibold tabular-nums" style={{ color }}>
@@ -762,10 +790,9 @@ function ScaffoldView({
               const report = reports.find(r => r.scaffold.smiles === s.smiles);
               const liabCount = report?.liabilityCount ?? 0;
               return (
-                <button
+                <div
                   key={s.smiles || '__acyclic__'}
-                  onClick={() => { handleSelectScaffold(s.smiles); setSubTab('detail'); }}
-                  className={`relative text-left rounded-lg border p-2.5 transition-all ${
+                  className={`relative rounded-lg border p-2.5 transition-all flex flex-col ${
                     isSelected
                       ? 'bg-accent/10 border-accent/50 ring-1 ring-accent/30'
                       : liabCount > 0
@@ -773,34 +800,51 @@ function ScaffoldView({
                         : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)] hover:bg-[var(--bg)]'
                   }`}
                 >
-                  <span className="absolute top-1.5 left-2 text-[9px] font-mono text-[var(--text2)]">#{idx + 1}</span>
-                  <span className="absolute top-1.5 right-2 text-[10px] font-semibold text-[var(--text-heading)]">{s.count}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectScaffold(s.smiles)}
+                    className="text-left w-full flex-1 focus:outline-none"
+                    aria-pressed={isSelected}
+                  >
+                    <span className="absolute top-1.5 left-2 text-[9px] font-mono tabular-nums text-[var(--text2)]">#{idx + 1}</span>
+                    <span className="absolute top-1.5 right-2 text-[10px] font-semibold tabular-nums text-[var(--text-heading)]">{s.count}</span>
 
-                  <div className="w-full flex items-center justify-center mt-3 mb-2" style={{ height: 70 }}>
-                    {s.svg
-                      ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: s.svg }} style={{ lineHeight: 0 }} />
-                      : <span className="text-[11px] text-[var(--text2)] text-center leading-relaxed">{s.smiles === '' ? 'Acyclic' : s.smiles.slice(0, 16)}</span>
-                    }
-                  </div>
+                    <div className="w-full flex items-center justify-center mt-3 mb-2" style={{ height: 70 }}>
+                      {s.svg
+                        ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: s.svg }} style={{ lineHeight: 0 }} />
+                        : <span className="text-[11px] text-[var(--text2)] text-center leading-relaxed">{s.smiles === '' ? 'Acyclic' : s.smiles.slice(0, 16)}</span>
+                      }
+                    </div>
 
-                  {/* Pareto bar */}
-                  {s.paretoFraction > 0 && (
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <div className="flex-1 h-1 bg-[var(--border-5)] rounded-full overflow-hidden">
-                        <div className="h-full rounded-full bg-status-pass/75" style={{ width: `${s.paretoFraction * 100}%` }} />
+                    {/* Pareto bar */}
+                    {s.paretoFraction > 0 && (
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <div className="flex-1 h-1 bg-[var(--border-5)] rounded-full overflow-hidden">
+                          <div className="h-full rounded-full bg-status-pass/75" style={{ width: `${s.paretoFraction * 100}%` }} />
+                        </div>
+                        <span className="text-[9px] font-mono tabular-nums text-[var(--status-pass)] shrink-0">{(s.paretoFraction * 100).toFixed(0)}%</span>
                       </div>
-                      <span className="text-[9px] text-[var(--status-pass)] shrink-0">{(s.paretoFraction * 100).toFixed(0)}%</span>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Liability indicator */}
-                  {liabCount > 0 && (
-                    <div className="flex items-center gap-1 mt-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-fail)]" />
-                      <span className="text-[9px] text-[var(--status-fail)]">{liabCount} liabilit{liabCount === 1 ? 'y' : 'ies'}</span>
-                    </div>
-                  )}
-                </button>
+                    {/* Liability indicator */}
+                    {liabCount > 0 && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-fail)]" />
+                        <span className="text-[9px] text-[var(--status-fail)] tabular-nums">{liabCount} liabilit{liabCount === 1 ? 'y' : 'ies'}</span>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="mt-2 pt-1.5 border-t border-[var(--border-5)] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => { handleSelectScaffold(s.smiles); setSubTab('detail'); }}
+                      className="text-[10px] font-medium text-[var(--accent-fg)] hover:text-[var(--text-heading)] transition-colors"
+                    >
+                      Inspect →
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -839,11 +883,18 @@ function ScaffoldView({
                   ))}
                   <div className="text-center">
                     <div className="text-[10px] text-[var(--text2)]">Pareto</div>
-                    <div className={`font-mono font-semibold ${activeScaffold.paretoFraction > 0 ? 'text-[var(--status-pass)]' : 'text-[var(--text2)]'}`}>
+                    <div className={`font-mono tabular-nums font-semibold ${activeScaffold.paretoFraction > 0 ? 'text-[var(--status-pass)]' : 'text-[var(--text2)]'}`}>
                       {(activeScaffold.paretoFraction * 100).toFixed(0)}%
                     </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('detail')}
+                  className="ml-auto h-7 px-2.5 rounded-md text-[11px] font-medium bg-accent/25 border border-accent/40 text-[var(--accent-fg)] hover:bg-accent/40 hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
+                >
+                  Inspect →
+                </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[400px] overflow-y-auto custom-scrollbar">
                 {activeScaffold.molIndices.map(molIdx => (
@@ -894,16 +945,16 @@ function ScaffoldView({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-5)]">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-10)]">
                     {(['pairs', 'swaps'] as const).map((mode) => (
                       <button
                         key={mode}
                         type="button"
                         aria-pressed={mmpMode === mode}
                         onClick={() => setMmpMode(mode)}
-                        className={`h-6 px-2.5 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors ${
                           mmpMode === mode
-                            ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                            ? SPECULAR_ACTIVE
                             : 'text-[var(--text2)] hover:text-[var(--text)]'
                         }`}
                       >
@@ -1088,7 +1139,7 @@ function ScaffoldView({
                         key={g.smiles}
                         onClick={() => { handleSelectScaffold(g.smiles); setSubTab('detail'); }}
                         className={`cursor-pointer transition-colors border-b border-[var(--border-5)] ${
-                          isSelected ? 'bg-accent/10' : 'hover:bg-surface2/60'
+                          isSelected ? 'bg-[var(--row-selected)]' : 'hover:bg-surface2/60'
                         }`}
                       >
                         <td className={`sticky left-0 z-10 px-3 py-1.5 border-b border-r border-[var(--border-5)] ${
@@ -1109,14 +1160,27 @@ function ScaffoldView({
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center text-[11px] font-medium text-[var(--text2)] border-b border-[var(--border-5)]">{g.count}</td>
+                        <td className="px-2 py-1.5 text-center text-[11px] font-medium tabular-nums text-[var(--text2)] border-b border-[var(--border-5)]">{g.count}</td>
                         {heatmapKeys.map(ep => {
                           const vals = mols.map(m => getVal(m, ep)).filter((v): v is number => v !== null);
-                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">--</td>;
+                          if (!vals.length) return <td key={ep} className="px-2 py-1.5 text-center text-[11px] text-text2/40 border-b border-[var(--border-5)]">-</td>;
                           const mean = vals.reduce((a, b) => a + b) / vals.length;
                           const fmt = formatAdmetAIValue(ep, mean);
+                          const cellBg =
+                            fmt.color === 'var(--status-pass)'
+                              ? 'var(--status-pass-bg)'
+                              : fmt.color === 'var(--status-warn)'
+                                ? 'var(--status-warn-bg)'
+                                : fmt.color === 'var(--status-fail)'
+                                  ? 'var(--status-fail-bg)'
+                                  : undefined;
                           return (
-                            <td key={ep} className="px-2 py-1.5 text-center text-[11px] font-mono border-b border-[var(--border-5)]" style={{ color: fmt.color }} title={`${ep}: ${vals.map(v => v.toFixed(3)).join(', ')}`}>
+                            <td
+                              key={ep}
+                              className="px-2 py-1.5 text-center text-[11px] font-mono tabular-nums border-b border-[var(--border-5)]"
+                              style={{ color: fmt.color, backgroundColor: cellBg }}
+                              title={`${ep}: ${vals.map(v => v.toFixed(3)).join(', ')}`}
+                            >
                               {fmt.text}
                             </td>
                           );
@@ -1305,10 +1369,69 @@ function ScaffoldView({
             </div>
           )}
 
-          {/* No ADMET data notice */}
-          {!activeReport && hasAdmet && activeScaffold.count < 3 && (
-            <div className="p-4 text-[12px] text-[var(--text2)]">
-              Statistical testing requires n≥3 compounds per scaffold. This scaffold has {activeScaffold.count}.
+          {/* Mean-only ADMET table when hasAdmet is true but n < 3 / single scaffold */}
+          {!activeReport && hasAdmet && meanOnlyRows.length > 0 && (
+            <div className="overflow-x-auto">
+              <div className="px-4 py-2 bg-[var(--bg)] border-b border-[var(--border-5)] text-[11px] text-[var(--text2)]">
+                {scaffolds.length < 2
+                  ? 'Single scaffold: mean only (comparative p-values require at least 2 scaffolds)'
+                  : 'n < 3: mean only (Mann-Whitney p-values and liability enrichment require n ≥ 3)'}
+              </div>
+              <table className="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-[var(--bg)]">
+                    <th className="text-left px-4 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Endpoint</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Scaffold</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">Rest</th>
+                    <th className="text-center px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider w-[100px]">Δ</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">% &gt;0.5</th>
+                    <th className="text-right px-3 py-2 font-medium text-[var(--text2)] text-[10px] uppercase tracking-wider">p (corr.)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(() => {
+                    const cats = ['toxicity', 'absorption', 'distribution', 'metabolism', 'excretion'];
+                    const sorted = [...meanOnlyRows].sort((a, b) => cats.indexOf(a.category) - cats.indexOf(b.category));
+                    let lastCat = '';
+                    return sorted.map(ep => {
+                      const showCat = ep.category !== lastCat;
+                      lastCat = ep.category;
+                      const meta = ADMET_AI_PROPERTY_META[ep.endpoint];
+                      const catColor = meta ? getAdmetAICategoryColor(meta.category) : 'var(--text2)';
+                      const hasDelta = ep.scaffoldMean !== null && ep.restMean !== null;
+                      const isBad = hasDelta && (meta?.safeDir === 'high' ? ep.delta < -0.01 : meta?.safeDir === 'low' ? ep.delta > 0.01 : false);
+                      const isGood = hasDelta && (meta?.safeDir === 'high' ? ep.delta > 0.01 : meta?.safeDir === 'low' ? ep.delta < -0.01 : false);
+                      const deltaColor = isBad ? 'text-[var(--status-fail)]' : isGood ? 'text-[var(--status-pass)]' : 'text-[var(--text2)]';
+                      return (
+                        <React.Fragment key={ep.endpoint}>
+                          {showCat && (
+                            <tr><td colSpan={6} className="px-4 pt-3 pb-1"><span className="text-[10px] uppercase tracking-wider font-medium" style={{ color: catColor }}>{ep.category}</span></td></tr>
+                          )}
+                          <tr className="border-t border-[var(--border-5)]">
+                            <td className="px-4 py-1.5 font-medium text-[var(--text)]">{meta?.label ?? ep.endpoint}</td>
+                            <td className="text-right px-3 py-1.5 font-mono tabular-nums">{ep.scaffoldMean !== null ? ep.scaffoldMean.toFixed(3) : '-'}</td>
+                            <td className="text-right px-3 py-1.5 font-mono tabular-nums text-[var(--text2)]">{ep.restMean !== null ? ep.restMean.toFixed(3) : '-'}</td>
+                            <td className="px-3 py-1.5">
+                              {hasDelta ? (
+                                <div className="flex items-center gap-1">
+                                  <span className={`text-right font-mono tabular-nums text-[10px] w-12 shrink-0 ${deltaColor}`}>
+                                    {ep.delta > 0 ? '+' : ''}{ep.delta.toFixed(3)}
+                                  </span>
+                                  <DeltaBar value={ep.delta} max={maxDelta} isBadDirection={isBad} />
+                                </div>
+                              ) : (
+                                <div className="text-center text-[var(--text2)]">-</div>
+                              )}
+                            </td>
+                            <td className="text-right px-3 py-1.5 font-mono tabular-nums">{ep.fracAbove !== null ? `${(ep.fracAbove * 100).toFixed(0)}%` : '-'}</td>
+                            <td className="text-right px-3 py-1.5 font-mono tabular-nums text-[var(--text2)]">-</td>
+                          </tr>
+                        </React.Fragment>
+                      );
+                    });
+                  })()}
+                </tbody>
+              </table>
             </div>
           )}
           {!activeReport && !hasAdmet && (

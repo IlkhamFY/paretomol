@@ -30,13 +30,13 @@ const ZONE_META: Record<EggZone, { label: string; short: string; dot: string; st
   bbb: {
     label: 'BBB Penetrant',
     short: 'BBB',
-    dot: 'rgba(245, 198, 76, 0.94)',
-    stroke: '#FDE68A',
+    dot: 'rgba(229, 185, 111, 0.94)',
+    stroke: '#E5B96F',
   },
   gia: {
     label: 'GI Absorbed',
     short: 'GI',
-    dot: 'rgba(236, 234, 229, 0.90)',
+    dot: 'rgba(232, 230, 227, 0.90)',
     stroke: 'rgba(255, 255, 255, 0.45)',
   },
   outside: {
@@ -179,7 +179,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     const bgColor = cs.getPropertyValue('--bg').trim() || '#141312';
     const gridColor = cs.getPropertyValue('--border-5').trim() || 'rgba(255,255,255,0.06)';
     const labelColor = cs.getPropertyValue('--canvas-label').trim() || '#E8E6E3';
-    const sublabelColor = cs.getPropertyValue('--canvas-sublabel').trim() || '#807C76';
+    const sublabelColor = cs.getPropertyValue('--canvas-sublabel').trim() || '#9C9893';
     const accentColor = cs.getPropertyValue('--accent2').trim() || '#5F7367';
 
     ctx.fillStyle = bgColor;
@@ -235,9 +235,9 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.closePath();
-    ctx.fillStyle = 'rgba(245, 198, 76, 0.11)';
+    ctx.fillStyle = 'rgba(229, 185, 111, 0.11)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(245, 198, 76, 0.52)';
+    ctx.strokeStyle = 'rgba(229, 185, 111, 0.52)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.restore();
@@ -248,7 +248,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       ctx.font = `500 ${regionFontSize}px Geist, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(225,222,214,0.34)';
+      ctx.fillStyle = 'rgba(232, 230, 227, 0.34)';
       const [gx, gy] = toPixel(giaAnchor[0], giaAnchor[1]);
       ctx.fillText(isCompact ? 'GI Abs.' : 'GI Absorbed', gx, gy);
     }
@@ -257,7 +257,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       ctx.font = `500 ${regionFontSize}px Geist, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(245,198,76,0.50)';
+      ctx.fillStyle = 'rgba(229, 185, 111, 0.55)';
       const [bx, by] = toPixel(bbbAnchor[0], bbbAnchor[1]);
       ctx.fillText(isCompact ? 'BBB' : 'BBB Penetrant', bx, by);
     }
@@ -266,24 +266,24 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
     ctx.save();
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.30)';
-    ctx.fillStyle = 'rgba(248, 113, 113, 0.62)';
+    ctx.strokeStyle = 'rgba(224, 112, 112, 0.32)';
+    ctx.fillStyle = 'rgba(224, 112, 112, 0.65)';
     ctx.font = `500 ${refLineFontSize}px 'Geist Mono', monospace`;
     if (140 >= xMin && 140 <= xMax) {
       const [vx, vy1] = toPixel(140, yMax);
       const [, vy2] = toPixel(140, yMin);
       ctx.beginPath(); ctx.moveTo(vx, vy1); ctx.lineTo(vx, vy2); ctx.stroke();
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillText('TPSA 140', vx - 5, padTop + 6);
+      ctx.textBaseline = isCompact ? 'bottom' : 'top';
+      ctx.fillText('TPSA 140', vx - 5, isCompact ? vy2 - 6 : padTop + 6);
     }
     if (5 >= yMin && 5 <= yMax) {
       const [hx1, hy] = toPixel(xMin, 5);
       const [hx2] = toPixel(xMax, 5);
       ctx.beginPath(); ctx.moveTo(hx1, hy); ctx.lineTo(hx2, hy); ctx.stroke();
-      ctx.textAlign = 'right';
+      ctx.textAlign = isCompact ? 'left' : 'right';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('WLogP 5', Math.min(hx2 - 6, W - padRight - 6), hy - 4);
+      ctx.fillText('WLogP 5', isCompact ? hx1 + 6 : Math.min(hx2 - 6, W - padRight - 6), hy - 4);
     }
     ctx.setLineDash([]);
     ctx.restore();
@@ -351,7 +351,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
       if (isSel || isHov) {
         ctx.beginPath();
         ctx.arc(px, py, selectedRadius + 2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(126, 154, 137, 0.22)';
+        ctx.fillStyle = 'rgba(121, 143, 129, 0.22)';
         ctx.fill();
         ctx.strokeStyle = isSel ? accentColor : 'rgba(255,255,255,0.45)';
         ctx.lineWidth = isSel ? 1.75 : 1.25;
@@ -657,7 +657,7 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleZone(key)}
-                className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium border transition-all whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium border transition-all whitespace-nowrap ${
                   active
                     ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--text-heading)]'
                     : 'bg-[var(--bg)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--border-10)] hover:text-[var(--text)]'
@@ -666,15 +666,15 @@ function EggView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx, 
               >
                 <span className={`w-2 h-2 rounded-full ${dotClass}`} />
                 <span>{label}</span>
-                <span className="font-mono text-[10px] opacity-80">{count}</span>
+                <span className="font-mono tabular-nums text-[10px] opacity-80">{count}</span>
               </button>
             );
           })}
           {fdaData && fdaData.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] text-[var(--text2)] border border-[var(--border-5)] bg-[var(--bg)]">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] text-[var(--text2)] border border-[var(--border-5)] bg-[var(--bg)]">
               <span className="w-1.5 h-1.5 rounded-full bg-text2/50" />
               <span>FDA</span>
-              <span className="font-mono text-[10px]">{fdaData.length}</span>
+              <span className="font-mono tabular-nums text-[10px]">{fdaData.length}</span>
             </span>
           )}
         </div>

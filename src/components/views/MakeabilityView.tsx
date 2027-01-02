@@ -177,7 +177,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
           const labels = ['SA score', 'RAScore', 'SCScore'];
           const hi = zs.indexOf(Math.max(...zs));
           const lo = zs.indexOf(Math.min(...zs));
-          disagreeReason = `Synthesizability scores disagree for this set — ${labels[hi]} rates it easier while ${labels[lo]} rates it harder (SA ${(sa as number).toFixed(1)}, RA ${raV.toFixed(2)}, SC ${scV.toFixed(1)}). Inspect before deciding.`;
+          disagreeReason = `Synthesizability scores disagree for this set: ${labels[hi]} rates it easier while ${labels[lo]} rates it harder (SA ${(sa as number).toFixed(1)}, RA ${raV.toFixed(2)}, SC ${scV.toFixed(1)}). Inspect before deciding.`;
         }
       }
       return { idx, mol: m, make, exact, vendors, vendorsKnown, buyable, cid, call, disagree, disagreeReason };
@@ -261,13 +261,13 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               How hard is each compound to make, and can you buy it?
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {onComputeScores && (
               <button
                 onClick={runCompute}
                 disabled={computing}
                 title="Exact Ertl SA score, RAScore, and SCScore computed automatically and added as Pareto objectives. Click to recompute. Free, no API key."
-                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-accent/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                className="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border border-[var(--accent)] text-[var(--text)] hover:bg-accent/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 {computing ? 'Computing…' : anyScored ? 'Refresh SA / RA / SC' : 'Compute SA / RA / SC'}
               </button>
@@ -277,7 +277,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 onClick={onExportScores}
                 disabled={computing}
                 title="Download CSV with SA / RA / SC scores appended in original order."
-                className="h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                className="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
                 Export CSV
               </button>
@@ -286,7 +286,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               type="button"
               onClick={() => setShowLiveConfig((prev) => !prev)}
               title="Built-in MolPort prices are used unless you set a custom proxy URL or your own MolPort API key."
-              className={`h-8 px-3 rounded-lg text-[11.5px] font-medium transition-colors border shrink-0 inline-flex items-center gap-1.5 ${
+              className={`h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border shrink-0 inline-flex items-center gap-1.5 ${
                 showLiveConfig
                   ? 'border-[var(--accent)] text-[var(--text-heading)] bg-[var(--surface2)]'
                   : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)]'
@@ -298,7 +298,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {onCheckBuyability && (
               <button
                 onClick={runBuyability}
@@ -344,7 +344,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
               </button>
             )}
           </div>
-          <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--surface)] border border-[var(--border-10)] text-[11px]">
+          <div className="inline-flex items-center h-7 p-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-10)] text-[11px] max-w-full overflow-x-auto scrollbar-none">
             {SORTS.map(s => (
               <button
                 key={s.id}
@@ -352,7 +352,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                 disabled={s.id === 'available' && !anyVendors}
                 className={`h-6 px-2.5 rounded transition-colors disabled:opacity-30 whitespace-nowrap ${
                   sort === s.id
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                    ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
                     : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
@@ -364,10 +364,10 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
       </div>
 
       {/* Summary */}
-      <div className="text-[11px] text-[var(--text2)] -mt-2">
+      <div className="text-[11px] text-[var(--text2)] -mt-2 tabular-nums">
         {rows.length} compound{rows.length === 1 ? '' : 's'}
         {anyVendors && <> · {buyableCount}/{withData} purchasable</>}
-        {' '}· median make-ability {medMake.toFixed(1)} <span className="opacity-60">(1 easy – 10 hard)</span>
+        {' '}· median make-ability {medMake.toFixed(1)} <span className="opacity-60">(1 easy to 10 hard)</span>
       </div>
 
       {onFetchLivePrices && (
@@ -386,7 +386,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             onChange={(e) => setPriceUrlDraft(e.target.value)}
             placeholder="Optional custom price API URL"
             aria-label="Price Space URL"
-            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-7 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
           />
           <span className="text-[10px] text-text2/70">or</span>
           <input
@@ -395,20 +395,20 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             onChange={(e) => setMolportKeyDraft(e.target.value)}
             placeholder="MolPort API Key (local BYOK)"
             aria-label="MolPort API Key"
-            className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-[200px] h-7 px-2.5 rounded-md text-[11px] font-mono bg-[var(--surface)] border border-[var(--border-10)] text-[var(--text)] placeholder:text-text2/60 focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="button"
             onClick={handleSaveLiveConfig}
             disabled={fetchingLive}
-            className="h-8 px-3 rounded-md text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-accent/20 disabled:opacity-40 shrink-0 transition-colors"
+            className="h-7 px-2.5 rounded-md text-[11px] font-medium border border-[var(--accent)] text-[var(--text-heading)] hover:bg-accent/20 disabled:opacity-40 shrink-0 transition-colors"
           >
             {fetchingLive ? 'Fetching…' : 'Save & Fetch live $'}
           </button>
           <button
             type="button"
             onClick={handleClearLiveConfig}
-            className="h-8 px-3 rounded-md text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-10)] shrink-0 transition-colors"
+            className="h-7 px-2.5 rounded-md text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-10)] shrink-0 transition-colors"
           >
             Clear
           </button>
@@ -479,78 +479,86 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
             <div
               key={r.idx}
               onClick={() => setSelectedMolIdx?.(isSelected ? null : r.idx)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
+              className={`flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors ${
                 isSelected
                   ? 'bg-[var(--selection-bg)] border-selection/40 ring-1 ring-selection/20'
                   : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-20)]'
               }`}
             >
-              {/* Structure */}
-              <div className="shrink-0 w-[48px] h-[36px] rounded overflow-hidden flex items-center justify-center">
-                {svg
-                  ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: themedSvg(svg) }} style={{ lineHeight: 0 }} />
-                  : <span className="text-[8px] text-[var(--text2)]">?</span>}
-              </div>
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                {/* Structure */}
+                <div className="shrink-0 w-[48px] h-[36px] rounded overflow-hidden flex items-center justify-center">
+                  {svg
+                    ? <span className="block w-full h-full" dangerouslySetInnerHTML={{ __html: themedSvg(svg) }} style={{ lineHeight: 0 }} />
+                    : <span className="text-[10px] text-[var(--text2)]">-</span>}
+                </div>
 
-              {/* Name + call + make-ability bar + why */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[12px] font-medium text-[var(--text-heading)] truncate">{r.mol.name.replace(/_/g, ' ')}</span>
-                  {r.mol.paretoRank === 1 && (
-                    <span className="shrink-0 text-[8px] font-medium text-[var(--status-pass)] bg-[var(--status-pass-bg)] px-1 py-0.5 rounded">P</span>
-                  )}
-                  {r.call === 'buy' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[var(--selection)] bg-[var(--selection-bg)] px-1.5 py-0.5 rounded" title="Readily purchasable: buy rather than synthesize">buy</span>
-                  )}
-                  {r.call === 'make' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[var(--text2)] bg-[var(--surface2)] px-1.5 py-0.5 rounded" title="No commercial vendors found, but tractable to synthesize">make</span>
-                  )}
-                  {r.call === 'hard' && (
-                    <span className="shrink-0 text-[9px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded" title="No commercial vendors found and high predicted synthetic difficulty">hard to source</span>
-                  )}
-                  {r.disagree && (
-                    <span className="shrink-0 text-[9px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded" title={r.disagreeReason}>scores disagree</span>
-                  )}
-                </div>
-                {/* Make-ability bar (fuller = easier) */}
-                <div className="w-full h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.max(ease * 100, 2)}%`,
-                      backgroundColor: easy ? 'var(--status-pass)' : `color-mix(in srgb, var(--accent) ${Math.max(ease * 100, 20)}%, var(--border-10))`,
-                    }}
-                  />
-                </div>
-                {/* Why (drivers of the estimate) */}
-                {r.mol.scFactors && r.mol.scFactors.length > 0 && (
-                  <div className="mt-1 text-[10px] text-[var(--text2)] truncate" title={r.mol.scFactors.join(', ')}>
-                    {r.mol.scFactors.slice(0, 3).join(' · ')}
+                {/* Name + call + make-ability bar + why */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-1 min-w-0">
+                    <span className="text-[12px] font-medium text-[var(--text-heading)] truncate max-w-full">{r.mol.name.replace(/_/g, ' ')}</span>
+                    {r.mol.paretoRank === 1 && (
+                      <span
+                        className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium tabular-nums text-[var(--status-pass)] bg-[var(--status-pass-bg)]"
+                        title="Pareto-optimal (Front 1)"
+                      >
+                        F1
+                      </span>
+                    )}
+                    {r.call === 'buy' && (
+                      <span className="shrink-0 text-[9.5px] font-medium text-[var(--selection)] bg-[var(--selection-bg)] px-1.5 py-0.5 rounded-md" title="Readily purchasable: buy rather than synthesize">buy</span>
+                    )}
+                    {r.call === 'make' && (
+                      <span className="shrink-0 text-[9.5px] font-medium text-[var(--text2)] bg-[var(--surface2)] px-1.5 py-0.5 rounded-md" title="No commercial vendors found, but tractable to synthesize">make</span>
+                    )}
+                    {r.call === 'hard' && (
+                      <span className="shrink-0 text-[9.5px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded-md" title="No commercial vendors found and high predicted synthetic difficulty">hard to source</span>
+                    )}
+                    {r.disagree && (
+                      <span className="shrink-0 text-[9.5px] font-medium text-[var(--status-warn)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 rounded-md" title={r.disagreeReason}>scores disagree</span>
+                    )}
                   </div>
-                )}
+                  {/* Make-ability bar (fuller = easier) */}
+                  <div className="w-full h-[3px] bg-[var(--border-5)] rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.max(ease * 100, 2)}%`,
+                        backgroundColor: easy ? 'var(--status-pass)' : `color-mix(in srgb, var(--accent) ${Math.max(ease * 100, 20)}%, var(--border-10))`,
+                      }}
+                    />
+                  </div>
+                  {/* Why (drivers of the estimate) */}
+                  {r.mol.scFactors && r.mol.scFactors.length > 0 && (
+                    <div className="mt-1 text-[10px] text-[var(--text2)] truncate" title={r.mol.scFactors.join(', ')}>
+                      {r.mol.scFactors.slice(0, 3).join(' · ')}
+                    </div>
+                  )}
+                </div>
               </div>
 
+              <div className="flex items-start justify-between sm:justify-end gap-4 sm:gap-3 shrink-0 pl-[60px] sm:pl-0 pt-1.5 sm:pt-0 border-t border-[var(--border-5)] sm:border-t-0">
               {/* Make-ability value — SA / RA / SC read uniformly (label + number) once
                   computed; the estimate keeps the prominent headline number + "est." */}
-              <div className="shrink-0 text-right w-[60px]">
+              <div className="shrink-0 text-left sm:text-right sm:w-[64px]">
                 {r.exact ? (
-                  <div className="text-[12px] font-mono text-[var(--text)]" title="Ertl SA score (1 easy – 10 hard)">SA {r.make.toFixed(1)}</div>
+                  <div className="text-[12px] font-mono tabular-nums text-[var(--text)]" title="Ertl SA score (1 easy to 10 hard)">SA {r.make.toFixed(1)}</div>
                 ) : (
                   <>
-                    <div className="text-[13px] font-mono text-[var(--text)]">{r.make.toFixed(1)}</div>
-                    <div className="text-[9px] text-text2/70" title="Fast client-side estimate">est.</div>
+                    <div className="text-[13px] font-mono tabular-nums text-[var(--text)]">{r.make.toFixed(1)}</div>
+                    <div className="text-[9.5px] text-text2/70" title="Fast client-side estimate">est.</div>
                   </>
                 )}
                 {typeof r.mol.customProps.RAScore === 'number' && (
-                  <div className="text-[10px] font-mono text-text2/70" title="Retrosynthetic accessibility (RAScore): 0 hard – 1 easy">RA {r.mol.customProps.RAScore.toFixed(2)}</div>
+                  <div className="text-[10px] font-mono tabular-nums text-text2/70" title="Retrosynthetic accessibility (RAScore): 0 hard to 1 easy">RA {r.mol.customProps.RAScore.toFixed(2)}</div>
                 )}
                 {typeof r.mol.customProps.SCScore === 'number' && (
-                  <div className="text-[10px] font-mono text-text2/70" title="Synthetic complexity (SCScore): 1 simple – 5 complex">SC {r.mol.customProps.SCScore.toFixed(1)}</div>
+                  <div className="text-[10px] font-mono tabular-nums text-text2/70" title="Synthetic complexity (SCScore): 1 simple to 5 complex">SC {r.mol.customProps.SCScore.toFixed(1)}</div>
                 )}
               </div>
 
               {/* Buyability + price */}
-              <div className="shrink-0 text-right w-[112px]">
+              <div className="shrink-0 text-right sm:w-[112px]">
                 {(() => {
                   const pd = formatMoleculePrice(r.mol);
                   if (pd.status !== 'priced') return null;
@@ -563,20 +571,20 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                           target="_blank" rel="noopener noreferrer"
                           onClick={e => e.stopPropagation()}
                           title={pd.detail}
-                          className={`font-mono text-[11px] font-medium hover:underline ${toneClass}`}
+                          className={`font-mono tabular-nums text-[11px] font-medium hover:underline ${toneClass}`}
                         >
                           {pd.text}
                         </a>
                       ) : (
-                        <span title={pd.detail} className={`font-mono text-[11px] font-medium ${toneClass}`}>
+                        <span title={pd.detail} className={`font-mono tabular-nums text-[11px] font-medium ${toneClass}`}>
                           {pd.text}
                         </span>
                       )}
                       {r.mol.priceQuote?.supplier && (
-                        <div className="text-[9px] text-[var(--text2)] truncate">{r.mol.priceQuote.supplier}</div>
+                        <div className="text-[9.5px] text-[var(--text2)] truncate">{r.mol.priceQuote.supplier}</div>
                       )}
                       {r.mol.priceQuote?.virtual && (
-                        <div className="text-[9px] text-[var(--text2)] truncate">made to order</div>
+                        <div className="text-[9.5px] text-[var(--text2)] truncate">made to order</div>
                       )}
                     </div>
                   );
@@ -611,6 +619,7 @@ function MakeabilityView({ molecules, selectedMolIdx, setSelectedMolIdx, onCompu
                     ZINC{r.mol.cost.catalogs > 0 ? ` · ${r.mol.cost.catalogs}` : ''}
                   </a>
                 )}
+              </div>
               </div>
             </div>
           );

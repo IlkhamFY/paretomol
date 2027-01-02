@@ -3,7 +3,7 @@ import type { Molecule } from '../utils/types';
 import { VIEWS, groupOfView, VIEW_GROUPS } from '../utils/views';
 
 /* One keyboard entry point for the whole application.
-   Fifteen views, example sets, a handful of commands and every loaded
+   Sixteen views, example sets, a handful of commands and every loaded
    molecule are reachable from the same field. */
 
 export interface PaletteCommand {

@@ -46,6 +46,9 @@ const CORE_PROPS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA',
 type CompareMode = 'front_vs_rest' | 'front_vs_all' | 'all_only';
 type SortMode = 'default' | 'delta' | 'pvalue';
 
+const ACTIVE_PILL_CLASS =
+  'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]';
+
 function jitterOffset(molIdx: number, spread: number): number {
   const hash = ((molIdx * 37) % 11) - 5;
   return (hash / 5) * spread;
@@ -111,17 +114,15 @@ function SvgBoxLane({
             key={pt.molIdx}
             className="cursor-pointer"
             onMouseEnter={() => onHoverPoint({ name: pt.name, value: pt.value, isPareto: pt.isPareto })}
-            onClick={() => onSelectMol?.(isSel ? -1 : pt.molIdx)}
+            onClick={() => onSelectMol?.(isSel ? null : pt.molIdx)}
           >
             <circle cx={cx} cy={cy} r={7} fill="transparent" />
-            {isSel && (
-              <circle cx={cx} cy={cy} r={5.4} fill="none" stroke="#2DD4BF" strokeWidth={1.5} />
-            )}
+            {isSel && <circle cx={cx} cy={cy} r={5.4} fill="none" stroke="#5CB8AE" strokeWidth={1.5} />}
             <circle
               cx={cx}
               cy={cy}
               r={isSel ? 3.2 : 2.3}
-              fill={isSel ? '#2DD4BF' : color}
+              fill={isSel ? '#5CB8AE' : color}
               fillOpacity={isSel ? 1 : 0.72}
             />
           </g>
@@ -175,7 +176,9 @@ function BoxPlotView({
         const dir = resolveDirection(key, paretoObjectives);
         const favorable =
           delta !== null && Math.abs(delta) > 1e-6
-            ? (dir === 'min' ? delta < 0 : delta > 0)
+            ? dir === 'min'
+              ? delta < 0
+              : delta > 0
             : null;
 
         const mwu =
@@ -211,18 +214,19 @@ function BoxPlotView({
   const frontCount = useMemo(() => molecules.filter((m) => m.paretoRank === 1).length, [molecules]);
   const restCount = molecules.length - frontCount;
 
-  if (molecules.length === 0) {
+  if (molecules.length < 2) {
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
-        <p className="text-[var(--text2)] text-[13px]">No molecules loaded.</p>
+        <p className="text-[var(--text2)] text-[13px]">
+          Load at least 2 molecules to compare distributions and Pareto Front 1 separation.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* Controls bar */}
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Pareto Front 1 Separation</h3>
           <p className="text-[11px] text-[var(--text2)] mt-0.5">
@@ -230,7 +234,7 @@ function BoxPlotView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
+          <div className="inline-flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
             {([
               { id: 'front_vs_rest', label: 'F1 vs Rest' },
               { id: 'front_vs_all', label: 'F1 vs All' },
@@ -240,17 +244,15 @@ function BoxPlotView({
                 key={opt.id}
                 type="button"
                 onClick={() => setMode(opt.id)}
-                className={`px-2.5 py-1 rounded transition-colors ${
-                  mode === opt.id
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                className={`h-7 px-2.5 rounded-md font-medium transition-all whitespace-nowrap ${
+                  mode === opt.id ? ACTIVE_PILL_CLASS : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
+          <div className="inline-flex items-center gap-0.5 bg-[var(--bg)] rounded-md border border-[var(--border-10)] p-0.5 text-[11px]">
             {([
               { id: 'default', label: 'Default' },
               { id: 'delta', label: 'Sort |δ|' },
@@ -260,10 +262,8 @@ function BoxPlotView({
                 key={opt.id}
                 type="button"
                 onClick={() => setSortBy(opt.id)}
-                className={`px-2 py-1 rounded transition-colors ${
-                  sortBy === opt.id
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                className={`h-7 px-2.5 rounded-md font-medium transition-all whitespace-nowrap ${
+                  sortBy === opt.id ? ACTIVE_PILL_CLASS : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
                 {opt.label}
@@ -273,47 +273,45 @@ function BoxPlotView({
         </div>
       </div>
 
-      {/* Legend + live hover readout */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text2)] min-h-[20px]">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4 tabular-nums">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-sm bg-[#798F81]/75" />
+            <span className="w-3 h-2 rounded-sm bg-accent2/75" />
             {mode === 'front_vs_rest' ? `Rest (${restCount})` : `All (${molecules.length})`}
           </span>
           {mode !== 'all_only' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-2 rounded-sm bg-[#E5B96F]/90" />
+              <span className="w-3 h-2 rounded-sm bg-status-pass/85" />
               Front 1 ({frontCount})
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full border border-[#2DD4BF]" />
+            <span className="w-2.5 h-2.5 rounded-full border border-selection" />
             Selected
           </span>
         </div>
         {hovered && (
-          <div className="font-mono text-[11px] text-[var(--text-heading)]">
+          <div className="font-mono tabular-nums text-[11px] text-[var(--text-heading)]">
             {hovered.name.replace(/_/g, ' ')} · {labelFor(hovered.prop)} = {formatStatValue(hovered.value)}
             {hovered.isPareto ? ' · Front 1' : ''}
           </div>
         )}
       </div>
 
-      {/* Unified Box + Strip Table */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full min-w-[520px]">
+          <table className="w-full min-w-[540px]">
             <thead>
               <tr className="border-b border-[var(--border-10)] bg-surface2/40 text-[10px] uppercase tracking-[0.05em] text-[var(--text2)]">
                 <th className="py-2 pl-3 pr-1.5 text-left font-medium w-[92px]">Property</th>
-                <th className="py-2 px-1.5 text-left font-medium min-w-[140px]">Distribution</th>
-                <th className="py-2 px-1.5 text-right font-medium w-[52px]">{mode === 'front_vs_rest' ? 'Rest' : 'All'}</th>
+                <th className="py-2 px-1.5 text-left font-medium min-w-[180px]">Distribution (min → max)</th>
+                <th className="py-2 px-1.5 text-right font-medium w-[54px]">{mode === 'front_vs_rest' ? 'Rest' : 'All'}</th>
                 {mode !== 'all_only' && (
                   <>
-                    <th className="py-2 px-1.5 text-right font-medium w-[52px]">F1</th>
-                    <th className="py-2 px-1.5 text-right font-medium w-[52px]">Δ</th>
+                    <th className="py-2 px-1.5 text-right font-medium w-[54px]">F1</th>
+                    <th className="py-2 px-1.5 text-right font-medium w-[54px]">Δ</th>
                     <th className="py-2 px-1.5 text-right font-medium w-[48px] normal-case" title="Cliff's delta effect size">δ</th>
-                    <th className="py-2 pl-1.5 pr-3 text-right font-medium w-[78px] normal-case" title="Mann–Whitney U two-sided p-value">p (MWU)</th>
+                    <th className="py-2 pl-1.5 pr-3 text-right font-medium w-[80px] normal-case" title="Mann–Whitney U two-sided p-value">p (MWU)</th>
                   </>
                 )}
                 {mode === 'all_only' && (
@@ -340,52 +338,65 @@ function BoxPlotView({
                   >
                     <td className="py-2 pl-3 pr-1.5 text-[12px] font-medium text-[var(--text-heading)] whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate max-w-[78px]" title={labelFor(row.key)}>{labelFor(row.key)}</span>
+                        <span className="truncate max-w-[78px]" title={labelFor(row.key)}>
+                          {labelFor(row.key)}
+                        </span>
                         {row.isObjective && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#E5B96F] shrink-0" title="Active Pareto objective" />
+                          <span
+                            className="w-1.5 h-1.5 rounded-full bg-[var(--status-pass)] shrink-0"
+                            title="Active Pareto objective"
+                          />
                         )}
                       </div>
                     </td>
-                    <td className="py-1 px-1.5">
-                      <svg viewBox={`0 0 ${W} ${H}`} className="w-full block overflow-visible" style={{ height: H }}>
-                        {row.baseStats && (
-                          <SvgBoxLane
-                            stats={row.baseStats}
-                            points={row.basePoints}
-                            yCenter={mode === 'all_only' ? H / 2 : 12}
-                            laneH={mode === 'all_only' ? 16 : 15}
-                            toX={toX}
-                            color="#798F81"
-                            selectedMolIdx={selectedMolIdx}
-                            onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
-                            onSelectMol={(idx) => setSelectedMolIdx?.(idx == null || idx < 0 ? null : idx)}
-                          />
-                        )}
-                        {mode !== 'all_only' && row.frontStats && (
-                          <SvgBoxLane
-                            stats={row.frontStats}
-                            points={row.frontPoints}
-                            yCenter={32}
-                            laneH={15}
-                            toX={toX}
-                            color="#E5B96F"
-                            selectedMolIdx={selectedMolIdx}
-                            onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
-                            onSelectMol={(idx) => setSelectedMolIdx?.(idx == null || idx < 0 ? null : idx)}
-                          />
-                        )}
-                      </svg>
+                    <td className="py-1.5 px-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums text-[9px] text-[var(--text2)] w-9 text-right shrink-0">
+                          {formatStatValue(row.globalMin)}
+                        </span>
+                        <svg viewBox={`0 0 ${W} ${H}`} className="w-full block overflow-visible" style={{ height: H }}>
+                          {row.baseStats && (
+                            <SvgBoxLane
+                              stats={row.baseStats}
+                              points={row.basePoints}
+                              yCenter={mode === 'all_only' ? H / 2 : 12}
+                              laneH={mode === 'all_only' ? 16 : 15}
+                              toX={toX}
+                              color="#798F81"
+                              selectedMolIdx={selectedMolIdx}
+                              onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
+                              onSelectMol={(idx) => setSelectedMolIdx?.(idx)}
+                            />
+                          )}
+                          {mode !== 'all_only' && row.frontStats && (
+                            <SvgBoxLane
+                              stats={row.frontStats}
+                              points={row.frontPoints}
+                              yCenter={32}
+                              laneH={15}
+                              toX={toX}
+                              color="#4ADE80"
+                              selectedMolIdx={selectedMolIdx}
+                              onHoverPoint={(pt) => setHovered(pt ? { ...pt, prop: row.key } : null)}
+                              onSelectMol={(idx) => setSelectedMolIdx?.(idx)}
+                            />
+                          )}
+                        </svg>
+                        <span className="font-mono tabular-nums text-[9px] text-[var(--text2)] w-9 shrink-0">
+                          {formatStatValue(row.globalMax)}
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[var(--text2)]">
+                    <td className="py-2 px-1.5 text-right font-mono tabular-nums text-[11px] text-[var(--text2)]">
                       {row.baseStats ? formatStatValue(row.baseStats.median) : '—'}
                     </td>
                     {mode !== 'all_only' && (
                       <>
-                        <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[#E5B96F]">
+                        <td className="py-2 px-1.5 text-right font-mono tabular-nums text-[11px] text-[var(--status-pass)]">
                           {row.frontStats ? formatStatValue(row.frontStats.median) : '—'}
                         </td>
                         <td
-                          className={`py-2 px-1.5 text-right font-mono text-[11px] ${
+                          className={`py-2 px-1.5 text-right font-mono tabular-nums text-[11px] ${
                             row.favorable === true
                               ? 'text-[var(--status-pass)]'
                               : row.favorable === false
@@ -397,10 +408,10 @@ function BoxPlotView({
                             ? `${row.delta >= 0 ? '+' : ''}${formatStatValue(row.delta)}`
                             : '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-right font-mono text-[11px] text-[var(--text)]">
+                        <td className="py-2 px-1.5 text-right font-mono tabular-nums text-[11px] text-[var(--text)]">
                           {row.mwu ? `${row.mwu.cliffsDelta >= 0 ? '+' : ''}${row.mwu.cliffsDelta.toFixed(2)}` : '—'}
                         </td>
-                        <td className="py-2 pl-1.5 pr-3 text-right font-mono text-[11px] whitespace-nowrap">
+                        <td className="py-2 pl-1.5 pr-3 text-right font-mono tabular-nums text-[11px] whitespace-nowrap">
                           {row.mwu ? (
                             <span className="inline-flex items-center gap-1 justify-end">
                               <span className={row.mwu.sig !== 'ns' ? 'text-[var(--text-heading)]' : 'text-[var(--text2)]'}>
@@ -409,7 +420,7 @@ function BoxPlotView({
                               <span
                                 className={`text-[10px] px-1 rounded ${
                                   row.mwu.sig !== 'ns'
-                                    ? 'bg-[#E5B96F]/15 text-[#E5B96F]'
+                                    ? 'bg-yellow/15 text-[var(--yellow)]'
                                     : 'text-text2/60'
                                 }`}
                               >
@@ -424,10 +435,10 @@ function BoxPlotView({
                     )}
                     {mode === 'all_only' && (
                       <>
-                        <td className="py-2 px-2 text-right font-mono text-[11px] text-[var(--text2)]">
+                        <td className="py-2 px-2 text-right font-mono tabular-nums text-[11px] text-[var(--text2)]">
                           {row.baseStats ? formatStatValue(row.baseStats.iqr) : '—'}
                         </td>
-                        <td className="py-2 pl-2 pr-4 text-right font-mono text-[11px] text-[var(--text2)] whitespace-nowrap">
+                        <td className="py-2 pl-2 pr-4 text-right font-mono tabular-nums text-[11px] text-[var(--text2)] whitespace-nowrap">
                           {formatStatValue(row.globalMin)}–{formatStatValue(row.globalMax)}
                         </td>
                       </>

@@ -101,7 +101,7 @@ export function buildParetoSlideSvg(options: SlideExportOptions): string {
       );
     } else {
       const ring = u?.tier === 'contender'
-        ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" stroke="#2DD4BF" stroke-width="2" stroke-dasharray="4 3"/>`
+        ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" stroke="#5CB8AE" stroke-width="2" stroke-dasharray="4 3"/>`
         : '';
       dots.push(`${ring}<circle cx="${cx}" cy="${cy}" r="6" fill="#798F81" opacity="0.65"/>`);
     }
@@ -152,10 +152,10 @@ export function buildParetoSlideSvg(options: SlideExportOptions): string {
         `<text x="${rx + 252}" y="${cy + 48}" fill="#E5B96F" font-size="14" font-family="Geist Mono, monospace" font-weight="600">#${idx + 1} COMPROMISE · d ${lead.distance.toFixed(3)}</text>` +
         `<text x="${rx + 252}" y="${cy + 86}" fill="#F7F6F4" font-size="28" font-weight="600" font-family="Geist, sans-serif">${esc(m.name.replace(/_/g, ' '))}</text>` +
         `<text x="${rx + 252}" y="${cy + 120}" fill="#E8E6E3" font-size="16" font-family="Geist Mono, monospace">${keyMetrics}</text>` +
-        `<text x="${rx + 252}" y="${cy + 150}" fill="${ro5Pass ? '#4ADE80' : '#F87171'}" font-size="14" font-family="Geist, sans-serif">Ro5 ${ro5Pass ? 'pass' : 'fail'}</text>` +
-        `<text x="${rx + 332}" y="${cy + 150}" fill="${veberPass ? '#4ADE80' : '#F87171'}" font-size="14" font-family="Geist, sans-serif">Veber ${veberPass ? 'pass' : 'fail'}</text>` +
+        `<text x="${rx + 252}" y="${cy + 150}" fill="${ro5Pass ? '#4ADE80' : '#E07070'}" font-size="14" font-family="Geist, sans-serif">Ro5 ${ro5Pass ? 'pass' : 'fail'}</text>` +
+        `<text x="${rx + 332}" y="${cy + 150}" fill="${veberPass ? '#4ADE80' : '#E07070'}" font-size="14" font-family="Geist, sans-serif">Veber ${veberPass ? 'pass' : 'fail'}</text>` +
         (u
-          ? `<text x="${rx + rw - 24}" y="${cy + 48}" text-anchor="end" fill="${u.tier === 'robust' ? '#4ADE80' : '#FBBF24'}" font-size="14" font-family="Geist Mono, monospace">P(F1) ${u.pFront1}%</text>`
+          ? `<text x="${rx + rw - 24}" y="${cy + 48}" text-anchor="end" fill="${u.tier === 'robust' ? '#4ADE80' : '#E5B96F'}" font-size="14" font-family="Geist Mono, monospace">P(F1) ${u.pFront1}%</text>`
           : '')
       );
     })

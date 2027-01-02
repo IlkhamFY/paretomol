@@ -196,7 +196,7 @@ function ParetoView({
               onClick={() => setActiveFilter(null)}
               className={`h-6 px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                 activeFilter === null
-                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                  ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
                   : 'text-[var(--text2)] hover:text-[var(--text)]'
               }`}
             >
@@ -212,7 +212,7 @@ function ParetoView({
                   title={(fdef as { desc?: string }).desc}
                   className={`inline-flex items-center gap-1.5 h-6 px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -248,8 +248,8 @@ function ParetoView({
             </span>
           )}
           {fdaData && (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#6b7280]" />
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+              <span className="w-2 h-2 rounded-full bg-[var(--text2)]" />
               FDA ({fdaData.length})
             </span>
           )}
@@ -286,15 +286,15 @@ function ParetoView({
           if (expandedIdx !== null && expandedIdx !== i) return null;
           return (
           <div key={`${axis.x}-${axis.y}-${i}`} className={`bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-col min-w-0 ${expandedIdx === i ? 'h-[560px]' : 'h-[380px]'}`}>
-            <div className="flex justify-between items-center gap-2 mb-4 min-w-0">
-              <div className="text-[13px] font-medium min-w-0 truncate shrink" title={`${labelFor(axis.x)} vs ${labelFor(axis.y)}`}>{labelFor(axis.x)} vs {labelFor(axis.y)}</div>
-              <div className="flex gap-2 items-center text-[11px] shrink-0">
+            <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2 mb-3 min-w-0">
+              <div className="text-[13px] font-medium text-[var(--text-heading)] whitespace-nowrap" title={`${labelFor(axis.x)} vs ${labelFor(axis.y)}`}>{labelFor(axis.x)} vs {labelFor(axis.y)}</div>
+              <div className="flex flex-wrap gap-1.5 items-center text-[11px] shrink-0">
                 <label className="flex items-center gap-1 text-[var(--text2)]">
                   X:
                   <select
                     value={axis.x as string}
                     onChange={e => handleAxisChange(i, 'x', e.target.value)}
-                    className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
+                    className="h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-1.5 outline-none text-[11px] text-[var(--text)] max-w-[116px] truncate focus:border-[var(--accent)]"
                   >
                     {renderAxisOptions()}
                   </select>
@@ -304,14 +304,14 @@ function ParetoView({
                   <select
                     value={axis.y as string}
                     onChange={e => handleAxisChange(i, 'y', e.target.value)}
-                    className="bg-[var(--bg)] border border-[var(--border-10)] rounded px-1.5 py-0.5 outline-none text-[var(--text)] max-w-[120px] truncate"
+                    className="h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-1.5 outline-none text-[11px] text-[var(--text)] max-w-[116px] truncate focus:border-[var(--accent)]"
                   >
                     {renderAxisOptions()}
                   </select>
                 </label>
                 <button
                   onClick={() => setExpandedIdx(expandedIdx === i ? null : i)}
-                  className="ml-1 p-1 text-[var(--text2)] hover:text-[var(--text)] rounded hover:bg-[var(--border-5)] transition-colors"
+                  className="w-7 h-7 inline-flex items-center justify-center text-[var(--text2)] hover:text-[var(--text-heading)] rounded-md hover:bg-[var(--border-5)] transition-colors"
                   title={expandedIdx === i ? 'Collapse' : 'Expand'}
                 >
                   {expandedIdx === i ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
@@ -343,14 +343,14 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, Annotation
   const annotations: Record<string, AnnotationOptions> = {};
   const xThresh = LIPINSKI_THRESHOLDS[xKey];
   const yThresh = LIPINSKI_THRESHOLDS[yKey];
-  const labelBg = 'rgba(26,25,24,0.8)';
-  const labelColor = 'rgba(234, 179, 8, 0.5)';
+  const labelBg = 'rgba(20, 19, 18, 0.85)';
+  const labelColor = 'rgba(229, 185, 111, 0.65)';
   if (xThresh) {
     annotations['xThreshold'] = {
       type: 'line' as const,
       scaleID: 'x',
       value: xThresh.value,
-      borderColor: 'rgba(234, 179, 8, 0.3)',
+      borderColor: 'rgba(229, 185, 111, 0.35)',
       borderWidth: 1,
       borderDash: [6, 4],
       label: {
@@ -369,7 +369,7 @@ function buildAnnotations(xKey: string, yKey: string): Record<string, Annotation
       type: 'line' as const,
       scaleID: 'y',
       value: yThresh.value,
-      borderColor: 'rgba(234, 179, 8, 0.3)',
+      borderColor: 'rgba(229, 185, 111, 0.35)',
       borderWidth: 1,
       borderDash: [6, 4],
       label: {
@@ -483,8 +483,8 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           ? [{
               label: 'FDA Reference',
               data: fdaPoints,
-              backgroundColor: 'rgba(107,114,128,0.25)',
-              borderColor: 'rgba(107,114,128,0.35)',
+              backgroundColor: 'rgba(156, 152, 147, 0.25)',
+              borderColor: 'rgba(156, 152, 147, 0.35)',
               borderWidth: 0.5,
               pointRadius: 4,
               pointHoverRadius: 5,
@@ -495,7 +495,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
         {
           label: 'Pass',
           data: passData,
-          backgroundColor: activeFilter ? 'rgba(34,197,94,0.7)' : 'rgba(120,143,129,0.7)',
+          backgroundColor: activeFilter ? 'rgba(74, 222, 128, 0.72)' : 'rgba(121, 143, 129, 0.72)',
           borderColor: 'transparent',
           pointRadius: 8,
           pointHoverRadius: 10,
@@ -507,7 +507,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
               {
                 label: 'Fail',
                 data: failData,
-                backgroundColor: 'rgba(239,68,68,0.7)',
+                backgroundColor: 'rgba(224, 112, 112, 0.75)',
                 borderColor: 'transparent',
                 pointRadius: 8,
                 pointHoverRadius: 10,
@@ -570,7 +570,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           if (u && u.tier === 'contender') {
             ctx.beginPath();
             ctx.arc(ex, ey, 12, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(45, 212, 191, 0.78)';
+            ctx.strokeStyle = 'rgba(92, 184, 174, 0.80)';
             ctx.lineWidth = 1.6;
             ctx.setLineDash([3, 3]);
             ctx.stroke();
@@ -580,8 +580,8 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
             ctx.arc(ex, ey, 12, 0, Math.PI * 2);
             const isSensitive = u?.tier === 'sensitive';
             ctx.strokeStyle = rank === 1
-              ? (isSensitive ? 'rgba(251, 191, 36, 0.85)' : '#fbbf24')
-              : 'rgba(251, 191, 36, 0.55)';
+              ? (isSensitive ? 'rgba(229, 185, 111, 0.85)' : '#E5B96F')
+              : 'rgba(229, 185, 111, 0.55)';
             ctx.lineWidth = rank === 1 ? (isSensitive ? 1.8 : 2.5) : 1.5;
             ctx.setLineDash(rank === 1 ? (isSensitive ? [4, 3] : []) : rank === 2 ? [4, 3] : [2, 3]);
             ctx.stroke();
@@ -599,7 +599,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
           if (selIdx != null && raw.molIndex === selIdx) {
             ctx.beginPath();
             ctx.arc(ex, ey, 15, 0, Math.PI * 2);
-            ctx.strokeStyle = '#2dd4bf';
+            ctx.strokeStyle = '#5CB8AE';
             ctx.lineWidth = 2;
             ctx.setLineDash([4, 3]);
             ctx.stroke();
@@ -706,7 +706,7 @@ function ScatterChart({ molecules, xKey, yKey, activeFilter, onSelectMolecule, s
                   const u = uncertaintyRef.current?.byIndex.get(molIndex);
                   if (u) {
                     const uncEl = document.createElement('div');
-                    const uncColor = u.tier === 'robust' ? 'text-[#4ade80]' : u.tier === 'sensitive' ? 'text-[#fbbf24]' : u.tier === 'contender' ? 'text-[#2dd4bf]' : 'text-[var(--text2)]';
+                    const uncColor = u.tier === 'robust' ? 'text-[var(--status-pass)]' : u.tier === 'sensitive' ? 'text-[var(--status-warn)]' : u.tier === 'contender' ? 'text-[var(--selection)]' : 'text-[var(--text2)]';
                     uncEl.className = `text-[10px] mb-1.5 font-mono ${uncColor}`;
                     uncEl.textContent = `P(Front 1): ${u.pFront1}% · ${u.tier}`;
                     wrap.appendChild(uncEl);

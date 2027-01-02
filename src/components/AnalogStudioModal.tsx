@@ -47,10 +47,10 @@ const ATOM_COLORS: Record<string, string> = {
   C: '#E8E6E3',
   N: '#7BA8B8',
   O: '#E07070',
-  S: '#D9C26B',
+  S: '#E5B96F',
   F: '#5CB8AE',
-  Cl: '#6BC78E',
-  Br: '#D4956A',
+  Cl: '#4ADE80',
+  Br: '#C489A4',
   P: '#E5B96F',
 };
 
@@ -67,7 +67,7 @@ const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boole
 const BUILTIN_AXIS_KEYS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'SC'] as const;
 
 function atomColor(symbol: string): string {
-  return ATOM_COLORS[symbol] ?? '#B0B0B0';
+  return ATOM_COLORS[symbol] ?? '#9C9893';
 }
 
 export default function AnalogStudioModal({

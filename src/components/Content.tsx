@@ -164,7 +164,7 @@ export default function Content({
       )}
 
       {/* Mobile-only 5-group switcher (desktop tabs live centered in Header) */}
-      <nav aria-label="Workspace sections" className="md:hidden mb-3 flex items-center gap-0.5 overflow-x-auto pb-1 border-b border-[var(--border-5)]">
+      <nav aria-label="Mobile workspace sections" className="md:hidden mb-3 flex items-center gap-0.5 overflow-x-auto pb-1 border-b border-[var(--border-5)]">
         {VIEW_GROUPS.map((grp) => {
           const isActive = grp.id === activeGroup;
           return (
@@ -267,7 +267,7 @@ export default function Content({
                   if (!out) { onToast?.('No chart to copy on this tab'); return; }
                   const ok = await copyCanvasAsPng(out);
                   if (!ok) {
-                    onToast?.('Clipboard image copy blocked — use PNG download');
+                    onToast?.('Clipboard image copy blocked. Use PNG download');
                     return;
                   }
                   setCopiedChart(true);

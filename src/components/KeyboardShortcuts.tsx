@@ -18,7 +18,7 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ['↓', '→'], desc: 'Next molecule' },
       { keys: ['['], desc: 'Previous tab' },
       { keys: [']'], desc: 'Next tab' },
-      { keys: ['1', '–', '9'], desc: 'Jump to tab 1–9' },
+      { keys: ['1', '–', '9'], desc: 'Jump to tab 1–9 (of 16)' },
       { keys: ['0'], desc: 'Jump to last tab' },
     ],
   },
@@ -78,7 +78,7 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
         className="bg-[var(--bg)] border border-[var(--border-10)] rounded-xl shadow-2xl w-[420px] max-w-[90vw] max-h-[80vh] overflow-y-auto custom-scrollbar"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2.5">
           <h2 className="text-[15px] font-semibold text-[var(--text-heading)]">Keyboard Shortcuts</h2>
           <button
             type="button"
@@ -92,24 +92,24 @@ export default function KeyboardShortcuts({ isOpen, onClose }: { isOpen: boolean
         </div>
 
         {/* Groups */}
-        <div className="px-5 pb-5 space-y-5">
+        <div className="px-5 pb-4 space-y-3.5">
           {GROUPS.map((group) => (
             <div key={group.title}>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text2/60 mb-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text2/60 mb-1.5">
                 {group.title}
               </h3>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {group.shortcuts.map((s, i) => (
-                  <div key={i} className="flex items-center justify-between py-1">
-                    <span className="text-[13px] text-[var(--text2)]">{s.desc}</span>
-                    <div className="flex items-center gap-1">
+                  <div key={i} className="flex items-center justify-between py-0.5 gap-3">
+                    <span className="text-[12.5px] text-[var(--text2)]">{s.desc}</span>
+                    <div className="flex items-center gap-1 shrink-0">
                       {s.keys.map((key, ki) => (
-                        <span key={ki}>
+                        <span key={ki} className="inline-flex items-center gap-1">
                           {ki > 0 && key !== '–' && s.keys[ki - 1] !== '–' && (
-                            <span className="text-[11px] text-text2/40 mx-0.5">/</span>
+                            <span className="text-[11px] text-text2/50 px-0.5">or</span>
                           )}
                           {key === '–' ? (
-                            <span className="text-[11px] text-text2/40 mx-0.5">–</span>
+                            <span className="text-[11px] text-text2/40">–</span>
                           ) : (
                             <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium text-[var(--text)] bg-[var(--surface2)] border border-[var(--border-10)] rounded shadow-sm leading-none">
                               {key}

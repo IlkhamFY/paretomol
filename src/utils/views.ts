@@ -38,7 +38,7 @@ export const VIEWS: ViewDef[] = [
   { id: 'chemspace', label: 'Chem Space', group: 'structure', hint: 'UMAP, PCA or t-SNE over Morgan fingerprints' },
   { id: 'similarity', label: 'Similarity', group: 'structure', hint: 'Pairwise Tanimoto heat map' },
   // Properties
-  { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Geometric-mean desirability score' },
+  { id: 'mpo', label: 'MPO', group: 'properties', hint: 'Oral, Pfizer CNS (Wager 2010), lead-like, and custom desirability scoring' },
   { id: 'scoring', label: 'Scoring', group: 'properties', hint: 'Weighted Chebyshev ranking against a property profile' },
   { id: 'radar', label: 'Radar', group: 'properties', hint: 'Normalised property profile per molecule' },
   { id: 'parallel', label: 'Parallel', group: 'properties', hint: 'Parallel coordinates with per-axis brushing' },

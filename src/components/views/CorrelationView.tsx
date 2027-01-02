@@ -19,16 +19,33 @@ interface CorrelationViewProps {
   setSelectedMolIdx?: (idx: number | null) => void;
 }
 
-const CORE_PROPS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA', 'RotBonds', 'FrCSP3', 'Rings', 'HeavyAtoms', 'MR'] as const;
+const CORE_PROPS = [
+  'MW',
+  'LogP',
+  'LogD74',
+  'LogS',
+  'TPSA',
+  'QED',
+  'HBD',
+  'HBA',
+  'RotBonds',
+  'FrCSP3',
+  'Rings',
+  'HeavyAtoms',
+  'MR',
+] as const;
 
 type CorrMetric = 'spearman' | 'pearson';
 type ScopeMode = 'focus' | 'core' | 'all';
 
+const ACTIVE_PILL_CLASS =
+  'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]';
+
 function correlationRgba(r: number, alpha = 1): string {
   const clamped = Math.max(-1, Math.min(1, r));
-  const base = [40, 39, 37];
-  const pos = [214, 92, 86];
-  const neg = [78, 152, 168];
+  const base = [36, 35, 32]; // --surface2 (#242320)
+  const pos = [224, 112, 112]; // --red (#E07070)
+  const neg = [123, 168, 184]; // --cyan (#7BA8B8)
   const target = clamped >= 0 ? pos : neg;
   const t = Math.abs(clamped);
   const ch = (i: number) => Math.round(base[i] + t * (target[i] - base[i]));
@@ -100,11 +117,12 @@ function CorrelationView({
           }
         }
         const nVal = xs.length;
-        const rVal = i === j
-          ? 1
-          : metric === 'spearman'
-            ? spearmanCorrelation(xs, ys)
-            : pearsonCorrelation(xs, ys);
+        const rVal =
+          i === j
+            ? 1
+            : metric === 'spearman'
+              ? spearmanCorrelation(xs, ys)
+              : pearsonCorrelation(xs, ys);
         const pVal = i === j ? 0 : correlationPValue(rVal, nVal);
         rMat[i][j] = rVal;
         rMat[j][i] = rVal;
@@ -144,7 +162,12 @@ function CorrelationView({
   );
 
   const activePair = useMemo(() => {
-    if (selectedPair && propKeys.includes(selectedPair.xKey) && propKeys.includes(selectedPair.yKey) && selectedPair.xKey !== selectedPair.yKey) {
+    if (
+      selectedPair &&
+      propKeys.includes(selectedPair.xKey) &&
+      propKeys.includes(selectedPair.yKey) &&
+      selectedPair.xKey !== selectedPair.yKey
+    ) {
       return selectedPair;
     }
     if (pairs.length === 0) return null;
@@ -206,8 +229,7 @@ function CorrelationView({
 
   return (
     <div className="space-y-4">
-      {/* Header Controls */}
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Property Correlations</h3>
           <p className="text-[11px] text-[var(--text2)] mt-0.5">
@@ -215,7 +237,7 @@ function CorrelationView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
+          <div className="inline-flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
             {([
               { id: 'spearman', label: 'Spearman ρ' },
               { id: 'pearson', label: 'Pearson r' },
@@ -224,10 +246,8 @@ function CorrelationView({
                 key={opt.id}
                 type="button"
                 onClick={() => setMetric(opt.id)}
-                className={`px-2.5 py-1 rounded transition-colors ${
-                  metric === opt.id
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                className={`h-7 px-2.5 rounded-md font-medium transition-all whitespace-nowrap ${
+                  metric === opt.id ? ACTIVE_PILL_CLASS : 'text-[var(--text2)] hover:text-[var(--text)]'
                 }`}
               >
                 {opt.label}
@@ -235,7 +255,7 @@ function CorrelationView({
             ))}
           </div>
           {customPropNames.length > 0 && (
-            <div className="flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
+            <div className="inline-flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
               {([
                 { id: 'focus', label: 'Focus' },
                 { id: 'core', label: 'Core' },
@@ -245,10 +265,8 @@ function CorrelationView({
                   key={opt.id}
                   type="button"
                   onClick={() => setScope(opt.id)}
-                  className={`px-2 py-1 rounded transition-colors ${
-                    scope === opt.id
-                      ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                      : 'text-[var(--text2)] hover:text-[var(--text)]'
+                  className={`h-7 px-2.5 rounded-md font-medium transition-all whitespace-nowrap ${
+                    scope === opt.id ? ACTIVE_PILL_CLASS : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {opt.label}
@@ -259,11 +277,10 @@ function CorrelationView({
         </div>
       </div>
 
-      {/* Matrix + Live Pair Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px] min-h-[18px]">
-            <div className="flex items-center gap-3 text-[var(--text2)]">
+            <div className="flex items-center gap-3 text-[var(--text2)] tabular-nums">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-sm" style={{ background: correlationRgba(-1) }} />
                 −1
@@ -278,8 +295,9 @@ function CorrelationView({
               </span>
             </div>
             {hoverInfo && (
-              <span className="font-mono text-[var(--text-heading)]">
-                {labelFor(hoverInfo.yKey)} × {labelFor(hoverInfo.xKey)}: {metricSymbol} = {hoverInfo.r >= 0 ? '+' : ''}{hoverInfo.r.toFixed(2)} · p={formatPValue(hoverInfo.p)} · n={hoverInfo.n}
+              <span className="font-mono tabular-nums text-[var(--text-heading)]">
+                {labelFor(hoverInfo.yKey)} × {labelFor(hoverInfo.xKey)}: {metricSymbol} = {hoverInfo.r >= 0 ? '+' : ''}
+                {hoverInfo.r.toFixed(2)} · p={formatPValue(hoverInfo.p)} · n={hoverInfo.n}
               </span>
             )}
           </div>
@@ -289,10 +307,9 @@ function CorrelationView({
               viewBox={`0 0 ${svgW} ${svgH}`}
               width={svgW}
               height={svgH}
-              className="block w-full max-w-full h-auto select-none"
+              className="block min-w-[420px] sm:min-w-0 w-full h-auto select-none"
               onMouseLeave={() => setHoveredCell(null)}
             >
-              {/* Column labels */}
               {propKeys.map((key, j) => {
                 const cx = padL + j * cell + cell / 2;
                 const active = hoveredCell?.j === j;
@@ -313,7 +330,6 @@ function CorrelationView({
                 );
               })}
 
-              {/* Row labels & tiles */}
               {propKeys.map((rowKey, i) => {
                 const ry = padT + i * cell + cell / 2;
                 const rowActive = hoveredCell?.i === i;
@@ -353,7 +369,7 @@ function CorrelationView({
                             height={cell - 1.5}
                             rx={2}
                             fill={correlationRgba(r)}
-                            stroke={isSelected ? '#2DD4BF' : isHovered ? '#F7F6F4' : 'none'}
+                            stroke={isSelected ? '#5CB8AE' : isHovered ? '#F7F6F4' : 'none'}
                             strokeWidth={isSelected ? 1.8 : 1.1}
                           />
                           {cell >= 26 && (
@@ -363,7 +379,7 @@ function CorrelationView({
                               textAnchor="middle"
                               fontSize={cell >= 32 ? 8.5 : 7.5}
                               fontFamily="'Geist Mono', monospace"
-                              fill={Math.abs(r) > 0.5 ? '#FFFFFF' : '#E8E6E3'}
+                              fill={Math.abs(r) > 0.5 ? '#F7F6F4' : '#E8E6E3'}
                               opacity={isDiag ? 0.55 : 0.95}
                             >
                               {isDiag ? '1' : r.toFixed(1)}
@@ -379,7 +395,6 @@ function CorrelationView({
           </div>
         </div>
 
-        {/* Live Pair Inspector */}
         {inspector && (
           <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
@@ -387,16 +402,16 @@ function CorrelationView({
                 <div className="text-[13px] font-medium text-[var(--text-heading)] truncate">
                   {labelFor(inspector.xKey)} × {labelFor(inspector.yKey)}
                 </div>
-                <div className="text-[10px] text-[var(--text2)] mt-0.5">
+                <div className="text-[10px] text-[var(--text2)] tabular-nums mt-0.5">
                   Pair inspector · n={inspector.pts.length}
                 </div>
               </div>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
                   inspector.badge === 'Redundant'
-                    ? 'bg-[#D65C56]/20 text-[#F87171]'
+                    ? 'bg-red/20 text-[var(--red)]'
                     : inspector.badge === 'Trade-off'
-                      ? 'bg-[#4E98A8]/20 text-[#5EEAD4]'
+                      ? 'bg-cyan/20 text-[var(--selection)]'
                       : 'bg-[var(--surface2)] text-[var(--text2)]'
                 }`}
               >
@@ -471,7 +486,7 @@ function CorrelationView({
                       x2={toX(maxX)}
                       y2={toY(lineY2)}
                       clipPath={`url(#${clipId})`}
-                      stroke={inspector.activeR >= 0 ? 'rgba(214,92,86,0.75)' : 'rgba(78,152,168,0.85)'}
+                      stroke={inspector.activeR >= 0 ? 'rgba(224,112,112,0.78)' : 'rgba(123,168,184,0.85)'}
                       strokeWidth={1.5}
                       strokeDasharray="4 3"
                     />
@@ -488,15 +503,15 @@ function CorrelationView({
                         onClick={() => setSelectedMolIdx?.(isSel ? null : pt.molIdx)}
                       >
                         {isSel && (
-                          <circle cx={cx} cy={cy} r={6.5} fill="none" stroke="#2DD4BF" strokeWidth={1.6} />
+                          <circle cx={cx} cy={cy} r={6.5} fill="none" stroke="#5CB8AE" strokeWidth={1.6} />
                         )}
                         <circle
                           cx={cx}
                           cy={cy}
                           r={pt.isPareto ? 4.2 : 3.4}
-                          fill={pt.isPareto ? '#E5B96F' : '#798F81'}
-                          fillOpacity={pt.isPareto ? 0.95 : 0.72}
-                          stroke={pt.isPareto ? '#FDE68A' : 'none'}
+                          fill={pt.isPareto ? '#4ADE80' : '#798F81'}
+                          fillOpacity={pt.isPareto ? 0.92 : 0.72}
+                          stroke={pt.isPareto ? '#9DB8A5' : 'none'}
                           strokeWidth={pt.isPareto ? 0.9 : 0}
                         />
                       </g>
@@ -518,13 +533,13 @@ function CorrelationView({
               );
             })()}
 
-            <div className="h-[16px] text-[10px] font-mono text-[var(--text2)] truncate">
+            <div className="h-[16px] text-[10px] font-mono tabular-nums text-[var(--text2)] truncate">
               {hoveredMol
                 ? `${hoveredMol.name.replace(/_/g, ' ')}: (${formatStatValue(hoveredMol.x)}, ${formatStatValue(hoveredMol.y)})`
-                : 'Gold = Front 1 · Click dot to pin'}
+                : 'Green = Front 1 · Click dot to pin'}
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono">
+            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono tabular-nums">
               <div>
                 <div className="text-text2/70 font-sans">Spearman</div>
                 <div className="text-[var(--text-heading)]">{inspector.rho >= 0 ? '+' : ''}{inspector.rho.toFixed(2)}</div>
@@ -546,7 +561,6 @@ function CorrelationView({
         )}
       </div>
 
-      {/* Strongest Pairs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4">
           <h4 className="text-[12px] font-medium text-[var(--text-heading)] mb-2.5">
@@ -566,14 +580,14 @@ function CorrelationView({
                   <span className="text-[12px] text-[var(--text)] truncate">
                     {labelFor(propKeys[p.i])} × {labelFor(propKeys[p.j])}
                     {p.bothObj && (
-                      <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] bg-[#E5B96F]/15 text-[#E5B96F]">
+                      <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] bg-yellow/15 text-[var(--yellow)]">
                         Objective
                       </span>
                     )}
                   </span>
                   <span
-                    className="text-[11px] font-mono px-2 py-0.5 rounded shrink-0"
-                    style={{ background: correlationRgba(p.r, 0.25), color: p.r > 0.3 ? '#F87171' : 'var(--text2)' }}
+                    className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded shrink-0"
+                    style={{ background: correlationRgba(p.r, 0.25), color: p.r > 0.3 ? '#E07070' : 'var(--text2)' }}
                   >
                     +{p.r.toFixed(3)}
                   </span>
@@ -601,14 +615,14 @@ function CorrelationView({
                   <span className="text-[12px] text-[var(--text)] truncate">
                     {labelFor(propKeys[p.i])} × {labelFor(propKeys[p.j])}
                     {p.bothObj && (
-                      <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] bg-[#E5B96F]/15 text-[#E5B96F]">
+                      <span className="ml-1.5 px-1 py-0.5 rounded text-[9px] bg-yellow/15 text-[var(--yellow)]">
                         Objective
                       </span>
                     )}
                   </span>
                   <span
-                    className="text-[11px] font-mono px-2 py-0.5 rounded shrink-0"
-                    style={{ background: correlationRgba(p.r, 0.25), color: p.r < -0.3 ? '#5EEAD4' : 'var(--text2)' }}
+                    className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded shrink-0"
+                    style={{ background: correlationRgba(p.r, 0.25), color: p.r < -0.3 ? '#5CB8AE' : 'var(--text2)' }}
                   >
                     {p.r.toFixed(3)}
                   </span>
@@ -619,11 +633,10 @@ function CorrelationView({
         </div>
       </div>
 
-      {/* Concise Guide */}
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg px-4 py-3 text-[11px] text-[var(--text2)] flex flex-wrap gap-x-6 gap-y-1">
-        <span><strong className="text-[#F87171]">{metricSymbol} &ge; 0.65 (red)</strong> redundant objectives</span>
-        <span><strong className="text-[#5EEAD4]">{metricSymbol} &le; −0.45 (teal)</strong> genuine trade-off</span>
-        <span><strong className="text-[var(--text)]">|{metricSymbol}| &lt; 0.3 (neutral slate)</strong> independent signals</span>
+        <span><strong className="text-[var(--red)]">{metricSymbol} ≥ 0.65 (coral)</strong> redundant objectives</span>
+        <span><strong className="text-[var(--selection)]">{metricSymbol} ≤ −0.45 (teal)</strong> genuine trade-off</span>
+        <span><strong className="text-[var(--text)]">|{metricSymbol}| &lt; 0.3 (neutral)</strong> independent signals</span>
       </div>
     </div>
   );

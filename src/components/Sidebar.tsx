@@ -9,6 +9,7 @@ import { aggregateChEMBLActivities } from '../utils/chembl';
 import type { ChEMBLActivityRecord } from '../utils/chembl';
 import { isStrictOfflineMode, setStrictOfflineMode } from '../utils/privacy';
 import { labelFor } from '../utils/propertyLabels';
+import { ADMET_AI_PROPERTY_META } from '../utils/admetAI';
 import { inferObjectives, inferObjectiveDirection } from '../utils/objectives';
 import { loadFDAReference, getFDAPercentile, PROP_TO_FDA } from '../utils/fda_reference';
 import type { FDADrug } from '../utils/fda_reference';
@@ -145,7 +146,7 @@ export default function Sidebar({
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isRDKitReady, setIsRDKitReady] = useState(false);
-  const [status, setStatus] = useState<{msg: string, type: 'success'|'error'|'info'}>({ msg: 'loading rdkit...', type: 'info' });
+  const [status, setStatus] = useState<{msg: string, type: 'success'|'error'|'info'}>({ msg: 'Loading RDKit…', type: 'info' });
   const [progress, setProgress] = useState<{ done: number; total: number; phase?: 'resolve' | 'analyze' } | null>(null);
   const [chemblInput, setChemblInput] = useState('');
   const [chemblOpen, setChemblOpen] = useState(false);
@@ -201,12 +202,12 @@ export default function Sidebar({
   const handleResolveNames = async () => {
     if (resolvingNames || molecules.length === 0) return;
     setResolvingNames(true);
-    setStatus({ msg: 'Resolving molecule names via PubChem...', type: 'info' });
+    setStatus({ msg: 'Resolving molecule names via PubChem…', type: 'info' });
     try {
       await enrichMoleculeNames(molecules, (enriched) => setMolecules(enriched));
       setStatus({ msg: 'Name resolution complete', type: 'success' });
     } catch {
-      setStatus({ msg: 'Name resolution failed — PubChem unreachable', type: 'error' });
+      setStatus({ msg: 'Name resolution failed: PubChem unreachable', type: 'error' });
     } finally {
       setResolvingNames(false);
     }
@@ -257,7 +258,7 @@ export default function Sidebar({
 
   useEffect(() => {
     if (!isRDKitReady || !initialPayloadFromUrl?.trim() || !onUrlPayloadConsumed) return;
-    setStatus({ msg: 'Loading from link...', type: 'info' });
+    setStatus({ msg: 'Loading from link…', type: 'info' });
     parseAndAnalyze(initialPayloadFromUrl, { stripSalts, allowExternalLookups: allowExternal })
       .then(({ molecules: newMols, errors, failedLookups, desaltedCount = 0 }) => {
         setMolecules(newMols);
@@ -299,7 +300,7 @@ export default function Sidebar({
     setIsLoading(true);
     setProgress(null);
     const useChunked = lineCount >= CHUNK_THRESHOLD;
-    setStatus({ msg: useChunked ? `Starting… 0/${lineCount}` : 'Crunching descriptors...', type: 'info' });
+    setStatus({ msg: useChunked ? `Starting… 0/${lineCount}` : 'Crunching descriptors…', type: 'info' });
 
     try {
       const result = useChunked
@@ -309,7 +310,7 @@ export default function Sidebar({
             allowExternalLookups: allowExternal,
             onProgress: (done, total, phase) => {
               setProgress({ done, total, phase });
-              const msg = phase === 'resolve' ? `Resolving names ${done}/${total}...` : `Analyzing ${done}/${total}...`;
+              const msg = phase === 'resolve' ? `Resolving names ${done}/${total}…` : `Analyzing ${done}/${total}…`;
               setStatus({ msg, type: 'info' });
             },
           })
@@ -392,7 +393,7 @@ export default function Sidebar({
       return;
     }
     if (result.matchCount === 0) {
-      setAssayStatus('No molecules matched — check SMILES or Name column');
+      setAssayStatus('No molecules matched. Check SMILES or Name column');
       return;
     }
     // Merge new prop names
@@ -413,7 +414,7 @@ export default function Sidebar({
     // key each match was made on, what was aggregated, what disagreed, what was
     // censored, and what failed to match at all.
     const rep = result.report;
-    const parts = [`Merged ${result.newPropNames.join(', ')} — ${rep.matched}/${molecules.length} matched`];
+    const parts = [`Merged ${result.newPropNames.join(', ')}: ${rep.matched}/${molecules.length} matched`];
     const via = [
       rep.matchedBy.canonicalSmiles ? `${rep.matchedBy.canonicalSmiles} by structure` : '',
       rep.matchedBy.inchi ? `${rep.matchedBy.inchi} by InChI` : '',
@@ -462,7 +463,7 @@ export default function Sidebar({
 
   const handleFileUpload = async (file: File) => {
     if (!isRDKitReady) {
-      setStatus({ msg: 'Waiting for RDKit...', type: 'info' });
+      setStatus({ msg: 'Waiting for RDKit…', type: 'info' });
       return;
     }
 
@@ -475,7 +476,7 @@ export default function Sidebar({
     }
 
     setIsLoading(true);
-    setStatus({ msg: isSDF ? 'Parsing SDF...' : 'Parsing CSV/TSV...', type: 'info' });
+    setStatus({ msg: isSDF ? 'Parsing SDF…' : 'Parsing CSV/TSV…', type: 'info' });
 
     try {
       const text = await file.text();
@@ -565,11 +566,11 @@ export default function Sidebar({
     if (!isRDKitReady) return;
     setIsLoading(true);
     setProgress({ done: 0, total: ids.length });
-    setStatus({ msg: `Fetching ChEMBL ${0}/${ids.length}...`, type: 'info' });
+    setStatus({ msg: `Fetching ChEMBL ${0}/${ids.length}…`, type: 'info' });
     try {
       const lines = await fetchChEMBLBatch(ids, (done, total) => {
         setProgress({ done, total });
-        setStatus({ msg: `Fetching ChEMBL ${done}/${total}...`, type: 'info' });
+        setStatus({ msg: `Fetching ChEMBL ${done}/${total}…`, type: 'info' });
       });
       setProgress(null);
       if (lines.length === 0) {
@@ -598,7 +599,7 @@ export default function Sidebar({
   const handleFetchTarget = async () => {
     if (!targetInput.trim() || !isRDKitReady) return;
     setIsLoading(true);
-    setStatus({ msg: 'Fetching from ChEMBL API...', type: 'info' });
+    setStatus({ msg: 'Fetching from ChEMBL API…', type: 'info' });
 
     try {
       const targetId = targetInput.trim().toUpperCase();
@@ -612,7 +613,7 @@ export default function Sidebar({
       const MAX_PAGES = 5;
       while (nextUrl && page < MAX_PAGES) {
         page++;
-        setStatus({ msg: `Fetching ${targetId} page ${page}/${MAX_PAGES} (${allActivities.length} records)...`, type: 'info' });
+        setStatus({ msg: `Fetching ${targetId} page ${page}/${MAX_PAGES} (${allActivities.length} records)…`, type: 'info' });
         const res: Response = await fetch(nextUrl);
         if (!res.ok) throw new Error(`ChEMBL API error: ${res.status}`);
         const data = (await res.json()) as {
@@ -645,7 +646,7 @@ export default function Sidebar({
 
       // Deduplicate by canonical SMILES and aggregate repeated measurements via median.
       const entries = aggregateChEMBLActivities(allActivities);
-      setStatus({ msg: `Found ${entries.length} unique compounds, analyzing...`, type: 'info' });
+      setStatus({ msg: `Found ${entries.length} unique compounds, analyzing…`, type: 'info' });
 
       const lines = entries.map(e => `${e.smiles} ${e.name}`).join('\n');
       const result = await parseAndAnalyze(lines, { stripSalts, allowExternalLookups: false });
@@ -672,7 +673,7 @@ export default function Sidebar({
       setSelectedMolIdx(null);
       setInput(lines);
       const fmtLabel = assayFormat === 'B' ? 'binding' : assayFormat === 'F' ? 'functional' : 'all formats';
-      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${allActivities.length} ${fmtLabel} activities, median aggregated) — assays: ${baoSummary}`, type: 'success' });
+      setStatus({ msg: `Loaded ${result.molecules.length} compounds from ${targetId} (${allActivities.length} ${fmtLabel} activities, median aggregated). Assays: ${baoSummary}`, type: 'success' });
       onToast?.(`${result.molecules.length} compounds from ${targetId} (${fmtLabel})`);
     } catch (e: unknown) {
       setStatus({ msg: `ChEMBL error: ${e instanceof Error ? e.message : String(e)}`, type: 'error' });
@@ -824,7 +825,7 @@ export default function Sidebar({
                     setTimeout(() => handleAnalyze(), 0);
                   }
                 } catch {
-                  onToast?.('Clipboard access denied — paste manually into the text box');
+                  onToast?.('Clipboard access denied. Paste manually into the text box');
                 }
               }}
               disabled={!isRDKitReady || isLoading}
@@ -861,7 +862,7 @@ export default function Sidebar({
               className="mt-2 w-full px-2.5 py-1.5 bg-[var(--surface2)] border border-[var(--border-5)] rounded text-[11px] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors disabled:opacity-40"
               title="Sends unnamed molecule SMILES to PubChem to retrieve common names"
             >
-              {resolvingNames ? 'Resolving names...' : 'Resolve names via PubChem'}
+              {resolvingNames ? 'Resolving names…' : 'Resolve names via PubChem'}
             </button>
           )}
           {/* Assay merge — only when molecules already loaded */}
@@ -970,7 +971,7 @@ export default function Sidebar({
                   type="text"
                   value={chemblInput}
                   onChange={(e) => setChemblInput(e.target.value)}
-                  placeholder="CHEMBL1, CHEMBL2, ..."
+                  placeholder="CHEMBL1, CHEMBL2, …"
                   className="w-full bg-[var(--surface)] border border-[var(--border-5)] rounded px-2 py-1.5 text-[12px] text-[var(--text)] placeholder-[var(--text2)] outline-none focus:border-[var(--accent)]"
                 />
                 <button
@@ -1012,7 +1013,7 @@ export default function Sidebar({
                   <select
                     value={assayFormat}
                     onChange={(e) => setAssayFormat(e.target.value as 'B' | 'F' | 'all')}
-                    className="flex-1 bg-[var(--surface)] border border-[var(--border-5)] rounded px-2 py-1 text-[11px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    className="flex-1 h-7 bg-[var(--surface)] border border-[var(--border-5)] rounded px-2 text-[11px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
                   >
                     <option value="B">Binding (biochemical)</option>
                     <option value="F">Functional</option>
@@ -1158,7 +1159,7 @@ export default function Sidebar({
                         }}
                         className=""
                       />
-                      <span className="text-[var(--selection)] flex-1 min-w-0 truncate" title={key}>{labelFor(key)}</span>
+                      <span className="text-[var(--selection)] flex-1 min-w-0 truncate" title={key}>{ADMET_AI_PROPERTY_META[key]?.label ?? labelFor(key).replace(/_/g, ' ')}</span>
                       <CoverageNote objKey={key} />
                       {isActive && (
                         <button
@@ -1244,7 +1245,7 @@ export default function Sidebar({
                           }}
                           className=""
                         />
-                        <span className="text-[var(--status-warn)] flex-1 min-w-0 truncate" title={key}>{labelFor(key)}</span>
+                        <span className="text-[var(--status-warn)] flex-1 min-w-0 truncate" title={key}>{ADMET_AI_PROPERTY_META[key]?.label ?? labelFor(key).replace(/_/g, ' ')}</span>
                         <CoverageNote objKey={key} />
                         {isActive && (
                           <button
@@ -1589,8 +1590,8 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
           ? 'bg-[var(--selection-bg)] border-selection/55 ring-1 ring-selection/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
           : isSelected
             ? m.paretoRank === 1
-              ? 'bg-[#20211E] border-status-pass/45 ring-1 ring-status-pass/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(74,222,128,0.22),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
-              : 'bg-[#21201E] border-accent-fg/45 ring-1 ring-accent-fg/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(157,184,165,0.20),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
+              ? 'bg-[var(--surface2)] border-status-pass/45 ring-1 ring-status-pass/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(74,222,128,0.22),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
+              : 'bg-[var(--surface2)] border-accent-fg/45 ring-1 ring-accent-fg/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_0_20px_-6px_rgba(157,184,165,0.20),0_10px_24px_-8px_rgba(0,0,0,0.55)]'
             : isHovered
               ? 'bg-surface2/50 border-[var(--border-10)]'
               : 'bg-[var(--surface)] border-[var(--border-5)] hover:border-[var(--border-10)] hover:bg-surface2/40'
@@ -1712,9 +1713,6 @@ const MoleculeCard = memo(function MoleculeCard({ index, molecule: m, isSelected
                 </span>
               )}
             </div>
-            {priceDisplay.status === 'unchecked' && onCheckPrices && (
-              <div className="text-[10px] text-[var(--text2)]">Check $ sends structures to MolPort.</div>
-            )}
           </div>
         </div>
       </div>

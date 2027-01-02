@@ -113,31 +113,34 @@ export default function PinnedCandidates({ molecules, pinned, togglePin, clearPi
 
       {open && (
         <div className="overflow-x-auto mt-2.5 pt-2.5 border-t border-[var(--border-5)] pb-1">
-          <table className="w-full min-w-[520px] text-[12px] border-collapse">
+          <table className="w-auto text-[12px] border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-10)] align-bottom">
                 <th className="text-left font-medium text-[var(--text2)] py-2 pr-4 w-[120px]">Property</th>
                 {pins.map((i) => (
                   <th key={i} className="text-left font-medium py-2 pr-4 min-w-[140px]">
-                    <div className="relative h-[72px] w-[120px] mb-1.5 bg-[var(--bg-deep)] border border-[var(--border-5)] rounded-md [&>svg]:max-w-full [&>svg]:max-h-full flex items-center justify-center">
+                    <div className="h-[72px] w-[120px] mb-1.5 bg-[var(--bg-deep)] border border-[var(--border-5)] rounded-md [&>svg]:max-w-full [&>svg]:max-h-full flex items-center justify-center">
                       <span dangerouslySetInnerHTML={{ __html: themedSvg(getMolSvg(molecules[i].smiles)) }} className="w-full h-full flex items-center justify-center" />
+                    </div>
+                    <div className="flex items-center gap-1 max-w-[156px]">
+                      <button
+                        type="button"
+                        onClick={() => onSelectMolecule?.(i)}
+                        title={molecules[i].name.replace(/_/g, ' ')}
+                        className="text-[12px] font-semibold text-[var(--text-heading)] hover:text-[var(--accent-fg)] text-left truncate flex-1 min-w-0 transition-colors"
+                      >
+                        {molecules[i].name.replace(/_/g, ' ')}
+                      </button>
                       <button
                         type="button"
                         onClick={() => togglePin(i)}
                         aria-label={`Unpin ${molecules[i].name}`}
-                        className="absolute top-1 right-1 w-5 h-5 inline-flex items-center justify-center rounded bg-surface/90 border border-[var(--border-5)] text-[var(--text2)] hover:text-[var(--status-fail)] transition-colors"
+                        title={`Unpin ${molecules[i].name.replace(/_/g, ' ')}`}
+                        className="shrink-0 w-5 h-5 inline-flex items-center justify-center rounded text-[var(--text2)] hover:text-[var(--status-fail)] hover:bg-[var(--status-fail-bg)] transition-colors"
                       >
-                        <X size={10} />
+                        <X size={11} />
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onSelectMolecule?.(i)}
-                      title={molecules[i].name.replace(/_/g, ' ')}
-                      className="text-[12px] font-semibold text-[var(--text-heading)] hover:text-[var(--accent-fg)] text-left truncate max-w-[18ch] block transition-colors"
-                    >
-                      {molecules[i].name.replace(/_/g, ' ')}
-                    </button>
                     <span className="font-mono text-[10px] text-[var(--text2)]">
                       {molecules[i].paretoRank == null ? 'unranked' : `F${molecules[i].paretoRank}`}
                     </span>

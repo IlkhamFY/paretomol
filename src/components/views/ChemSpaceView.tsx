@@ -13,8 +13,10 @@ interface ChemSpaceViewProps {
 }
 
 type ColorBy = string;
-
 type ProjectionMethod = 'umap' | 'pca' | 'tsne';
+
+const SPECULAR_ACTIVE =
+  'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]';
 
 const MISSING_POINT_COLOR = '#4D4A45';
 const RAMP_LOW = '#7BA8B8';   // --cyan
@@ -49,7 +51,7 @@ function readNumericValue(mol: Molecule, key: string): number | null {
 function fpToVector(fp: string): number[] {
   const out = new Array(fp.length);
   for (let i = 0; i < fp.length; i++) {
-    out[i] = fp.charCodeAt(i) === 49 ? 1 : 0; // '1' = 49
+    out[i] = fp.charCodeAt(i) === 49 ? 1 : 0;
   }
   return out;
 }
@@ -92,15 +94,15 @@ function ChemSpaceView({
   const molPositionsRef = useRef<{ x: number; y: number; idx: number }[]>([]);
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  const [colorBy, setColorBy] = useState<ColorBy>('pareto');
+  const [colorByChoice, setColorByChoice] = useState<ColorBy>('pareto');
   const [projection, setProjection] = useState<ProjectionMethod>('umap');
   const [fpRadius, setFpRadius] = useState(2);
+  const [showLabels, setShowLabels] = useState(false);
   const [embedding, setEmbedding] = useState<number[][] | null>(null);
   const [isComputing, setIsComputing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  // Build available color-by options including built-in and custom properties
   const { builtInColorOptions, customColorOptions, optionLabelMap } = useMemo(() => {
     const seen = new Set<string>();
     const builtIn: { value: string; label: string }[] = [];
@@ -128,20 +130,14 @@ function ChemSpaceView({
       ['pareto', 'Pareto Rank'],
       ['lipinski', 'Lipinski Pass/Fail'],
     ]);
-    builtIn.forEach(o => labels.set(o.value, o.label));
-    custom.forEach(o => labels.set(o.value, o.label));
+    builtIn.forEach((o) => labels.set(o.value, o.label));
+    custom.forEach((o) => labels.set(o.value, o.label));
 
     return { builtInColorOptions: builtIn, customColorOptions: custom, optionLabelMap: labels };
   }, [customPropNames]);
 
-  // Reset colorBy to 'pareto' if a previously selected custom property disappears
-  useEffect(() => {
-    if (!optionLabelMap.has(colorBy)) {
-      setColorBy('pareto');
-    }
-  }, [optionLabelMap, colorBy]);
+  const colorBy = optionLabelMap.has(colorByChoice) ? colorByChoice : 'pareto';
 
-  // Precompute numeric range and missing count for the active gradient property
   const numericStats = useMemo(() => {
     if (colorBy === 'pareto' || colorBy === 'lipinski') {
       return { min: 0, max: 1, missingCount: 0, hasValues: false };
@@ -169,7 +165,10 @@ function ChemSpaceView({
   const panStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const basePositionsRef = useRef<{ x: number; y: number; idx: number }[]>([]);
 
-  const resetView = useCallback(() => { setZoom(1); setOffset({ x: 0, y: 0 }); }, []);
+  const resetView = useCallback(() => {
+    setZoom(1);
+    setOffset({ x: 0, y: 0 });
+  }, []);
 
   // ── Compute embedding whenever molecules or projection method change ────────
   useEffect(() => {
@@ -187,7 +186,7 @@ function ChemSpaceView({
         const fps = morganFpStrings(molecules, fpRadius).map(fpToVector);
 
         const first = fps[0];
-        const allSame = fps.every(fp => fp.every((v, i) => v === first[i]));
+        const allSame = fps.every((fp) => fp.every((v, i) => v === first[i]));
         if (allSame) {
           const fake: number[][] = molecules.map((_, i) => [
             Math.cos((2 * Math.PI * i) / molecules.length),
@@ -229,7 +228,6 @@ function ChemSpaceView({
     return () => clearTimeout(timer);
   }, [molecules, projection, fpRadius, resetView]);
 
-  // ── Get point color ─────────────────────────────────────────────────────────
   const getColor = useCallback(
     (mol: Molecule) => {
       if (colorBy === 'pareto') {
@@ -244,10 +242,13 @@ function ChemSpaceView({
       }
       const val = readNumericValue(mol, colorBy);
       if (val === null || !numericStats.hasValues) return MISSING_POINT_COLOR;
-      const t = numericStats.max === numericStats.min ? 0.5 : (val - numericStats.min) / (numericStats.max - numericStats.min);
+      const t =
+        numericStats.max === numericStats.min
+          ? 0.5
+          : (val - numericStats.min) / (numericStats.max - numericStats.min);
       return rampColor(t);
     },
-    [colorBy, numericStats]
+    [colorBy, numericStats],
   );
 
   // ── Draw canvas ─────────────────────────────────────────────────────────────
@@ -271,13 +272,32 @@ function ChemSpaceView({
     const H = rect.height;
     const pad = 40;
 
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const rootStyles = getComputedStyle(document.documentElement);
+    const bg = rootStyles.getPropertyValue('--bg').trim() || '#141312';
+    const bgDeep = rootStyles.getPropertyValue('--bg-deep').trim() || '#0E0D0C';
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    const xs = embedding.map(p => p[0]);
-    const ys = embedding.map(p => p[1]);
-    const xMin = Math.min(...xs), xMax = Math.max(...xs);
-    const yMin = Math.min(...ys), yMax = Math.max(...ys);
+    // Subtle coordinate crosshair at center
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(W / 2, pad / 2);
+    ctx.lineTo(W / 2, H - pad / 2);
+    ctx.moveTo(pad / 2, H / 2);
+    ctx.lineTo(W - pad / 2, H / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    const xs = embedding.map((p) => p[0]);
+    const ys = embedding.map((p) => p[1]);
+    const xMin = Math.min(...xs);
+    const xMax = Math.max(...xs);
+    const yMin = Math.min(...ys);
+    const yMax = Math.max(...ys);
     const xRange = xMax - xMin || 1;
     const yRange = yMax - yMin || 1;
 
@@ -334,11 +354,54 @@ function ChemSpaceView({
       }
     });
 
+    // Optional non-overlapping labels on Pareto F1 and selected points
+    if (showLabels) {
+      const placedBoxes: { x1: number; y1: number; x2: number; y2: number }[] = [];
+      const fontSize = Math.max(9.5, Math.min(11, 10.5 / Math.pow(zoom, 0.35)));
+      ctx.font = `500 ${fontSize}px Geist, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+
+      const ordered = [...basePositions].sort((a, b) => {
+        const rank = (idx: number) =>
+          idx === selectedMolIdx ? 3 : molecules[idx].paretoRank === 1 ? 2 : 1;
+        return rank(b.idx) - rank(a.idx);
+      });
+
+      for (const pos of ordered) {
+        const mol = molecules[pos.idx];
+        const isSelected = pos.idx === selectedMolIdx;
+        const isPareto = mol.paretoRank === 1;
+        if (!isSelected && !isPareto) continue;
+
+        const raw = mol.name.replace(/_/g, ' ');
+        const text = raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
+        const tw = ctx.measureText(text).width + 6;
+        const th = fontSize + 4;
+        const lx = pos.x;
+        const ly = pos.y - 10;
+        const box = { x1: lx - tw / 2, y1: ly - th, x2: lx + tw / 2, y2: ly };
+
+        const collides = placedBoxes.some(
+          (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2),
+        );
+        if (collides && !isSelected) continue;
+        placedBoxes.push(box);
+
+        ctx.fillStyle = bgDeep;
+        ctx.globalAlpha = 0.78;
+        ctx.fillRect(box.x1, box.y1 + 1, tw, th - 1);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = isSelected ? '#5CB8AE' : '#E8E6E3';
+        ctx.fillText(text, lx, ly);
+      }
+    }
+
     ctx.restore();
 
     basePositionsRef.current = basePositions;
     molPositionsRef.current = basePositions;
-  }, [embedding, molecules, selectedMolIdx, hoveredIdx, getColor, zoom, offset]);
+  }, [embedding, molecules, selectedMolIdx, hoveredIdx, getColor, zoom, offset, showLabels]);
 
   // ── Mouse handlers ──────────────────────────────────────────────────────────
   function screenToBase(clientX: number, clientY: number) {
@@ -352,7 +415,7 @@ function ChemSpaceView({
   function getHitMol(e: React.MouseEvent<HTMLCanvasElement>) {
     const { x, y } = screenToBase(e.clientX, e.clientY);
     const hitR = 12 / zoom;
-    return basePositionsRef.current.find(p => Math.hypot(p.x - x, p.y - y) < hitR) ?? null;
+    return basePositionsRef.current.find((p) => Math.hypot(p.x - x, p.y - y) < hitR) ?? null;
   }
 
   function handleMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -377,9 +440,10 @@ function ChemSpaceView({
         if (colorBy !== 'pareto' && colorBy !== 'lipinski') {
           const val = readNumericValue(mol, colorBy);
           const propLabel = optionLabelMap.get(colorBy) ?? colorBy;
-          labelText = val === null
-            ? `${baseName} · ${propLabel}: N/A`
-            : `${baseName} · ${propLabel}: ${formatTooltipNum(val)}`;
+          labelText =
+            val === null
+              ? `${baseName} · ${propLabel}: N/A`
+              : `${baseName} · ${propLabel}: ${formatTooltipNum(val)}`;
         }
         tooltipRef.current.style.display = 'block';
         tooltipRef.current.style.left = `${Math.max(6, Math.min(x + 12, rect.width - 240))}px`;
@@ -422,9 +486,9 @@ function ChemSpaceView({
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const delta = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-    setZoom(prev => {
+    setZoom((prev) => {
       const next = Math.min(Math.max(prev * delta, 0.5), 12);
-      setOffset(prevOff => ({
+      setOffset((prevOff) => ({
         x: mx - (mx - prevOff.x) * (next / prev),
         y: my - (my - prevOff.y) * (next / prev),
       }));
@@ -432,8 +496,7 @@ function ChemSpaceView({
     });
   }
 
-  // ── Legend items for pareto / lipinski ──────────────────────────────────────
-  const unrankedCount = colorBy === 'pareto' ? molecules.filter(m => m.paretoRank === null).length : 0;
+  const unrankedCount = colorBy === 'pareto' ? molecules.filter((m) => m.paretoRank === null).length : 0;
   const legendItems =
     colorBy === 'pareto'
       ? [
@@ -442,21 +505,20 @@ function ChemSpaceView({
           ...(unrankedCount > 0 ? [{ color: MISSING_POINT_COLOR, label: `Unranked (${unrankedCount})` }] : []),
         ]
       : colorBy === 'lipinski'
-      ? [
-          { color: 'var(--status-pass)', label: 'Lipinski pass' },
-          { color: 'var(--status-fail)', label: 'Lipinski fail' },
-        ]
-      : null;
+        ? [
+            { color: 'var(--status-pass)', label: 'Lipinski pass' },
+            { color: 'var(--status-fail)', label: 'Lipinski fail' },
+          ]
+        : null;
 
   const activeColorLabel = optionLabelMap.get(colorBy) ?? colorBy;
   const projectionLabel = projection === 'umap' ? 'UMAP' : projection === 'pca' ? 'PCA' : 't-SNE';
   const spinnerLabel = projection === 'pca' ? 'Computing PCA projection…' : `Computing ${projectionLabel} projection…`;
 
-  // ── Edge cases ───────────────────────────────────────────────────────────────
   if (molecules.length < 3) {
     return (
       <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-12 text-center">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">Need at least 3 molecules</h3>
+        <h3 className="text-[14px] font-medium text-[var(--text-heading)] mb-2">Need at least 3 molecules</h3>
         <p className="text-[var(--text2)] text-[13px] max-w-sm mx-auto">
           {projectionLabel} requires at least 3 molecules to compute a meaningful 2D projection. Add more molecules and the chemical space map will appear here.
         </p>
@@ -468,81 +530,105 @@ function ChemSpaceView({
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
       {/* Header */}
       <div className="mb-4 flex items-start justify-between gap-3 flex-wrap">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Chemical Space Explorer</h3>
           <p className="text-[12px] text-[var(--text2)] mt-0.5">
             2D {projectionLabel} projection of Morgan fingerprints (radius {fpRadius}, 2048 bits). Closer points are more structurally similar.
             {projection === 'tsne' && molecules.length < 4 && (
-              <span className="ml-2 text-[var(--status-warn)]">(t-SNE requires &ge; 4 molecules; showing PCA fallback)</span>
+              <span className="ml-2 text-[var(--status-warn)]">(t-SNE requires ≥ 4 molecules; showing PCA fallback)</span>
             )}
           </p>
         </div>
 
-        {/* Dropdowns */}
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        {/* Controls toolbar — wraps cleanly at 390px */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          {/* Projection segmented rail */}
+          <div
+            role="group"
+            aria-label="Projection method"
+            className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-10)]"
+          >
+            {PROJECTION_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={projection === opt.value}
+                onClick={() => setProjection(opt.value)}
+                className={`h-7 px-2.5 text-[11px] font-medium rounded-md transition-colors ${
+                  projection === opt.value
+                    ? SPECULAR_ACTIVE
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {/* Fingerprint selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
-            <label htmlFor="fp-radius" className="whitespace-nowrap">Fingerprint</label>
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text2)] min-w-0">
+            <label htmlFor="fp-radius" className="whitespace-nowrap">FP</label>
             <select
               id="fp-radius"
               value={fpRadius}
-              onChange={e => setFpRadius(Number(e.target.value))}
+              onChange={(e) => setFpRadius(Number(e.target.value))}
               className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
             >
-              {FP_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-          {/* Projection selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
-            <label htmlFor="projection-method" className="whitespace-nowrap">Projection</label>
-            <select
-              id="projection-method"
-              value={projection}
-              onChange={e => setProjection(e.target.value as ProjectionMethod)}
-              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)]"
-            >
-              {PROJECTION_OPTIONS.map(opt => (
+              {FP_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
 
           {/* Color-by selector */}
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text2)]">
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text2)] min-w-0 max-w-full">
             <label htmlFor="color-by" className="whitespace-nowrap">Color by</label>
             <select
               id="color-by"
               value={colorBy}
-              onChange={e => setColorBy(e.target.value)}
-              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)] max-w-[190px]"
+              onChange={(e) => setColorByChoice(e.target.value)}
+              className="h-7 bg-[var(--bg)] border border-[var(--border-10)] text-[var(--text)] text-[11.5px] rounded-md px-2 focus:outline-none focus:border-[var(--accent)] max-w-[180px] min-w-0"
             >
               <optgroup label="Ranking & Filters">
                 <option value="pareto">Pareto Rank</option>
                 <option value="lipinski">Lipinski Pass/Fail</option>
               </optgroup>
               <optgroup label="Physicochemical">
-                {builtInColorOptions.map(opt => (
+                {builtInColorOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </optgroup>
               {customColorOptions.length > 0 && (
                 <optgroup label="Custom / Dataset">
-                  {customColorOptions.map(opt => (
+                  {customColorOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </optgroup>
               )}
             </select>
           </div>
+
+          {/* Labels toggle */}
+          <button
+            type="button"
+            aria-pressed={showLabels}
+            onClick={() => setShowLabels((v) => !v)}
+            className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors ${
+              showLabels
+                ? 'bg-accent/20 border-accent/40 text-[var(--accent-fg)]'
+                : 'bg-[var(--bg)] border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)]'
+            }`}
+            title="Show non-overlapping names for Pareto F1 and selected molecules"
+          >
+            Labels
+          </button>
         </div>
       </div>
 
       {/* Legend */}
       <div className="flex items-center gap-4 text-[12px] text-[var(--text2)] mb-4 flex-wrap">
         {legendItems ? (
-          legendItems.map(item => (
+          legendItems.map((item) => (
             <div key={item.label} className="flex items-center gap-2">
               <span
                 className="w-3 h-3 rounded-full inline-block shrink-0"
@@ -553,19 +639,19 @@ function ChemSpaceView({
           ))
         ) : (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[var(--text2)] font-mono text-[11px]">
+            <span className="text-[var(--text2)] font-mono tabular-nums text-[11px]">
               {numericStats.hasValues ? formatTooltipNum(numericStats.min) : 'Low'}
             </span>
             <span
               className="inline-block w-28 h-2 rounded"
               style={{ background: `linear-gradient(to right, ${RAMP_LOW}, ${RAMP_MID}, ${RAMP_HIGH})` }}
             />
-            <span className="text-[var(--text2)] font-mono text-[11px]">
+            <span className="text-[var(--text2)] font-mono tabular-nums text-[11px]">
               {numericStats.hasValues ? formatTooltipNum(numericStats.max) : 'High'}
             </span>
             <span className="text-[var(--text)] ml-1">{activeColorLabel}</span>
             {numericStats.missingCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 ml-2 text-[11px] text-[var(--text2)]">
+              <span className="inline-flex items-center gap-1.5 ml-2 text-[11px] text-[var(--text2)] tabular-nums">
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                   style={{ background: MISSING_POINT_COLOR, border: '1px solid var(--border-5)' }}
@@ -580,7 +666,7 @@ function ChemSpaceView({
       {/* Canvas area */}
       <div
         ref={containerRef}
-        className="w-full h-[350px] relative rounded-md overflow-hidden bg-[var(--bg)]"
+        className="w-full h-[350px] relative rounded-md overflow-hidden bg-[var(--bg)] border border-[var(--border-5)]"
       >
         {/* Spinner */}
         {isComputing && (
@@ -621,7 +707,9 @@ function ChemSpaceView({
               className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[12px]"
               title="Reset zoom"
               aria-label="Reset zoom"
-            >↺</button>
+            >
+              ↺
+            </button>
           )}
           <button
             type="button"
@@ -638,7 +726,9 @@ function ChemSpaceView({
             className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[14px] font-medium"
             title="Zoom out"
             aria-label="Zoom out"
-          >−</button>
+          >
+            −
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -654,12 +744,14 @@ function ChemSpaceView({
             className="w-7 h-7 flex items-center justify-center rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:bg-[var(--surface2)] transition-colors text-[14px] font-medium"
             title="Zoom in"
             aria-label="Zoom in"
-          >+</button>
+          >
+            +
+          </button>
         </div>
 
         {/* Zoom level badge */}
         {zoom !== 1 && (
-          <div className="absolute bottom-3 left-3 px-2 py-1 bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[10px] text-[var(--text2)] z-10 font-mono">
+          <div className="absolute bottom-3 left-3 px-2 py-1 bg-[var(--surface2)] border border-[var(--border-10)] rounded text-[10px] text-[var(--text2)] z-10 font-mono tabular-nums">
             {zoom.toFixed(1)}×
           </div>
         )}

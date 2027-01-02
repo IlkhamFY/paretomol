@@ -111,7 +111,7 @@ export function ShortlistPanel({
   if (shortlist.size === 0) return null;
 
   return (
-    <div className="mb-3 p-2 rounded-xl bg-[var(--surface)] surface-popover animate-fade-in">
+    <div className="mb-3 p-2 rounded-xl bg-[var(--surface)] border border-[var(--border-5)] animate-fade-in">
       <div className="flex items-center justify-between px-1.5 pb-1.5 mb-1 border-b border-[var(--border-5)]">
         <span className="text-[11px] font-medium text-[var(--text-heading)]">
           Shortlist ({shortlist.size})
@@ -128,7 +128,9 @@ export function ShortlistPanel({
       <div className="max-h-[240px] overflow-y-auto custom-scrollbar">
         {shortlistMols.map(({ molecule: m, idx }) => {
           const rationale = getMolRationale(m);
-          const hasRisk = rationale.includes('Risk:');
+          const riskIdx = rationale.indexOf('Risk:');
+          const baseRationale = riskIdx >= 0 ? rationale.slice(0, riskIdx) : rationale;
+          const riskPart = riskIdx >= 0 ? rationale.slice(riskIdx) : null;
           return (
             <div
               key={idx}
@@ -147,8 +149,9 @@ export function ShortlistPanel({
                   <div className="text-[12px] font-medium text-[var(--text-heading)] truncate" title={m.name.replace(/_/g, ' ')}>
                     {m.name.replace(/_/g, ' ')}
                   </div>
-                  <div className={`text-[10px] truncate ${hasRisk ? 'text-[var(--status-fail)]' : 'text-[var(--text2)]'}`} title={rationale}>
-                    {rationale}
+                  <div className="text-[10px] truncate text-[var(--text2)]" title={rationale}>
+                    {baseRationale}
+                    {riskPart && <span className="text-[var(--status-fail)]">{riskPart}</span>}
                   </div>
                 </div>
               </button>

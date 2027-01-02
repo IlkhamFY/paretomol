@@ -140,7 +140,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
               </div>
               <p className="text-[10px] text-[var(--text2)] leading-relaxed">
                 Create a token with <code className="text-[var(--text)]">write</code> scope at{' '}
-                <a href="https://hf.co/settings/tokens" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">hf.co/settings/tokens</a>.
+                <a href="https://hf.co/settings/tokens" target="_blank" rel="noreferrer" className="text-[var(--accent-fg)] underline">hf.co/settings/tokens</a>.
                 Token is used once and not stored.
               </p>
             </div>
@@ -152,7 +152,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
             <button
               onClick={handleDeploy}
               disabled={!token.trim() || !username.trim()}
-              className="w-full py-2 bg-[#5F7367] hover:bg-[#6d8475] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[12px] font-medium rounded-lg transition-colors"
+              className="w-full h-8 bg-[var(--accent)] hover:bg-[var(--accent2)] disabled:opacity-40 disabled:cursor-not-allowed text-white text-[12px] font-medium rounded-lg transition-colors"
             >
               Deploy My Space
             </button>
@@ -174,7 +174,7 @@ export default function AdmetTierModal({ onClose, onDeployed }: Props) {
             <div className="text-[11px] text-[var(--text2)]">ParetoMol is now using your personal Space for all ADMET predictions.</div>
             <button
               onClick={onClose}
-              className="w-full py-2 bg-[#5F7367] hover:bg-[#6d8475] text-white text-[12px] font-medium rounded-lg"
+              className="w-full h-8 bg-[var(--accent)] hover:bg-[var(--accent2)] text-white text-[12px] font-medium rounded-lg transition-colors"
             >
               Done
             </button>

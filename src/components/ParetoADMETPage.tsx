@@ -51,7 +51,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="max-w-4xl mx-auto px-5 md:px-8 py-10 md:py-14">
-          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">v0.1 release · state-of-the-art TDC ADMET</p>
+          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--text2)] mb-3">ParetoADMET (SOTA) · hybrid TDC ADMET</p>
           <h1 className="sr-only">ParetoADMET</h1>
           <p className="text-[15px] md:text-[16px] text-[var(--text)] leading-relaxed max-w-2xl">
             State-of-the-art multi-stream ensemble for ADMET prediction across 22 Therapeutics Data Commons endpoints,
@@ -88,9 +88,9 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                 <button
                   key={g}
                   onClick={() => setGroup(g)}
-                  className={`px-2.5 py-1 text-[11px] rounded-md border transition-colors ${
+                  className={`h-7 px-2.5 text-[11px] font-medium rounded-md border transition-all duration-150 ${
                     group === g
-                      ? 'bg-accent/10 border-[var(--accent)] text-[var(--accent)]'
+                      ? 'bg-[var(--surface2)] border-[var(--border-20)] text-[var(--accent-fg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
                       : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)] hover:border-[var(--border-20)]'
                   }`}
                 >
@@ -123,7 +123,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
                           {row.paretoAdmet}
                         </td>
                         <td className="px-3 py-2 text-[12px] tabular-nums text-[var(--text2)] whitespace-nowrap">{row.admetAi}</td>
-                        <td className={`px-3 py-2 text-[12px] tabular-nums text-right ${top ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text2)]'}`}>
+                        <td className={`px-3 py-2 text-[12px] tabular-nums text-right ${top ? 'font-semibold text-[var(--accent-fg)]' : 'text-[var(--text2)]'}`}>
                           {row.tdcRank}
                         </td>
                       </tr>
@@ -156,7 +156,7 @@ export default function ParetoADMETPage({ onClose }: ParetoADMETPageProps) {
           </section>
 
           <p className="mt-10 text-[12px] text-[var(--text2)] leading-relaxed max-w-2xl">
-            Live ADMET predictions inside ParetoMol continue running on admet-ai-api in v0.1 while full 22-endpoint ParetoADMET weights are prepared for v1.0.
+            Live predictions inside ParetoMol run in hybrid ParetoADMET (SOTA) mode: the fine-tuned oral model serves HIA, BBB, Pgp, and bioavailability while ADMET-AI fills the remaining endpoints until full 22-endpoint ParetoADMET weights launch.
           </p>
 
           <div className="border-t border-[var(--border-5)] pt-8 mt-12 text-[12px] text-text2/50 text-center space-x-2">

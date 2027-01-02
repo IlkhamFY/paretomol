@@ -133,7 +133,7 @@ export default function ParetoDecisionPanel({
   const depthBtn = (active: boolean) =>
     `h-6 px-2 rounded text-[11px] font-medium transition-colors disabled:opacity-30 whitespace-nowrap ${
       active
-        ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-sm'
+        ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
         : 'text-[var(--text2)] hover:text-[var(--text)]'
     }`;
 
@@ -271,7 +271,7 @@ export default function ParetoDecisionPanel({
           {top && topMol && <span className="hidden sm:block h-3.5 w-px bg-[var(--border-10)]" />}
 
           <span
-            className="text-[11.5px] text-[var(--text2)] whitespace-nowrap"
+            className="text-[11.5px] text-[var(--text2)] whitespace-nowrap tabular-nums"
             title={`${front1Count} of ${molecules.length} optimal across ${objectives.length} objectives`}
           >
             {front1Count} of {molecules.length} optimal
@@ -297,7 +297,7 @@ export default function ParetoDecisionPanel({
             }`}
           >
             <SlidersHorizontal size={12} />
-            <span>Rules</span>
+            <span>Objectives</span>
             <ChevronDown size={11} className={`transition-transform duration-150 ${drawer === 'model' ? 'rotate-180' : ''}`} />
           </button>
 
@@ -313,7 +313,7 @@ export default function ParetoDecisionPanel({
               }`}
             >
               <span>Rankings</span>
-              <span className="font-mono text-[10.5px] opacity-75">({compromise.length})</span>
+              <span className="font-mono tabular-nums text-[10.5px] opacity-75">({compromise.length})</span>
               <ChevronDown size={11} className={`transition-transform duration-150 ${drawer === 'rankings' ? 'rotate-180' : ''}`} />
             </button>
           )}
@@ -431,35 +431,14 @@ export default function ParetoDecisionPanel({
         </div>
       )}
 
-      {/* Collapsible 2-tab drawer */}
+      {/* Collapsible capped drawer */}
       {drawer !== 'closed' && (
-        <div className="border-t border-[var(--border-5)] px-3 pt-2.5 pb-3 animate-fade-in">
+        <div className="border-t border-[var(--border-5)] px-3 pt-2.5 pb-3 max-h-[42vh] overflow-y-auto custom-scrollbar animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div className="inline-flex items-center p-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-5)]">
-              <button
-                type="button"
-                onClick={() => setDrawer('rankings')}
-                className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors ${
-                  drawer === 'rankings'
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
-                }`}
-              >
-                Rankings
-              </button>
-              <button
-                type="button"
-                onClick={() => setDrawer('model')}
-                className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors ${
-                  drawer === 'model'
-                    ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
-                    : 'text-[var(--text2)] hover:text-[var(--text)]'
-                }`}
-              >
-                Objectives
-              </button>
-            </div>
-            {cutoffCount > 0 && (
+            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text2)]">
+              {drawer === 'rankings' ? 'Top compromise rankings' : 'Objectives & hard cutoffs'}
+            </span>
+            {cutoffCount > 0 && drawer === 'model' && (
               <button
                 type="button"
                 onClick={clearCutoffs}
@@ -570,8 +549,8 @@ export default function ParetoDecisionPanel({
                                 </span>
                               </div>
                             </td>
-                            <td className="py-1.5 pr-3 font-mono text-[11px] text-[var(--text2)]">
-                              <span className="inline-flex items-center px-1.5 h-5 rounded bg-[var(--bg)] border border-[var(--border-5)] text-[var(--text)]">
+                            <td className="py-1.5 pr-3 font-mono tabular-nums text-[11px] text-[var(--text2)]">
+                              <span className="inline-flex items-center px-1.5 h-5 rounded-md bg-[var(--bg)] border border-[var(--border-5)] text-[var(--text)]">
                                 F{row.front}
                               </span>
                               {frontDepth > 1 && (
@@ -580,7 +559,7 @@ export default function ParetoDecisionPanel({
                             </td>
                             {uncertaintyEnabled && uncertainty && (() => {
                               const u = uncertainty.byIndex.get(row.index);
-                              if (!u) return <td className="py-1.5 pr-3 text-right font-mono text-[11px] text-[var(--text2)]">-</td>;
+                              if (!u) return <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-[11px] text-[var(--text2)]">-</td>;
                               const color = u.tier === 'robust'
                                 ? 'text-[var(--status-pass)]'
                                 : u.tier === 'sensitive'
@@ -589,7 +568,7 @@ export default function ParetoDecisionPanel({
                                     ? 'text-[var(--selection)]'
                                     : 'text-[var(--text2)]';
                               return (
-                                <td className={`py-1.5 pr-3 text-right font-mono text-[11px] whitespace-nowrap ${color}`}>
+                                <td className={`py-1.5 pr-3 text-right font-mono tabular-nums text-[11px] whitespace-nowrap ${color}`}>
                                   {u.pFront1}%
                                 </td>
                               );
@@ -602,7 +581,7 @@ export default function ParetoDecisionPanel({
                                     style={{ width: `${closeness * 100}%` }}
                                   />
                                 </span>
-                                <span className="font-mono text-[11px] text-[var(--text)] w-[40px] text-right shrink-0">
+                                <span className="font-mono tabular-nums text-[11px] text-[var(--text)] w-[40px] text-right shrink-0">
                                   {row.distance.toFixed(3)}
                                 </span>
                               </div>

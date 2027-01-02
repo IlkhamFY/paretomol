@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import type { Molecule, FormulaColumn, ParetoObjective } from '../../utils/types';
 import { PROPERTIES, DRUG_FILTERS } from '../../utils/types';
 import { validateFormula, parseFormula } from '../../utils/formula';
@@ -139,7 +139,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             <button
               key={fname}
               onClick={() => toggleFilter(fname)}
-              className={`h-[26px] px-2.5 text-[11px] rounded-full border transition-colors ${
+              className={`h-7 px-2.5 text-[11px] rounded-md border transition-colors ${
                 activeFilters.has(fname)
                   ? 'bg-[var(--status-pass-bg)] border-status-pass/30 text-[var(--status-pass)]'
                   : 'bg-[var(--surface2)] border-[var(--border-5)] text-[var(--text2)] hover:border-[var(--border-20)] hover:text-[var(--text)]'
@@ -152,7 +152,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
 
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-[var(--text2)]">MPO:</span>
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border-5)]" role="group" aria-label="MPO desirability profile">
+          <div className="inline-flex items-center h-7 p-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-10)]" role="group" aria-label="MPO desirability profile">
             {([
               ['off', 'Off'],
               ['oral', 'Oral'],
@@ -171,10 +171,10 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     if (id === 'off' && sort?.key === 'mpo') setSort(null);
                   }}
                   title={id === 'off' ? 'Hide MPO score column' : MPO_PROFILE_META[id].desc}
-                  className={`h-6 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                  className={`h-6 px-2.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-accent/25 border-accent-fg/45 text-[var(--text-heading)]'
-                      : 'border-transparent text-[var(--text2)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]'
+                      : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
                   {label}
@@ -199,12 +199,13 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
             {/* Add computed column button */}
             {setFormulaColumns && (
               <button
+                type="button"
                 onClick={() => { setShowFormulaModal(true); setFormulaName(''); setFormulaExpr(''); setFormulaError(null); }}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-5)] hover:border-[var(--accent)] rounded-md transition-colors"
+                className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium text-[var(--text2)] hover:text-[var(--text-heading)] bg-[var(--bg)] border border-[var(--border-10)] hover:border-[var(--accent)] rounded-md transition-colors whitespace-nowrap"
                 title="Add computed column"
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                Column
+                <Plus size={12} />
+                <span>Column</span>
               </button>
             )}
             {/* Name search */}
@@ -213,8 +214,8 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                 type="text"
                 value={nameSearch}
                 onChange={(e) => { setNameSearch(e.target.value); setPage(0); }}
-                placeholder="Filter by name..."
-                className="bg-[var(--bg)] border border-[var(--border-5)] rounded-md h-7 px-2.5 text-[12px] text-[var(--text)] placeholder-text2/60 outline-none focus:border-[var(--accent)] transition-colors w-[180px]"
+                placeholder="Filter by name…"
+                className="bg-[var(--bg)] border border-[var(--border-10)] rounded-md h-7 px-2.5 text-[12px] text-[var(--text)] placeholder-text2/60 outline-none focus:border-[var(--accent)] transition-colors w-[180px]"
               />
               {nameSearch && (
                 <button
@@ -397,10 +398,24 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
                     </td>
 
                     <td
-                      className={`px-2.5 py-2 font-medium whitespace-nowrap ${m.paretoRank === 1 ? 'text-[var(--status-pass)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--status-fail)]'}`}
-                      title={m.paretoRank === null ? `Not ranked: no value for ${m.missingObjectives?.join(', ')}` : undefined}
+                      className="px-2.5 py-2 font-medium whitespace-nowrap"
+                      title={
+                        m.paretoRank === 1
+                          ? 'Pareto-optimal (Front 1)'
+                          : m.paretoRank === null
+                            ? `Not ranked: no value for ${m.missingObjectives?.join(', ')}`
+                            : `Pareto Front ${m.paretoRank}`
+                      }
                     >
-                      {m.paretoRank === 1 ? 'yes' : m.paretoRank === null ? 'unranked' : 'no'}
+                      {m.paretoRank === 1 ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium tabular-nums bg-[var(--status-pass-bg)] text-[var(--status-pass)]">
+                          F1
+                        </span>
+                      ) : m.paretoRank === null ? (
+                        <span className="text-[11px] text-[var(--text2)]">unranked</span>
+                      ) : (
+                        <span className="text-[11px] font-mono tabular-nums text-[var(--status-fail)]">F{m.paretoRank}</span>
+                      )}
                     </td>
 
                     {mpoProfile !== 'off' && (() => {
@@ -538,7 +553,12 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
         </div>
       )}
 
-      <DominanceMatrix molecules={molecules} objectives={paretoObjectives} />
+      <DominanceMatrix
+        molecules={molecules}
+        objectives={paretoObjectives}
+        selectedMolIdx={selectedMolIdx}
+        setSelectedMolIdx={setSelectedMolIdx}
+      />
 
       {mpoProfile !== 'off' && mpoHover && mpoScores[mpoHover.idx] && molecules[mpoHover.idx] && (() => {
         const mpo = mpoScores[mpoHover.idx];
@@ -562,7 +582,7 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
               </div>
               <div className="text-right shrink-0">
                 <span className="text-[14px] font-mono font-semibold tabular-nums" style={{ color: MPO_BAND_COLORS[mpo.band] }}>
-                  {mpo.score !== null ? Math.round(mpo.score) : '—'}
+                  {mpo.score !== null ? Math.round(mpo.score) : '-'}
                 </span>
                 <span className="text-[10px] text-[var(--text2)] ml-0.5">/100</span>
                 {mpo.partial && (
@@ -601,103 +621,179 @@ function TableView({ molecules, selectedMolIdx, setSelectedMolIdx, hoveredMolIdx
 
 export default React.memo(TableView);
 
-function DominanceMatrix({ molecules, objectives = [] }: { molecules: Molecule[]; objectives?: ParetoObjective[] }) {
+function DominanceMatrix({
+  molecules,
+  objectives = [],
+  selectedMolIdx = null,
+  setSelectedMolIdx,
+}: {
+  molecules: Molecule[];
+  objectives?: ParetoObjective[];
+  selectedMolIdx?: number | null;
+  setSelectedMolIdx?: (idx: number | null) => void;
+}) {
   const n = molecules.length;
-  // For large datasets, skip the matrix -- summary table below handles it
-  const showMatrix = n <= 30;
+  const showMatrix = n >= 2 && n <= 30;
   const cellSize = n <= 8 ? 44 : n <= 15 ? 36 : 30;
   const fontSize = n <= 8 ? 11 : n <= 15 ? 10 : 9;
-  const labelWidth = n <= 8 ? 100 : n <= 15 ? 80 : 65;
+  const labelWidth = n <= 8 ? 110 : n <= 15 ? 88 : 72;
   const objDesc = objectives.length > 0
     ? objectives.map((o) => `${o.key} (${o.direction})`).join(', ')
     : 'MW, LogP, TPSA';
 
+  if (n < 2) {
+    return (
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
+        <h3 className="text-[14px] font-medium text-[var(--text-heading)] mb-1">Dominance Matrix</h3>
+        <p className="text-[12px] text-[var(--text2)]">
+          Load at least 2 molecules to compute pairwise dominance across objectives ({objDesc}).
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
+    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 sm:p-5">
       {showMatrix && (
         <>
-          <div className="mb-4">
-            <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Dominance Matrix</h3>
-            <p className="text-[12px] text-[var(--text2)]">Row dominates column? ({objDesc})</p>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Dominance Matrix</h3>
+              <p className="text-[12px] text-[var(--text2)]">Row dominates column ({objDesc})</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[10.5px] text-[var(--text2)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="px-1 py-0.5 rounded font-mono font-semibold bg-[var(--status-pass-bg)] text-[var(--status-pass)]">DOM</span>
+                <span>dominates</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="px-1 py-0.5 rounded font-mono bg-[var(--status-fail-bg)] text-[var(--status-fail)]">dom</span>
+                <span>dominated</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="px-1 py-0.5 rounded font-mono bg-[var(--bg)] border border-[var(--border-5)] text-[var(--text2)]">~</span>
+                <span>incomparable</span>
+              </span>
+            </div>
           </div>
 
-          <div className="overflow-auto" style={{ maxHeight: 500 }}>
+          <div className="overflow-auto custom-scrollbar" style={{ maxHeight: 500 }}>
             <table className="border-collapse" style={{ borderSpacing: 0 }}>
               <thead>
                 <tr>
                   <th style={{ width: labelWidth, minWidth: labelWidth }} />
-                  {molecules.map((m, j) => (
-                    <th
-                      key={j}
-                      className="text-[var(--text2)] font-normal truncate"
-                      style={{
-                        width: cellSize, minWidth: cellSize, maxWidth: cellSize,
-                        fontSize: fontSize - 1, padding: '2px 1px 4px',
-                        textAlign: 'center', verticalAlign: 'bottom',
-                      }}
-                      title={m.name}
-                    >
-                      <div className="truncate" style={{ maxWidth: cellSize }}>{m.name.replace(/_/g, ' ')}</div>
-                    </th>
-                  ))}
+                  {molecules.map((m, j) => {
+                    const display = m.name.replace(/_/g, ' ');
+                    const isSel = selectedMolIdx === j;
+                    return (
+                      <th
+                        key={j}
+                        onClick={() => setSelectedMolIdx?.(isSel ? null : j)}
+                        className={`font-normal truncate cursor-pointer transition-colors ${
+                          isSel ? 'text-[var(--selection)] font-medium' : 'text-[var(--text2)] hover:text-[var(--text-heading)]'
+                        }`}
+                        style={{
+                          width: cellSize, minWidth: cellSize, maxWidth: cellSize,
+                          fontSize: fontSize - 1, padding: '2px 1px 4px',
+                          textAlign: 'center', verticalAlign: 'bottom',
+                        }}
+                        title={`Select ${display}`}
+                      >
+                        <div className="truncate" style={{ maxWidth: cellSize }}>{display}</div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
-                {molecules.map((rowMol, i) => (
-                  <tr key={i}>
-                    <td
-                      className="text-[var(--text2)] truncate text-right pr-2"
-                      style={{ fontSize, width: labelWidth, maxWidth: labelWidth }}
-                      title={rowMol.name}
-                    >
-                      {rowMol.name.replace(/_/g, ' ')}
-                    </td>
-                    {molecules.map((_colMol, j) => {
-                      const isDiag = i === j;
-                      const dominates = rowMol.dominates?.includes(j);
-                      const dominated = rowMol.dominatedBy?.includes(j);
-                      return (
-                        <td
-                          key={j}
-                          className="text-center font-mono select-none"
-                          style={{
-                            width: cellSize, height: cellSize,
-                            minWidth: cellSize, maxWidth: cellSize,
-                            fontSize,
-                            backgroundColor: isDiag ? 'var(--surface2)' : dominates ? 'var(--status-pass-bg)' : dominated ? 'var(--status-fail-bg)' : 'var(--surface)',
-                            color: dominates ? 'var(--status-pass)' : dominated ? 'var(--status-fail)' : 'var(--text2)',
-                            fontWeight: dominates ? 700 : 400,
-                            opacity: isDiag ? 0.5 : (!dominates && !dominated) ? 0.3 : 1,
-                            padding: 0,
-                          }}
-                          title={isDiag ? rowMol.name : dominates ? `${rowMol.name} dominates ${molecules[j].name}` : dominated ? `${rowMol.name} dominated by ${molecules[j].name}` : ''}
-                        >
-                          {isDiag ? '-' : dominates ? 'DOM' : dominated ? 'dom' : '~'}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                {molecules.map((rowMol, i) => {
+                  const rowDisplay = rowMol.name.replace(/_/g, ' ');
+                  const isRowSel = selectedMolIdx === i;
+                  return (
+                    <tr key={i}>
+                      <td
+                        onClick={() => setSelectedMolIdx?.(isRowSel ? null : i)}
+                        className={`truncate text-right pr-2 cursor-pointer transition-colors ${
+                          isRowSel ? 'text-[var(--selection)] font-medium' : 'text-[var(--text2)] hover:text-[var(--text-heading)]'
+                        }`}
+                        style={{ fontSize, width: labelWidth, maxWidth: labelWidth }}
+                        title={`Select ${rowDisplay}`}
+                      >
+                        {rowDisplay}
+                      </td>
+                      {molecules.map((colMol, j) => {
+                        const isDiag = i === j;
+                        const dominates = rowMol.dominates?.includes(j);
+                        const dominated = rowMol.dominatedBy?.includes(j);
+                        const colDisplay = colMol.name.replace(/_/g, ' ');
+                        return (
+                          <td
+                            key={j}
+                            onClick={() => setSelectedMolIdx?.(isRowSel ? null : i)}
+                            className="text-center font-mono select-none cursor-pointer border border-[var(--border-5)]"
+                            style={{
+                              width: cellSize, height: cellSize,
+                              minWidth: cellSize, maxWidth: cellSize,
+                              fontSize,
+                              backgroundColor: isDiag ? 'var(--surface2)' : dominates ? 'var(--status-pass-bg)' : dominated ? 'var(--status-fail-bg)' : 'var(--bg)',
+                              color: dominates ? 'var(--status-pass)' : dominated ? 'var(--status-fail)' : 'var(--text2)',
+                              fontWeight: dominates ? 700 : 400,
+                              opacity: isDiag ? 0.5 : (!dominates && !dominated) ? 0.45 : 1,
+                              padding: 0,
+                            }}
+                            title={isDiag ? rowDisplay : dominates ? `${rowDisplay} dominates ${colDisplay}` : dominated ? `${rowDisplay} dominated by ${colDisplay}` : `${rowDisplay} and ${colDisplay} are incomparable`}
+                          >
+                            {isDiag ? '-' : dominates ? 'DOM' : dominated ? 'dom' : '~'}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </>
       )}
 
-      <div className={showMatrix ? 'mt-6 border-t border-[var(--border-5)] pt-4' : ''}>
+      <div className={showMatrix ? 'mt-5 border-t border-[var(--border-5)] pt-4' : ''}>
         <h4 className="text-[13px] font-medium text-[var(--text-heading)] mb-3">Dominance Summary</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px]">
-          {molecules.map(m => (
-            <div key={'s_'+m.smiles} className="flex justify-between items-center p-2 bg-[var(--bg)] rounded border border-[var(--border-5)]">
-              <span className="text-[var(--text-heading)] font-medium truncate" style={{ maxWidth: 150 }}>{m.name}</span>
-              <span className="text-[var(--text2)] flex-1 text-center">
-                dominates {m.dominates?.length || 0}, dominated by {m.dominatedBy?.length || 0}
-              </span>
-              <span className={`shrink-0 text-right font-medium ${m.paretoRank === 1 ? 'text-[var(--status-pass)]' : m.paretoRank === null ? 'text-[var(--text2)]' : 'text-[var(--status-fail)]'}`}>
-                {m.paretoRank === 1 ? 'pareto-optimal' : m.paretoRank === null ? 'unranked' : 'dominated'}
-              </span>
-            </div>
-          ))}
+          {molecules.map((m, idx) => {
+            const display = m.name.replace(/_/g, ' ');
+            const domCount = m.dominates?.length || 0;
+            const domByCount = m.dominatedBy?.length || 0;
+            const isSel = selectedMolIdx === idx;
+            return (
+              <div
+                key={`s_${m.smiles}_${idx}`}
+                onClick={() => setSelectedMolIdx?.(isSel ? null : idx)}
+                className={`flex justify-between items-center gap-2 p-2.5 rounded-md border cursor-pointer transition-colors ${
+                  isSel
+                    ? 'bg-[var(--row-selected)] border-selection/40'
+                    : 'bg-[var(--bg)] border-[var(--border-5)] hover:border-[var(--border-10)]'
+                }`}
+              >
+                <span className="text-[var(--text-heading)] font-medium truncate min-w-0 flex-1" title={display}>{display}</span>
+                <span className="font-mono tabular-nums text-[11px] text-[var(--text2)] whitespace-nowrap shrink-0">
+                  <span className="sm:hidden">{domCount} / {domByCount}</span>
+                  <span className="hidden sm:inline">{domCount} DOM / {domByCount} dom</span>
+                </span>
+                {m.paretoRank === 1 ? (
+                  <span
+                    className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium tabular-nums bg-[var(--status-pass-bg)] text-[var(--status-pass)]"
+                    title="Pareto-optimal (Front 1)"
+                  >
+                    F1
+                  </span>
+                ) : m.paretoRank === null ? (
+                  <span className="shrink-0 text-[11px] text-[var(--text2)]">unranked</span>
+                ) : (
+                  <span className="shrink-0 text-[11px] font-mono tabular-nums text-[var(--status-fail)]">F{m.paretoRank}</span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

@@ -1,7 +1,9 @@
 import React, { useRef, useEffect } from 'react';
+import { ArrowLeftRight } from 'lucide-react';
 import type { Molecule } from '../../utils/types';
 import { DRUG_FILTERS } from '../../utils/types';
 import { getMolSvg } from '../../utils/chem';
+import { ADMET_AI_PROPERTY_META } from '../../utils/admetAI';
 
 interface CompareProps {
   molecules: Molecule[];
@@ -30,8 +32,8 @@ interface PropertyDeltaChartProps {
 }
 
 const ROW_H = 22;
-const LABEL_W = 118;
-const BAR_AREA = 168; // px for each side (A and B)
+const LABEL_W = 128;
+const BAR_AREA = 164; // px for each side (A and B)
 const VALUE_W = 68;
 const PADDING_V = 6;
 
@@ -164,7 +166,8 @@ const PropertyDeltaChart = React.memo(function PropertyDeltaChart({ rows, nameA,
   return (
     <canvas
       ref={canvasRef}
-      style={{ display: 'block', width: '100%', height: 'auto', maxWidth: totalW }}
+      className="block w-full h-auto min-w-[440px]"
+      style={{ maxWidth: totalW }}
     />
   );
 });
@@ -213,39 +216,50 @@ function getWinner(prop: typeof COMPARE_PROPS[0], v1: number, v2: number) {
 }
 
 function CompareView({ molecules, compareIndices, setCompareIndices }: CompareProps) {
+  if (molecules.length < 2) {
+    return (
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
+        <h3 className="text-[14px] font-medium text-[var(--text-heading)] mb-1">Load at least 2 molecules to compare side by side.</h3>
+        <p className="text-[var(--text2)] text-[12px]">
+          Add another compound from the sidebar or load a sample series to compare structures, properties, and drug-likeness filters.
+        </p>
+      </div>
+    );
+  }
+
   const needsSelection = !compareIndices || compareIndices.length < 2 || !molecules[compareIndices[0]] || !molecules[compareIndices[1]];
 
   if (needsSelection) {
     const idx0 = compareIndices?.[0] ?? -1;
     const idx1 = compareIndices?.[1] ?? -1;
     return (
-      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-8">
-        <h3 className="text-[17px] font-medium text-[var(--text-heading)] mb-2">Select 2 molecules to compare</h3>
-        <p className="text-[var(--text2)] text-[13px] mb-6">
-          Pick from dropdowns below, or click the ⇄ compare button on any two molecule cards in the sidebar.
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
+        <h3 className="text-[14px] font-medium text-[var(--text-heading)] mb-1">Select 2 molecules to compare</h3>
+        <p className="text-[var(--text2)] text-[12px] mb-5">
+          Pick from the dropdowns below, or click the <ArrowLeftRight size={12} className="inline -mt-0.5 mx-0.5" /> compare button on any two molecule cards in the sidebar.
         </p>
-        <div className="flex gap-4 items-end">
-          <label className="flex-1">
-            <span className="text-[11px] text-[var(--text2)] uppercase tracking-wider">Molecule A</span>
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-end">
+          <label className="flex-1 min-w-0">
+            <span className="text-[10.5px] text-[var(--text2)] uppercase tracking-wider">Molecule A</span>
             <select
               value={idx0}
               onChange={e => setCompareIndices?.(prev => [parseInt(e.target.value), prev[1] ?? -1])}
-              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             >
-              <option value={-1}>Select...</option>
-              {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
+              <option value={-1}>Select…</option>
+              {molecules.map((m, i) => <option key={i} value={i}>{m.name.replace(/_/g, ' ')}</option>)}
             </select>
           </label>
-          <span className="text-[var(--text2)] text-[16px] pb-2">vs</span>
-          <label className="flex-1">
-            <span className="text-[11px] text-[var(--text2)] uppercase tracking-wider">Molecule B</span>
+          <span className="text-[var(--text2)] text-[13px] pb-1 hidden sm:inline">vs</span>
+          <label className="flex-1 min-w-0">
+            <span className="text-[10.5px] text-[var(--text2)] uppercase tracking-wider">Molecule B</span>
             <select
               value={idx1}
               onChange={e => setCompareIndices?.(prev => [prev[0] ?? -1, parseInt(e.target.value)])}
-              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2.5 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              className="w-full mt-1 h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 text-[12px] text-[var(--text)] outline-none focus:border-[var(--accent)]"
             >
-              <option value={-1}>Select...</option>
-              {molecules.map((m, i) => <option key={i} value={i}>{m.name}</option>)}
+              <option value={-1}>Select…</option>
+              {molecules.map((m, i) => <option key={i} value={i}>{m.name.replace(/_/g, ' ')}</option>)}
             </select>
           </label>
         </div>
@@ -253,8 +267,10 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
     );
   }
 
-  const m1 = molecules[compareIndices[0]];
-  const m2 = molecules[compareIndices[1]];
+  const idxA = compareIndices[0];
+  const idxB = compareIndices[1];
+  const m1 = molecules[idxA];
+  const m2 = molecules[idxB];
   let m1Wins = 0, m2Wins = 0, ties = 0;
   COMPARE_PROPS.forEach(p => {
     const w = getWinner(p, m1.props[p.key as keyof Molecule['props']] as number, m2.props[p.key as keyof Molecule['props']] as number);
@@ -270,74 +286,107 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
     const v2 = m2.customProps?.[k];
     return typeof v1 === 'number' && typeof v2 === 'number' && isFinite(v1) && isFinite(v2);
   });
-  const customDeltaRows: DeltaRow[] = customKeys.map(key => ({
-    label: key.length > 14 ? key.slice(0, 12) + '…' : key,
-    valA: m1.customProps[key],
-    valB: m2.customProps[key],
-    direction: null,
-    unit: '',
-  }));
+  const customDeltaRows: DeltaRow[] = customKeys.map(key => {
+    const meta = ADMET_AI_PROPERTY_META[key];
+    const label = meta?.label ?? key.replace(/_/g, ' ');
+    const direction: 'min' | 'max' | null = meta?.safeDir === 'low' ? 'min' : meta?.safeDir === 'high' ? 'max' : null;
+    return {
+      label: label.length > 18 ? label.slice(0, 17) + '…' : label,
+      valA: m1.customProps[key],
+      valB: m2.customProps[key],
+      direction,
+      unit: '',
+    };
+  });
+
+  const name1 = m1.name.replace(/_/g, ' ');
+  const name2 = m2.name.replace(/_/g, ' ');
 
   return (
-    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-5">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
+    <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-4 sm:p-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="text-[14px] font-medium text-[var(--text-heading)]">Molecule Comparison</h3>
-          <p className="text-[12px] text-[var(--text2)]">{m1.name} vs {m2.name}</p>
+          <p className="text-[12px] text-[var(--text2)] truncate">{name1} vs {name2}</p>
         </div>
         {setCompareIndices && (
-          <button
-            type="button"
-            onClick={() => setCompareIndices(prev => [prev[1], prev[0]])}
-            className="h-7 px-3 text-[11px] bg-[var(--surface2)] border border-[var(--border-10)] rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--accent)] transition-colors"
-            title="Swap A and B"
-          >
-            ⇄ Swap
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <label className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-selection shrink-0" aria-hidden="true" />
+              <select
+                aria-label="Molecule A"
+                value={idxA}
+                onChange={e => setCompareIndices(prev => [parseInt(e.target.value), prev[1]])}
+                className="h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)] max-w-[140px] sm:max-w-[180px] truncate"
+              >
+                {molecules.map((m, i) => <option key={i} value={i}>{m.name.replace(/_/g, ' ')}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setCompareIndices(prev => [prev[1], prev[0]])}
+              className="inline-flex items-center gap-1 h-7 px-2.5 text-[11px] font-medium bg-[var(--surface2)] border border-[var(--border-10)] rounded-md text-[var(--text2)] hover:text-[var(--text-heading)] hover:border-[var(--border-20)] transition-colors shrink-0"
+              title="Swap A and B"
+            >
+              <ArrowLeftRight size={12} />
+              <span>Swap</span>
+            </button>
+            <label className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-yellow shrink-0" aria-hidden="true" />
+              <select
+                aria-label="Molecule B"
+                value={idxB}
+                onChange={e => setCompareIndices(prev => [prev[0], parseInt(e.target.value)])}
+                className="h-7 bg-[var(--bg)] border border-[var(--border-10)] rounded-md px-2 text-[11.5px] text-[var(--text)] outline-none focus:border-[var(--accent)] max-w-[140px] sm:max-w-[180px] truncate"
+              >
+                {molecules.map((m, i) => <option key={i} value={i}>{m.name.replace(/_/g, ' ')}</option>)}
+              </select>
+            </label>
+          </div>
         )}
       </div>
 
       {/* Score summary */}
-      <div className="flex justify-center gap-12 mb-8 p-4 bg-[var(--bg)] rounded-md border border-[var(--border-5)]">
-        <div className="text-center">
-          <div className="text-3xl font-bold text-[var(--selection)]">{m1Wins}</div>
-          <div className="text-[11px] text-[var(--text2)] mt-1">{m1.name} wins</div>
+      <div className="flex justify-center gap-6 sm:gap-12 mb-6 p-4 bg-[var(--bg)] rounded-md border border-[var(--border-5)]">
+        <div className="text-center min-w-0">
+          <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--selection)]">{m1Wins}</div>
+          <div className="text-[11px] text-[var(--text2)] mt-1 truncate max-w-[100px] sm:max-w-[160px]" title={name1}>{name1} wins</div>
         </div>
-        <div className="text-center">
-          <div className="text-3xl font-bold text-[var(--text2)]">{ties}</div>
+        <div className="text-center min-w-0">
+          <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--text2)]">{ties}</div>
           <div className="text-[11px] text-[var(--text2)] mt-1">ties</div>
         </div>
-        <div className="text-center">
-          <div className="text-3xl font-bold text-[var(--yellow)]">{m2Wins}</div>
-          <div className="text-[11px] text-[var(--text2)] mt-1">{m2.name} wins</div>
+        <div className="text-center min-w-0">
+          <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--yellow)]">{m2Wins}</div>
+          <div className="text-[11px] text-[var(--text2)] mt-1 truncate max-w-[100px] sm:max-w-[160px]" title={name2}>{name2} wins</div>
         </div>
       </div>
 
       {/* Structures */}
-      <div className="grid grid-cols-2 gap-4 mb-8">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-selection/40 min-w-0">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m1.smiles) }} />
-          <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px] truncate" title={m1.name}>{m1.name}</div>
-          <div className="text-[10px] text-[var(--text2)] font-mono mt-1 truncate px-2" title={m1.smiles}>{m1.smiles}</div>
+          <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px] truncate" title={name1}>{name1}</div>
+          <div className="text-[10px] text-[var(--text2)] font-mono mt-1 truncate px-1" title={m1.smiles}>{m1.smiles}</div>
         </div>
         <div className="text-center p-3 bg-[var(--bg)] rounded-lg border border-yellow/40 min-w-0">
           <div className="flex justify-center h-[120px] items-center [&>svg]:max-h-full" dangerouslySetInnerHTML={{ __html: getMolSvg(m2.smiles) }} />
-          <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px] truncate" title={m2.name}>{m2.name}</div>
-          <div className="text-[10px] text-[var(--text2)] font-mono mt-1 truncate px-2" title={m2.smiles}>{m2.smiles}</div>
+          <div className="font-semibold text-[var(--text-heading)] mt-2 text-[13px] truncate" title={name2}>{name2}</div>
+          <div className="text-[10px] text-[var(--text2)] font-mono mt-1 truncate px-1" title={m2.smiles}>{m2.smiles}</div>
         </div>
       </div>
 
       {/* Property comparison bars */}
-      <div className="mb-8 overflow-hidden">
-        <div className="grid grid-cols-[1fr_140px_1fr] gap-1 mb-2 text-[10px] text-[var(--text2)] uppercase tracking-wide items-center">
+      <div className="mb-6 overflow-hidden">
+        <div className="grid grid-cols-[1fr_92px_1fr] sm:grid-cols-[1fr_140px_1fr] gap-1 mb-2 text-[10px] text-[var(--text2)] uppercase tracking-wide items-center">
           <div className="flex items-center justify-start gap-1.5 pl-1 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-selection shrink-0" />
-            <span className="truncate">{m1.name}</span>
+            <span className="truncate">{name1}</span>
           </div>
           <div className="text-center">Property</div>
           <div className="flex items-center justify-end gap-1.5 pr-1 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-yellow shrink-0" />
-            <span className="truncate">{m2.name}</span>
+            <span className="truncate">{name2}</span>
           </div>
         </div>
 
@@ -362,21 +411,21 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
                 : `Ideal range: ${p.idealRange[0]} to ${p.idealRange[1]}`;
 
             return (
-              <div key={p.key} className="grid grid-cols-[80px_1fr_140px_1fr_80px] gap-1 items-center bg-bg/50 py-1 hover:bg-[var(--bg)] rounded-sm">
-                <div className={`text-right font-mono tabular-nums text-[12px] pr-2 ${winner === 1 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
+              <div key={p.key} className="grid grid-cols-[54px_1fr_92px_1fr_54px] sm:grid-cols-[80px_1fr_140px_1fr_80px] gap-1 items-center bg-bg/50 py-1 hover:bg-[var(--bg)] rounded-sm">
+                <div className={`text-right font-mono tabular-nums text-[11px] sm:text-[12px] pr-1 sm:pr-2 ${winner === 1 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {has1 ? v1.toFixed(p.decimals) : '-'}
                 </div>
-                <div className="relative h-4 flex justify-end items-center mr-2">
+                <div className="relative h-4 flex justify-end items-center mr-1 sm:mr-2 min-w-[24px]">
                   <div className={`h-2 rounded-l-sm transition-all ${bar1Class}`} style={{ width: `${pct1}%` }} />
                 </div>
-                <div className="text-center text-[12px] text-[var(--text2)] truncate px-1" title={idealHint}>
+                <div className="text-center text-[11px] sm:text-[12px] text-[var(--text2)] truncate px-0.5 sm:px-1" title={idealHint}>
                   {p.label}
-                  {p.unit && <span className="text-[10px] text-text2/60 ml-1">({p.unit})</span>}
+                  {p.unit && <span className="hidden sm:inline text-[10px] text-text2/60 ml-1">({p.unit})</span>}
                 </div>
-                <div className="relative h-4 flex justify-start items-center ml-2">
+                <div className="relative h-4 flex justify-start items-center ml-1 sm:ml-2 min-w-[24px]">
                   <div className={`h-2 rounded-r-sm transition-all ${bar2Class}`} style={{ width: `${pct2}%` }} />
                 </div>
-                <div className={`text-left font-mono tabular-nums text-[12px] pl-2 ${winner === 2 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
+                <div className={`text-left font-mono tabular-nums text-[11px] sm:text-[12px] pl-1 sm:pl-2 ${winner === 2 ? 'text-[var(--status-pass)] font-semibold' : 'text-[var(--text)]'}`}>
                   {has2 ? v2.toFixed(p.decimals) : '-'}
                 </div>
               </div>
@@ -387,10 +436,10 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
 
       {/* ADMET & Custom Property Delta Chart */}
       {customDeltaRows.length > 0 && (
-        <div className="mb-8">
-          <div className="text-[13px] font-semibold text-[var(--text-heading)] mb-3">ADMET & Custom Property Delta</div>
-          <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg p-3 overflow-x-auto">
-            <PropertyDeltaChart rows={customDeltaRows} nameA={m1.name} nameB={m2.name} />
+        <div className="mb-6">
+          <div className="text-[13px] font-semibold text-[var(--text-heading)] mb-3">ADMET &amp; Custom Property Delta</div>
+          <div className="bg-[var(--bg)] border border-[var(--border-5)] rounded-lg p-3 overflow-x-auto custom-scrollbar">
+            <PropertyDeltaChart rows={customDeltaRows} nameA={name1} nameB={name2} />
           </div>
         </div>
       )}
@@ -398,17 +447,17 @@ function CompareView({ molecules, compareIndices, setCompareIndices }: ComparePr
       {/* Filter comparison */}
       <div>
         <div className="text-[13px] font-semibold text-[var(--text-heading)] mb-3">Drug-likeness Filters</div>
-        <div className="bg-[var(--bg)] rounded-lg border border-[var(--border-5)] divide-y divide-white/5">
+        <div className="bg-[var(--bg)] rounded-lg border border-[var(--border-5)] divide-y divide-[var(--border-5)]">
           {Object.entries(DRUG_FILTERS).map(([fname, fdef]) => {
             const r1 = m1.filters[fname];
             const r2 = m2.filters[fname];
             return (
-              <div key={fname} className="flex justify-between items-center px-4 py-2.5 text-[12px]">
-                <span className={`w-24 text-right ${r1?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
+              <div key={fname} className="flex justify-between items-center gap-2 px-3 sm:px-4 py-2.5 text-[11.5px] sm:text-[12px]">
+                <span className={`w-16 sm:w-24 shrink-0 text-right tabular-nums ${r1?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
                   {r1?.pass ? 'Pass' : `Fail (${r1?.violations})`}
                 </span>
-                <span className="text-[var(--text2)] truncate px-4">{fdef.label}</span>
-                <span className={`w-24 text-left ${r2?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
+                <span className="text-[var(--text2)] text-center min-w-0 truncate px-1 sm:px-4">{fdef.label}</span>
+                <span className={`w-16 sm:w-24 shrink-0 text-left tabular-nums ${r2?.pass ? 'text-[var(--status-pass)]' : 'text-[var(--status-fail)]'}`}>
                   {r2?.pass ? 'Pass' : `Fail (${r2?.violations})`}
                 </span>
               </div>

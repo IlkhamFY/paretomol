@@ -141,24 +141,39 @@ export default function Header({
     ...(onOpenShortcuts ? [{ icon: <Keyboard size={13} />, label: 'Keyboard shortcuts', hint: '?', onClick: onOpenShortcuts }] : []),
   ];
 
-  const mobileActions = [
-    ...(onOpenPalette ? [{ icon: <Search size={14} />, label: `Search (${MOD_K_LABEL})`, onClick: onOpenPalette }] : []),
-    ...(onShareURL ? [{ icon: <Share2 size={14} />, label: 'Share link', onClick: onShareURL }] : []),
-    ...(onOpenCopilot ? [{ icon: <MessageSquare size={14} />, label: 'AI Copilot', onClick: onOpenCopilot }] : []),
-    { icon: <FileSpreadsheet size={14} />, label: 'Excel (.xlsx)', onClick: onExportXLSX },
-    { icon: <Presentation size={14} />, label: 'One-slide deck (.png)', onClick: onExportSlide },
-    { icon: <Image size={14} />, label: 'Figure (.png)', onClick: onExportFigure },
-    { icon: <Download size={14} />, label: 'All properties (.csv)', onClick: onExportCSV },
-    { icon: <Download size={14} />, label: 'Pareto-optimal (.sdf)', onClick: onExportSDFPareto },
-    { icon: <Download size={14} />, label: 'All molecules (.sdf)', onClick: onExportSDF },
-    { icon: <Download size={14} />, label: 'Dataset (.json)', onClick: onExportJSON },
-    { icon: <FileText size={14} />, label: 'Summary report (.md)', onClick: onExportSummaryReport },
-    { icon: <FileText size={14} />, label: 'Manifest (.json)', onClick: onExportManifest },
-    { icon: <Quote size={14} />, label: 'Cite', onClick: onCite },
-    { icon: <FlaskConical size={14} />, label: 'ParetoADMET benchmark', onClick: onParetoADMET },
-    { icon: <BookOpen size={14} />, label: 'Docs', onClick: onDocs },
-    ...(onOpenShortcuts ? [{ icon: <Keyboard size={14} />, label: 'Shortcuts (?)', onClick: onOpenShortcuts }] : []),
-  ];
+  const mobileActionGroups = [
+    {
+      label: 'Workspace',
+      items: [
+        ...(onOpenPalette ? [{ icon: <Search size={14} />, label: `Search (${MOD_K_LABEL})`, onClick: onOpenPalette }] : []),
+        ...(onShareURL ? [{ icon: <Share2 size={14} />, label: 'Share link', onClick: onShareURL }] : []),
+        ...(onOpenCopilot ? [{ icon: <MessageSquare size={14} />, label: 'AI Copilot', onClick: onOpenCopilot }] : []),
+      ],
+    },
+    {
+      label: 'Export',
+      items: [
+        { icon: <FileSpreadsheet size={14} />, label: 'Excel (.xlsx)', onClick: onExportXLSX },
+        { icon: <Presentation size={14} />, label: 'One-slide deck (.png)', onClick: onExportSlide },
+        { icon: <Image size={14} />, label: 'Figure (.png)', onClick: onExportFigure },
+        { icon: <Download size={14} />, label: 'All properties (.csv)', onClick: onExportCSV },
+        { icon: <Download size={14} />, label: 'Pareto-optimal (.sdf)', onClick: onExportSDFPareto },
+        { icon: <Download size={14} />, label: 'All molecules (.sdf)', onClick: onExportSDF },
+        { icon: <Download size={14} />, label: 'Dataset (.json)', onClick: onExportJSON },
+        { icon: <FileText size={14} />, label: 'Summary report (.md)', onClick: onExportSummaryReport },
+        { icon: <FileText size={14} />, label: 'Manifest (.json)', onClick: onExportManifest },
+      ],
+    },
+    {
+      label: 'Resources',
+      items: [
+        { icon: <Quote size={14} />, label: 'Cite', onClick: onCite },
+        { icon: <FlaskConical size={14} />, label: 'ParetoADMET benchmark', onClick: onParetoADMET },
+        { icon: <BookOpen size={14} />, label: 'Docs', onClick: onDocs },
+        ...(onOpenShortcuts ? [{ icon: <Keyboard size={14} />, label: 'Shortcuts (?)', onClick: onOpenShortcuts }] : []),
+      ],
+    },
+  ].filter((g) => g.items.length > 0);
 
   const mobileLandingActions = [
     { icon: <FlaskConical size={14} />, label: 'ParetoADMET', onClick: onParetoADMET },
@@ -402,17 +417,24 @@ export default function Header({
                     role="menu"
                     className="absolute top-full right-0 mt-1.5 bg-[var(--surface)] surface-popover rounded-xl p-1 min-w-[220px] max-h-[calc(100vh-64px)] overflow-y-auto custom-scrollbar z-[60]"
                   >
-                    {mobileActions.map((a) => (
-                      <button
-                        key={a.label}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => { a.onClick?.(); setOverflowOpen(false); }}
-                        className="flex items-center gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
-                      >
-                        <span className="text-[var(--text2)]">{a.icon}</span>
-                        <span>{a.label}</span>
-                      </button>
+                    {mobileActionGroups.map((group, gi) => (
+                      <div key={group.label} className={gi > 0 ? 'mt-1 pt-1 border-t border-[var(--border-5)]' : ''}>
+                        <div className="px-2.5 py-1 text-[10px] uppercase tracking-[0.06em] font-medium text-text2/70">
+                          {group.label}
+                        </div>
+                        {group.items.map((a) => (
+                          <button
+                            key={a.label}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => { a.onClick?.(); setOverflowOpen(false); }}
+                            className="flex items-center gap-2 w-full h-8 px-2.5 text-[12px] text-[var(--text)] rounded-lg hover:bg-[var(--surface2)] transition-colors text-left whitespace-nowrap"
+                          >
+                            <span className="text-[var(--text2)]">{a.icon}</span>
+                            <span>{a.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 )}

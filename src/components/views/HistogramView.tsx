@@ -18,6 +18,9 @@ const CORE_PROPS = ['MW', 'LogP', 'LogD74', 'LogS', 'TPSA', 'QED', 'HBD', 'HBA',
 
 type ScopeMode = 'core' | 'custom' | 'all';
 
+const ACTIVE_PILL_CLASS =
+  'bg-[var(--surface2)] text-[var(--text-heading)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.28)]';
+
 interface DistributionCardProps {
   propKey: string;
   entries: HistogramEntry[];
@@ -47,9 +50,8 @@ const DistributionCard = React.memo(function DistributionCard({
   const frontStats = useMemo(() => describeSeries(frontValues), [frontValues]);
   const hist = useMemo(() => buildAdaptiveBins(entries), [entries]);
 
-  const selectedEntry = selectedMolIdx !== null
-    ? entries.find((e) => e.molIdx === selectedMolIdx) ?? null
-    : null;
+  const selectedEntry =
+    selectedMolIdx !== null ? entries.find((e) => e.molIdx === selectedMolIdx) ?? null : null;
 
   const threshold = DRUG_THRESHOLDS[propKey] ?? null;
   const passInfo = useMemo(() => {
@@ -60,7 +62,113 @@ const DistributionCard = React.memo(function DistributionCard({
     return { pct: Math.round((passCount / values.length) * 100), label: threshold.label };
   }, [threshold, values]);
 
-  if (!stats || hist.bins.length === 0) return null;
+  if (!stats) return null;
+
+  const isSingle = stats.n < 2;
+  const isObjective = paretoObjectives.some((o) => o.key === propKey);
+
+  if (isSingle) {
+    const entry = entries[0];
+    const singleVal = entry.value;
+    const minAnchor = Math.min(
+      singleVal,
+      threshold?.value ?? singleVal,
+      fdaBand?.q1 ?? singleVal,
+    );
+    const maxAnchor = Math.max(
+      singleVal,
+      threshold?.value ?? singleVal,
+      fdaBand?.q3 ?? singleVal,
+    );
+    const rawSpan = maxAnchor - minAnchor;
+    const pad = rawSpan > 0 ? rawSpan * 0.25 : Math.max(Math.abs(singleVal) * 0.2, 1);
+    const lo = minAnchor - pad;
+    const hi = maxAnchor + pad;
+    const W = 260;
+    const H = 56;
+    const padL = 10;
+    const padR = 10;
+    const toX = (v: number) => padL + ((v - lo) / (hi - lo || 1)) * (W - padL - padR);
+    const vx = toX(singleVal);
+    const tx = threshold ? toX(threshold.value) : null;
+    const isSel = selectedMolIdx === entry.molIdx;
+    const dotColor = isSel ? '#5CB8AE' : entry.isPareto && showFront ? '#4ADE80' : '#9DB8A5';
+
+    return (
+      <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-3.5 flex flex-col justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[13px] font-medium text-[var(--text-heading)] truncate">{labelFor(propKey)}</span>
+            {isObjective && (
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-accent/20 text-[var(--accent-fg)] shrink-0">
+                Obj
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0 text-[10px] font-mono tabular-nums">
+            {passInfo && (
+              <span className={passInfo.pct >= 75 ? 'text-[var(--status-pass)]' : 'text-[var(--status-warn)]'}>
+                {passInfo.label}
+              </span>
+            )}
+            <span className="text-[var(--text2)]">n=1</span>
+          </div>
+        </div>
+
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[20px] font-mono font-semibold tabular-nums text-[var(--text-heading)]">
+            {formatStatValue(singleVal)}
+          </span>
+          <span className="text-[10px] text-[var(--text2)] truncate">{entry.name.replace(/_/g, ' ')}</span>
+        </div>
+
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[56px] overflow-visible select-none">
+          {fdaBand && (() => {
+            const x1 = toX(fdaBand.q1);
+            const x2 = toX(fdaBand.q3);
+            const xm = toX(fdaBand.median);
+            return (
+              <g>
+                <rect x={x1} y={10} width={Math.max(x2 - x1, 2)} height={6} rx={3} fill="rgba(156,152,147,0.28)" />
+                <line x1={xm} y1={8} x2={xm} y2={18} stroke="rgba(232,230,227,0.6)" strokeWidth={1.2} />
+              </g>
+            );
+          })()}
+          <line x1={padL} y1={34} x2={W - padR} y2={34} stroke="rgba(255,255,255,0.12)" strokeWidth={1.5} strokeLinecap="round" />
+          {tx !== null && (
+            <line
+              x1={tx}
+              y1={22}
+              x2={tx}
+              y2={46}
+              stroke="rgba(229,185,111,0.65)"
+              strokeWidth={1.2}
+              strokeDasharray="3 3"
+            />
+          )}
+          <line x1={vx} y1={24} x2={vx} y2={44} stroke={dotColor} strokeWidth={1.5} opacity={0.75} />
+          <circle
+            cx={vx}
+            cy={34}
+            r={4.5}
+            fill={dotColor}
+            stroke="#141312"
+            strokeWidth={1.2}
+            className="cursor-pointer"
+            onClick={() => setSelectedMolIdx?.(isSel ? null : entry.molIdx)}
+          />
+          <text x={padL} y={53} fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
+            {formatStatValue(lo)}
+          </text>
+          <text x={W - padR} y={53} textAnchor="end" fontSize={8.5} fill="#9C9893" fontFamily="'Geist Mono', monospace">
+            {formatStatValue(hi)}
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (hist.bins.length === 0) return null;
 
   const W = 260;
   const H = 96;
@@ -80,19 +188,21 @@ const DistributionCard = React.memo(function DistributionCard({
   const barGap = Math.min(2, slotW * 0.14);
   const barW = Math.max(2, slotW - barGap);
 
-  const kdePath = showKde && hist.kde.length > 1
-    ? hist.kde
-        .map((pt, idx) => {
-          const x = toX(pt.x);
-          const y = padT + plotH - pt.y * plotH * 0.92;
-          return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-        })
-        .join(' ')
-    : null;
+  const kdePath =
+    showKde && hist.kde.length > 1
+      ? hist.kde
+          .map((pt, idx) => {
+            const x = toX(pt.x);
+            const y = padT + plotH - pt.y * plotH * 0.92;
+            return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(' ')
+      : null;
 
-  const threshX = threshold && threshold.value >= domainMin && threshold.value <= domainMax
-    ? toX(threshold.value)
-    : null;
+  const threshX =
+    threshold && threshold.value >= domainMin && threshold.value <= domainMax
+      ? toX(threshold.value)
+      : null;
   const selX = selectedEntry ? toX(selectedEntry.value) : null;
 
   const hoveredBin = hoveredBinIdx !== null ? hist.bins[hoveredBinIdx] ?? null : null;
@@ -100,14 +210,13 @@ const DistributionCard = React.memo(function DistributionCard({
   const direction = resolveDirection(propKey, paretoObjectives);
   const deltaFavorable =
     frontDelta !== null && Math.abs(frontDelta) > 1e-6
-      ? (direction === 'min' ? frontDelta < 0 : frontDelta > 0)
+      ? direction === 'min'
+        ? frontDelta < 0
+        : frontDelta > 0
       : null;
-
-  const isObjective = paretoObjectives.some((o) => o.key === propKey);
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg p-3.5 flex flex-col">
-      {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[13px] font-medium text-[var(--text-heading)] truncate">{labelFor(propKey)}</span>
@@ -117,7 +226,7 @@ const DistributionCard = React.memo(function DistributionCard({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0 text-[10px] font-mono">
+        <div className="flex items-center gap-2 shrink-0 text-[10px] font-mono tabular-nums">
           {passInfo && (
             <span
               className={passInfo.pct >= 75 ? 'text-[var(--status-pass)]' : 'text-[var(--status-warn)]'}
@@ -130,13 +239,11 @@ const DistributionCard = React.memo(function DistributionCard({
         </div>
       </div>
 
-      {/* Interactive SVG Histogram */}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-[96px] overflow-visible select-none"
         onMouseLeave={() => setHoveredBinIdx(null)}
       >
-        {/* Optional FDA oral drug IQR band at top */}
         {fdaBand && (() => {
           const x1 = Math.max(padL, Math.min(padL + plotW, toX(fdaBand.q1)));
           const x2 = Math.max(padL, Math.min(padL + plotW, toX(fdaBand.q3)));
@@ -150,7 +257,6 @@ const DistributionCard = React.memo(function DistributionCard({
           );
         })()}
 
-        {/* Baseline */}
         <line
           x1={padL}
           y1={padT + plotH}
@@ -160,7 +266,6 @@ const DistributionCard = React.memo(function DistributionCard({
           strokeWidth={1}
         />
 
-        {/* Bars */}
         {hist.bins.map((bin, i) => {
           const x = padL + i * slotW + barGap / 2;
           const totalH = (bin.count / hist.maxCount) * plotH;
@@ -195,14 +300,13 @@ const DistributionCard = React.memo(function DistributionCard({
                   width={barW}
                   height={Math.max(frontH, 2)}
                   rx={1.5}
-                  fill={isHovered ? '#FDE68A' : 'rgba(229, 185, 111, 0.88)'}
+                  fill={isHovered ? '#4ADE80' : 'rgba(74, 222, 128, 0.78)'}
                 />
               )}
             </g>
           );
         })}
 
-        {/* Smooth Gaussian KDE curve */}
         {kdePath && (
           <path
             d={kdePath}
@@ -215,21 +319,19 @@ const DistributionCard = React.memo(function DistributionCard({
           />
         )}
 
-        {/* Drug-likeness threshold line */}
         {threshX !== null && (
           <line
             x1={threshX}
             y1={padT}
             x2={threshX}
             y2={padT + plotH}
-            stroke="rgba(234, 179, 8, 0.65)"
+            stroke="rgba(229,185,111,0.65)"
             strokeWidth={1}
             strokeDasharray="3 3"
             pointerEvents="none"
           />
         )}
 
-        {/* Selected molecule pin */}
         {selX !== null && (
           <g pointerEvents="none">
             <line
@@ -237,20 +339,19 @@ const DistributionCard = React.memo(function DistributionCard({
               y1={padT}
               x2={selX}
               y2={padT + plotH}
-              stroke="#2DD4BF"
+              stroke="#5CB8AE"
               strokeWidth={1.5}
               strokeDasharray="2 2"
             />
             <polygon
               points={`${selX},${padT - 1} ${selX - 3.5},${padT - 6} ${selX + 3.5},${padT - 6}`}
-              fill="#2DD4BF"
+              fill="#5CB8AE"
             />
           </g>
         )}
       </svg>
 
-      {/* Axis / Hover readout line */}
-      <div className="h-[16px] flex items-center justify-between text-[10px] font-mono text-text2/80 mb-2.5">
+      <div className="h-[16px] flex items-center justify-between text-[10px] font-mono tabular-nums text-text2/80 mb-2.5">
         {hoveredBin ? (
           <span className="truncate text-[var(--text)]">
             {hist.discrete
@@ -275,8 +376,7 @@ const DistributionCard = React.memo(function DistributionCard({
         )}
       </div>
 
-      {/* Stats footer */}
-      <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono">
+      <div className="grid grid-cols-[0.8fr_0.75fr_1.55fr_0.85fr] gap-2 pt-2 border-t border-[var(--border-5)] text-[10px] font-mono tabular-nums">
         <div>
           <div className="text-text2/70 font-sans">Med</div>
           <div className="text-[var(--text-heading)] font-medium">{formatStatValue(stats.median)}</div>
@@ -285,10 +385,13 @@ const DistributionCard = React.memo(function DistributionCard({
           <div className="text-text2/70 font-sans">IQR</div>
           <div className="text-[var(--text)]">{formatStatValue(stats.iqr)}</div>
         </div>
-        <div>
-          <div className="text-text2/70 font-sans">Mean±SD</div>
-          <div className="text-[var(--text)] truncate" title={`${formatStatValue(stats.mean)} ± ${formatStatValue(stats.std)}`}>
-            {formatStatValue(stats.mean)}
+        <div className="min-w-0">
+          <div className="text-text2/70 font-sans">Mean ± SD</div>
+          <div
+            className="text-[var(--text)] truncate"
+            title={`${formatStatValue(stats.mean)} ± ${formatStatValue(stats.std)}`}
+          >
+            {formatStatValue(stats.mean)} ± {formatStatValue(stats.std)}
           </div>
         </div>
         <div className="text-right">
@@ -380,26 +483,26 @@ const HistogramView = React.memo(function HistogramView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-[11px] text-[var(--text2)]">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text2)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#798F81]/45" />
+            <span className="w-2.5 h-2.5 rounded-sm bg-accent2/45" />
             All
           </span>
           {showFront && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#E5B96F]/90" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-status-pass/80" />
               Front 1
             </span>
           )}
-          {showKde && (
+          {showKde && molecules.length >= 2 && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-[2px] rounded bg-[#9DB8A5]" />
+              <span className="w-3 h-[2px] rounded bg-accent-fg" />
               KDE
             </span>
           )}
           {fdaData && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-1.5 rounded-sm bg-[#9C9893]/40" />
+              <span className="w-3 h-1.5 rounded-sm bg-text2/40" />
               FDA IQR
             </span>
           )}
@@ -407,7 +510,7 @@ const HistogramView = React.memo(function HistogramView({
 
         <div className="flex flex-wrap items-center gap-2">
           {hasCustom && (
-            <div className="flex items-center gap-0.5 bg-[var(--surface)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
+            <div className="inline-flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-10)] rounded-md p-0.5 text-[11px]">
               {([
                 { id: 'core', label: `Core (${CORE_PROPS.length})` },
                 { id: 'custom', label: 'Obj & Custom' },
@@ -417,9 +520,9 @@ const HistogramView = React.memo(function HistogramView({
                   key={opt.id}
                   type="button"
                   onClick={() => setScope(opt.id)}
-                  className={`px-2 py-1 rounded transition-colors ${
+                  className={`h-7 px-2.5 rounded-md font-medium transition-all whitespace-nowrap tabular-nums ${
                     scope === opt.id
-                      ? 'bg-[var(--surface2)] text-[var(--text-heading)]'
+                      ? ACTIVE_PILL_CLASS
                       : 'text-[var(--text2)] hover:text-[var(--text)]'
                   }`}
                 >
@@ -432,10 +535,10 @@ const HistogramView = React.memo(function HistogramView({
           <button
             type="button"
             onClick={() => setShowFront((v) => !v)}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+            className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
               showFront
-                ? 'border-[#E5B96F]/45 bg-[#E5B96F]/10 text-[#E5B96F]'
-                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)]'
+                ? 'border-status-pass/40 bg-status-pass/10 text-[var(--status-pass)]'
+                : 'border-[var(--border-10)] bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)]'
             }`}
           >
             Front 1
@@ -443,10 +546,10 @@ const HistogramView = React.memo(function HistogramView({
           <button
             type="button"
             onClick={() => setShowKde((v) => !v)}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+            className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
               showKde
                 ? 'border-accent/60 bg-accent/15 text-[var(--accent-fg)]'
-                : 'border-[var(--border-10)] text-[var(--text2)] hover:text-[var(--text)]'
+                : 'border-[var(--border-10)] bg-[var(--bg)] text-[var(--text2)] hover:text-[var(--text)]'
             }`}
           >
             KDE
