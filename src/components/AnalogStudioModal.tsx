@@ -41,6 +41,7 @@ interface AnalogStudioModalProps {
   onAddAnalog: (analog: Molecule) => void;
   onReplaceParent: (parentIdx: number, analog: Molecule) => void;
   onCheckInProtein?: (analog: Molecule, isNewAnalog: boolean) => void;
+  initialHint?: { hint: string; preferredElement?: string } | null;
 }
 
 const ATOM_COLORS: Record<string, string> = {
@@ -78,6 +79,7 @@ export default function AnalogStudioModal({
   onAddAnalog,
   onReplaceParent,
   onCheckInProtein,
+  initialHint = null,
 }: AnalogStudioModalProps) {
   const parent = molecules[parentIdx];
   const initialState = useMemo(() => canonicalizeMolblock(parent.smiles), [parent.smiles]);
@@ -114,6 +116,8 @@ export default function AnalogStudioModal({
   const [customAxisY, setCustomAxisY] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [showAllProps, setShowAllProps] = useState(false);
+  const [dismissedHintText, setDismissedHintText] = useState<string | null>(null);
+  const showHintBanner = Boolean(initialHint && dismissedHintText !== initialHint.hint);
 
   useEffect(() => {
     setZoom(1);
@@ -916,6 +920,27 @@ export default function AnalogStudioModal({
             </button>
           </div>
         </div>
+
+        {/* Grow vector hint banner from ParetoProtein */}
+        {showHintBanner && initialHint && (
+          <div className="shrink-0 px-4 sm:px-5 pt-3">
+            <div className="flex items-center justify-between gap-2 bg-[var(--bg)] border border-status-pass/30 rounded-lg px-3 py-1.5 text-[11px] text-[var(--text)]">
+              <span className="truncate min-w-0">
+                <span className="text-[var(--status-pass)] font-medium">ParetoProtein grow vector:</span>{' '}
+                {initialHint.hint}
+                {initialHint.preferredElement ? ` (favor ${initialHint.preferredElement})` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDismissedHintText(initialHint.hint)}
+                aria-label="Dismiss grow vector hint"
+                className="shrink-0 text-[var(--text2)] hover:text-[var(--text-heading)] transition-colors"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable 2-column body */}
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5 p-4 sm:p-5 pb-6">

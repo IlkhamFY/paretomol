@@ -70,6 +70,7 @@ export default function App() {
   const [docsOpen, setDocsOpen] = useState(() => new URLSearchParams(window.location.search).has('docs'));
   const [paretoAdmetOpen, setParetoAdmetOpen] = useState(() => new URLSearchParams(window.location.search).has('paretoadmet'));
   const [analogTargetIdx, setAnalogTargetIdx] = useState<number | null>(null);
+  const [analogGrowHint, setAnalogGrowHint] = useState<{ hint: string; preferredElement?: string } | null>(null);
   const [proteinOverlayRequest, setProteinOverlayRequest] = useState<{ smiles: string; nonce: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(380);
   const isDraggingRef = useRef(false);
@@ -1031,10 +1032,16 @@ export default function App() {
       if (targetIdx >= 0) setSelectedMolIdx(targetIdx);
     }
     setAnalogTargetIdx(null);
+    setAnalogGrowHint(null);
     setActiveTab('paretoprotein');
     setProteinOverlayRequest({ smiles: mol.smiles, nonce: Date.now() });
     setToast(`Opening ${mol.name} in ParetoProtein…`);
   }, [molecules, setActiveTab]);
+
+  const handleOpenAnalogFromProtein = useCallback((molIdx: number, growHint?: { hint: string; preferredElement?: string }) => {
+    setAnalogTargetIdx(molIdx);
+    setAnalogGrowHint(growHint ?? null);
+  }, []);
 
   const handleConsumeProteinOverlay = useCallback(() => {
     setProteinOverlayRequest(null);
@@ -1046,7 +1053,7 @@ export default function App() {
     if (hasMols) {
       cmds.push(
         { id: 'share', label: 'Copy shareable link', hint: 'URL', run: handleShareURL },
-        { id: 'analog', label: 'Design analog (selected molecule)', hint: 'Edit', run: () => setAnalogTargetIdx(selectedMolIdx ?? 0) },
+        { id: 'analog', label: 'Design analog (selected molecule)', hint: 'Edit', run: () => { setAnalogGrowHint(null); setAnalogTargetIdx(selectedMolIdx ?? 0); } },
         { id: 'xlsx', label: 'Excel with structures (.xlsx)', hint: 'Export', run: () => { void handleExportXlsx(); } },
         { id: 'slide', label: 'One-slide Pareto deck (.png)', hint: 'Export', run: () => { void handleExportSlide(); } },
         { id: 'csv', label: 'Table as CSV', hint: 'Export', run: handleExportCSV },
@@ -1210,7 +1217,7 @@ export default function App() {
             onCheckPrices={handleFetchPrices}
             pricingLoading={pricingLoading}
             onEnrichBuyability={handleEnrichSingleBuyability}
-            onEditAnalog={(idx) => setAnalogTargetIdx(idx)}
+            onEditAnalog={(idx) => { setAnalogGrowHint(null); setAnalogTargetIdx(idx); }}
           />
           {/* Drag handle — desktop only */}
           <div
@@ -1295,6 +1302,7 @@ export default function App() {
             }}
             proteinOverlayRequest={proteinOverlayRequest}
             onConsumeProteinOverlay={handleConsumeProteinOverlay}
+            onOpenAnalog={handleOpenAnalogFromProtein}
           />
         </div>
       </main>
@@ -1332,7 +1340,8 @@ export default function App() {
             parentIdx={analogTargetIdx}
             molecules={rankedMolecules}
             objectives={paretoObjectives}
-            onClose={() => setAnalogTargetIdx(null)}
+            initialHint={analogGrowHint}
+            onClose={() => { setAnalogTargetIdx(null); setAnalogGrowHint(null); }}
             onAddAnalog={handleAddAnalog}
             onReplaceParent={handleReplaceWithAnalog}
             onCheckInProtein={handleCheckInProtein}

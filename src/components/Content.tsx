@@ -43,6 +43,7 @@ export default function Content({
   excludedBy = {}, excludedCount = 0, pinned, togglePin, clearPins,
   substructureFilter = '', setSubstructureFilter,
   proteinOverlayRequest = null, onConsumeProteinOverlay,
+  onOpenAnalog,
 }: {
   molecules: Molecule[];
   compareIndices: number[];
@@ -92,6 +93,7 @@ export default function Content({
   setSubstructureFilter?: (s: string) => void;
   proteinOverlayRequest?: { smiles: string; nonce: number } | null;
   onConsumeProteinOverlay?: () => void;
+  onOpenAnalog?: (molIdx: number, growHint?: { hint: string; preferredElement?: string }) => void;
 }) {
   const initialTab = resolveViewId(getInitialTabFromUrl()) ?? 'pareto';
   const [localActiveTab, setLocalActiveTabRaw] = useState(initialTab);
@@ -419,6 +421,7 @@ export default function Content({
               onToast={onToast}
               overlayRequest={proteinOverlayRequest}
               onConsumeOverlayRequest={onConsumeProteinOverlay}
+              onOpenAnalog={onOpenAnalog}
             />
           )}
           {activeTab === 'chemspace' && (

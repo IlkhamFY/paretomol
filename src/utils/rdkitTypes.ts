@@ -65,6 +65,7 @@ export interface Mol3DViewerHandle {
   ) => unknown;
   removeAllSurfaces?: () => void;
   addCylinder?: (spec: Record<string, unknown>) => unknown;
+  addSphere?: (spec: Record<string, unknown>) => unknown;
   addLabel?: (text: string, options: Record<string, unknown>, sel?: Record<string, unknown>) => unknown;
   removeAllShapes?: () => void;
   removeAllLabels?: () => void;
@@ -92,6 +93,7 @@ export interface Mol3DViewerHandle {
   setSlab?: (near: number, far: number) => void;
   getView?: () => number[];
   setView?: (view: number[], animationDuration?: number) => void;
+  pngURI?: () => string;
 }
 
 export interface Mol3DNamespace {

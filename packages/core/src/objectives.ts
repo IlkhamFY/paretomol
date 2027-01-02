@@ -99,6 +99,14 @@ const EXACT_DIRECTIONS: Record<string, Direction> = {
   pocketcontacts: 'max',
   pocketoverlap: 'max',
   pocketclashes: 'min',
+  dockkcal: 'min',
+  vinakcal: 'min',
+  hydescore: 'max',
+  posebusterspass: 'max',
+  unsatpolar: 'min',
+  le: 'max',
+  lle: 'max',
+  pocketdruggability: 'max',
 };
 
 export function inferObjectiveDirection(name: string): Direction | null {
