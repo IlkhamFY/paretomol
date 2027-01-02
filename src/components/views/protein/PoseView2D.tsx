@@ -67,13 +67,13 @@ const HETERO_COLOR: Record<string, string> = {
 };
 
 const SVG_W = 380;
-const SVG_H = 248;
+const SVG_H = 256;
 const CX = SVG_W / 2;
 const CY = SVG_H / 2;
-const LIG_BOX_W = 180;
-const LIG_BOX_H = 126;
-const PILL_W = 66;
-const PILL_H = 24;
+const LIG_BOX_W = 162;
+const LIG_BOX_H = 110;
+const PILL_W = 68;
+const PILL_H = 28;
 const MAX_PILLS = 10;
 
 export interface PoseView2DProps {
@@ -114,8 +114,8 @@ interface PlacedResidueCallout {
   atomY: number;
   edgeX: number;
   edgeY: number;
-  distX: number;
-  distY: number;
+  ctrlX: number;
+  ctrlY: number;
 }
 
 function parseElementFromAtomName(raw: string): string {
@@ -220,6 +220,43 @@ function buildResidueGroups(
   return groups.slice(0, MAX_PILLS);
 }
 
+function pointToSegmentDistSq(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-4) return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  const projX = x1 + t * dx;
+  const projY = y1 + t * dy;
+  return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+}
+
+function segmentCrossingCount(
+  mol2d: PositionedMol2D,
+  skipIdx: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  let hits = 0;
+  for (let i = 0; i < mol2d.screenAtoms.length; i++) {
+    if (i === skipIdx) continue;
+    const a = mol2d.screenAtoms[i];
+    if (pointToSegmentDistSq(a.x, a.y, x1, y1, x2, y2) < 11 * 11) {
+      hits++;
+    }
+  }
+  return hits;
+}
+
 function matchBestAtomIndex(
   mol2d: PositionedMol2D,
   ix: PocketInteraction,
@@ -230,6 +267,8 @@ function matchBestAtomIndex(
   const dx3 = ix.pPos[0] - ligCentroid[0];
   const dy3 = ix.pPos[1] - ligCentroid[1];
   const targetAngle = Math.atan2(-dy3, dx3);
+  const probeX = CX + Math.cos(targetAngle) * 150;
+  const probeY = CY + Math.sin(targetAngle) * 102;
 
   const exactCandidates = mol2d.screenAtoms
     .map((sa, idx) => ({ sa, idx }))
@@ -247,7 +286,8 @@ function matchBestAtomIndex(
     let angDiff = Math.abs(atomAngle - targetAngle);
     if (angDiff > Math.PI) angDiff = Math.PI * 2 - angDiff;
     const reusePenalty = (usedCounts.get(idx) ?? 0) * 0.45;
-    const score = angDiff + reusePenalty;
+    const crossPenalty = segmentCrossingCount(mol2d, idx, sa.x, sa.y, probeX, probeY) * 0.85;
+    const score = angDiff + reusePenalty + crossPenalty;
     if (score < bestScore) {
       bestScore = score;
       bestIdx = idx;
@@ -282,8 +322,8 @@ function layoutResidueCallouts(
 ): PlacedResidueCallout[] {
   if (groups.length === 0) return [];
   const usedCounts = new Map<number, number>();
-  const ringRx = 148;
-  const ringRy = 98;
+  const ringRx = 151;
+  const ringRy = 104;
 
   const raw = groups.map((group) => {
     const atomIdx = matchBestAtomIndex(mol2d, group.primary, ligCentroid, usedCounts);
@@ -295,13 +335,13 @@ function layoutResidueCallouts(
       vy = -(group.primary.pPos[1] - ligCentroid[1]);
     }
     const angle = Math.atan2(vy, vx);
-    return { group, atomPt, angle };
+    return { group, atomIdx, atomPt, angle };
   });
 
   raw.sort((a, b) => a.angle - b.angle);
 
   // Enforce a minimum angular separation around the perimeter ring.
-  const minSep = Math.min(0.58, (Math.PI * 2) / Math.max(raw.length, 1) * 0.88);
+  const minSep = Math.min(0.6, ((Math.PI * 2) / Math.max(raw.length, 1)) * 0.88);
   const angles = raw.map((r) => r.angle);
   for (let pass = 0; pass < 14; pass++) {
     for (let i = 0; i < angles.length; i++) {
@@ -316,7 +356,7 @@ function layoutResidueCallouts(
     }
   }
 
-  const marginX = PILL_W / 2 + 8;
+  const marginX = PILL_W / 2 + 6;
   const marginY = PILL_H / 2 + 8;
 
   return raw.map((entry, idx) => {
@@ -331,8 +371,21 @@ function layoutResidueCallouts(
       entry.atomPt.x,
       entry.atomPt.y,
     );
-    const distX = entry.atomPt.x + (edgeX - entry.atomPt.x) * 0.65;
-    const distY = entry.atomPt.y + (edgeY - entry.atomPt.y) * 0.65;
+    const midX = (entry.atomPt.x + edgeX) / 2;
+    const midY = (entry.atomPt.y + edgeY) / 2;
+    let ctrlX = midX;
+    let ctrlY = midY;
+    // Gently bow the spoke away from the molecule center if a straight line crosses nearby atoms.
+    if (segmentCrossingCount(mol2d, entry.atomIdx, entry.atomPt.x, entry.atomPt.y, edgeX, edgeY) > 0) {
+      const dx = edgeX - entry.atomPt.x;
+      const dy = edgeY - entry.atomPt.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const outwardSign = (midX + nx * 16 - CX) ** 2 + (midY + ny * 16 - CY) ** 2 >= (midX - nx * 16 - CX) ** 2 + (midY - ny * 16 - CY) ** 2 ? 1 : -1;
+      ctrlX = midX + nx * 20 * outwardSign;
+      ctrlY = midY + ny * 20 * outwardSign;
+    }
     return {
       group: entry.group,
       pillX: px,
@@ -341,8 +394,8 @@ function layoutResidueCallouts(
       atomY: entry.atomPt.y,
       edgeX,
       edgeY,
-      distX,
-      distY,
+      ctrlX,
+      ctrlY,
     };
   });
 }
@@ -539,52 +592,29 @@ export function PoseView2D({
         role="img"
         aria-label={`2D ligand interaction diagram for ${ligandName || 'ligand'}`}
       >
-        {/* Interaction lines behind pills and atom labels */}
+        {/* Interaction lines cleanly behind molecule & pills (distances live inside pills to avoid atom overlap) */}
         {callouts.map((c) => {
           const style = IX_STYLE[c.group.primary.type];
           const active = c.group.key === hoveredResKey || c.group.key === focusedResKey;
           const dim = hasHighlight && !active;
           return (
-            <g key={`line-${c.group.key}`} style={{ opacity: dim ? 0.25 : 1 }}>
-              <line
-                x1={c.atomX}
-                y1={c.atomY}
-                x2={c.edgeX}
-                y2={c.edgeY}
+            <g key={`line-${c.group.key}`} style={{ opacity: dim ? 0.22 : 1 }}>
+              <path
+                d={`M ${c.atomX.toFixed(1)} ${c.atomY.toFixed(1)} Q ${c.ctrlX.toFixed(1)} ${c.ctrlY.toFixed(1)} ${c.edgeX.toFixed(1)} ${c.edgeY.toFixed(1)}`}
+                fill="none"
                 stroke={style.color}
-                strokeWidth={active ? 1.8 : 1.15}
+                strokeWidth={active ? 1.85 : 1.15}
                 strokeDasharray={style.dashed ? '3.5 2.5' : undefined}
                 strokeLinecap="round"
-                opacity={active ? 0.98 : 0.72}
+                opacity={active ? 0.98 : 0.7}
               />
               <circle
                 cx={c.atomX}
                 cy={c.atomY}
                 r={active ? 3.2 : 2.1}
                 fill={style.color}
-                opacity={active ? 1 : 0.8}
+                opacity={active ? 1 : 0.85}
               />
-              <rect
-                x={c.distX - 15}
-                y={c.distY - 6}
-                width={30}
-                height={12}
-                rx={3}
-                fill="#141312"
-                fillOpacity={0.92}
-                stroke={active ? style.color : 'rgba(255,255,255,0.08)'}
-                strokeWidth={0.6}
-              />
-              <text
-                x={c.distX}
-                y={c.distY + 3.2}
-                textAnchor="middle"
-                fontSize="8"
-                fontFamily="Geist Mono, ui-monospace, monospace"
-                fill={active ? style.color : '#9C9893'}
-              >
-                {c.group.primary.distance.toFixed(1)}Å
-              </text>
             </g>
           );
         })}
@@ -653,21 +683,31 @@ export function PoseView2D({
                 strokeWidth={active ? 1.35 : 0.8}
               />
               <circle
-                cx={c.pillX - PILL_W / 2 + 7.5}
-                cy={c.pillY}
-                r={2.5}
+                cx={c.pillX - PILL_W / 2 + 8}
+                cy={c.pillY - 4}
+                r={2.4}
                 fill={style.color}
               />
               <text
                 x={c.pillX + 3.5}
-                y={c.pillY + 3.3}
+                y={c.pillY - 1}
                 textAnchor="middle"
-                fontSize="8.8"
+                fontSize="8.6"
                 fontWeight={active ? 600 : 500}
                 fontFamily="Geist Mono, ui-monospace, monospace"
                 fill={active ? '#F7F6F4' : '#E8E6E3'}
               >
                 {c.group.label}
+              </text>
+              <text
+                x={c.pillX + 2}
+                y={c.pillY + 9}
+                textAnchor="middle"
+                fontSize="7.4"
+                fontFamily="Geist Mono, ui-monospace, monospace"
+                fill={active ? style.color : '#9C9893'}
+              >
+                {`${style.short} · ${c.group.primary.distance.toFixed(1)} Å`}
               </text>
               {c.group.count > 1 && (
                 <g>
