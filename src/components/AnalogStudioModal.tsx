@@ -45,13 +45,13 @@ interface AnalogStudioModalProps {
 
 const ATOM_COLORS: Record<string, string> = {
   C: '#E8E6E3',
-  N: '#7BA8B8',
-  O: '#E07070',
-  S: '#E5B96F',
-  F: '#5CB8AE',
-  Cl: '#4ADE80',
-  Br: '#C489A4',
-  P: '#E5B96F',
+  N: '#809FFF',
+  O: '#FF8A80',
+  S: '#E0D64A',
+  F: '#66E0E0',
+  Cl: '#69DB7C',
+  Br: '#E89B72',
+  P: '#FFB366',
 };
 
 const LIVE_ADMET_KEYS: readonly { key: string; label: string; lowerBetter: boolean }[] = [

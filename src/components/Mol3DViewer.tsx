@@ -4,7 +4,6 @@ import { isStrictOfflineMode } from '../utils/privacy';
 import type { Mol3DNamespace, Mol3DViewerHandle } from '../utils/rdkitTypes';
 import { fetchConformer, peekConformer } from '../utils/conformerCache';
 import { waitFor3Dmol } from '../utils/cdnReady';
-import { buildMol3DElemMap } from '../utils/mol3dTheme';
 
 type StyleMode = 'ballstick' | 'stick' | 'sphere';
 
@@ -24,20 +23,18 @@ interface Mol3DViewerProps {
   initialStyle?: StyleMode;
 }
 
-const MOL3D_ELEM_SCHEME = { prop: 'elem', map: buildMol3DElemMap('#D4D2CE') };
-
 function applyMolStyle(viewer: Mol3DViewerHandle, mode: StyleMode) {
   if (mode === 'stick') {
-    viewer.setStyle({}, { stick: { radius: 0.16, colorscheme: MOL3D_ELEM_SCHEME } });
+    viewer.setStyle({}, { stick: { radius: 0.16, colorscheme: 'Jmol' } });
     return;
   }
   if (mode === 'sphere') {
-    viewer.setStyle({}, { sphere: { scale: 0.85, colorscheme: MOL3D_ELEM_SCHEME } });
+    viewer.setStyle({}, { sphere: { scale: 0.85, colorscheme: 'Jmol' } });
     return;
   }
   viewer.setStyle({}, {
-    stick: { radius: 0.12, colorscheme: MOL3D_ELEM_SCHEME },
-    sphere: { scale: 0.25, colorscheme: MOL3D_ELEM_SCHEME },
+    stick: { radius: 0.12, colorscheme: 'Jmol' },
+    sphere: { scale: 0.25, colorscheme: 'Jmol' },
   });
 }
 

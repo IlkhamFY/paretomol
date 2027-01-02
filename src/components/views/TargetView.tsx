@@ -26,7 +26,16 @@ import type {
 } from '../../utils/rdkitTypes';
 import { waitFor3Dmol } from '../../utils/cdnReady';
 import { fetchConformer } from '../../utils/conformerCache';
-import { buildMol3DElemMap, plddtColor } from '../../utils/mol3dTheme';
+import {
+  MOL3D_METAL_COLOR,
+  MOL3D_OVERLAY_CARBON,
+  MOL3D_POCKET_CARBON,
+  MOL3D_REF_CARBON,
+  MOL3D_WATER_COLOR,
+  buildMol3DElemMap,
+  plddtColor,
+  proteinCartoonColor,
+} from '../../utils/mol3dTheme';
 import { isStrictOfflineMode } from '../../utils/privacy';
 import {
   alignConformerToPocket,
@@ -1071,7 +1080,7 @@ function TargetView({
       } else {
         viewer.setStyle(
           { hetflag: false },
-          { cartoon: { color: '#4D4A45', opacity: 1 } },
+          { cartoon: { colorfunc: proteinCartoonColor, opacity: 1 } },
         );
       }
 
@@ -1092,7 +1101,7 @@ function TargetView({
               hetflag: true,
             })),
           },
-          { sphere: { radius: 0.34, color: '#7BA8B8' } },
+          { sphere: { radius: 0.34, color: MOL3D_WATER_COLOR } },
         );
       }
       if (activeSet?.activeMetals?.length) {
@@ -1106,7 +1115,7 @@ function TargetView({
               hetflag: true,
             })),
           },
-          { sphere: { radius: 0.55, color: '#9DB8A5' } },
+          { sphere: { radius: 0.55, color: MOL3D_METAL_COLOR } },
         );
       }
 
@@ -1119,10 +1128,10 @@ function TargetView({
         };
         if (overlayResult) {
           viewer.setStyle(ligSel, {
-            stick: { radius: 0.11, color: '#9C9893', opacity: 0.38 },
+            stick: { radius: 0.11, color: MOL3D_REF_CARBON, opacity: 0.42 },
           });
         } else {
-          const ligScheme = { prop: 'elem', map: buildMol3DElemMap('#D4D2CE') };
+          const ligScheme = { prop: 'elem', map: buildMol3DElemMap(MOL3D_REF_CARBON) };
           viewer.setStyle(ligSel, {
             stick: { radius: 0.18, colorscheme: ligScheme },
             sphere: { scale: 0.2, colorscheme: ligScheme },
@@ -1131,7 +1140,7 @@ function TargetView({
       }
 
       if (overlayResult) {
-        const overlayScheme = { prop: 'elem', map: buildMol3DElemMap('#E5B96F') };
+        const overlayScheme = { prop: 'elem', map: buildMol3DElemMap(MOL3D_OVERLAY_CARBON) };
         viewer.addModel(overlayResult.result.transformedSdf, 'sdf');
         viewer.setStyle({ model: -1, elem: 'H' }, { hidden: true });
         viewer.setStyle(
@@ -1148,7 +1157,7 @@ function TargetView({
           or: activeSet.residues.map((r) => ({ chain: r.chain, resi: r.resSeq, hetflag: false })),
         };
         viewer.addStyle?.(pocketSel, {
-          stick: { radius: 0.09, colorscheme: { prop: 'elem', map: buildMol3DElemMap('#9C9893') } },
+          stick: { radius: 0.09, colorscheme: { prop: 'elem', map: buildMol3DElemMap(MOL3D_POCKET_CARBON) } },
         });
 
         viewer.setHoverDuration?.(120);

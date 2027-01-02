@@ -120,11 +120,11 @@ function themeSvg(svg: string): string {
     .replace(/<rect[^>]*style=['"][^'"]*fill:\s*(white|#FFFFFF)[^'"]*['"][^>]*>/gi, (m) =>
       m.replace(/fill:\s*(white|#FFFFFF)/i, 'fill:transparent')
     )
-    .replace(/fill:#0000FF/gi, 'fill:#7BA8B8')
-    .replace(/fill:#FF0000/gi, 'fill:#E07070')
-    .replace(/fill:#00CC00/gi, 'fill:#4ADE80')
-    .replace(/fill:#33CCCC/gi, 'fill:#5CB8AE')
-    .replace(/fill:#B2B200/gi, 'fill:#E5B96F');
+    .replace(/fill:#0000FF/gi, 'fill:#809FFF')
+    .replace(/fill:#FF0000/gi, 'fill:#FF8A80')
+    .replace(/fill:#00CC00/gi, 'fill:#69DB7C')
+    .replace(/fill:#33CCCC/gi, 'fill:#66E0E0')
+    .replace(/fill:#B2B200/gi, 'fill:#E0D64A');
 }
 
 function scalableSvg(svg: string): string {
