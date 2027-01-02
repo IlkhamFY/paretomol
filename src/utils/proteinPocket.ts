@@ -687,6 +687,7 @@ export function analyzePocket(
   structure: ParsedStructure,
   ligandAtoms: OverlayAtom[],
   pocketCutoff = 4.5,
+  options?: { allowCovalent?: boolean },
 ): PocketAnalysis {
   const heavyLigand = ligandAtoms.filter((a) => a.element !== 'H' && a.element !== 'D');
   if (heavyLigand.length === 0) {
@@ -802,7 +803,9 @@ export function analyzePocket(
       const lPos: [number, number, number] = [l.x, l.y, l.z];
 
       const isCovalentAtom = COVALENT_SIDECHAIN_ATOMS[p.resName]?.has(p.name) ?? false;
-      if (isCovalentAtom && d < 2.1) {
+      const isElectrophile =
+        l.element === 'C' || l.element === 'B' || l.element === 'P' || l.element === 'S';
+      if (options?.allowCovalent !== false && isCovalentAtom && isElectrophile && d >= 1.25 && d < 2.05) {
         const covKey = `${rKey}:${p.name}`;
         const prevCov = bestCovalent.get(covKey);
         if (!prevCov || d < prevCov.distance) {
@@ -963,6 +966,26 @@ export function analyzePocket(
       const entry = ensureRes(p);
       entry.atoms.push(p);
       if (minD < entry.minDist) entry.minDist = minD;
+    }
+  }
+
+  if (bestCovalent.size > 0) {
+    const covAtomKeys = new Set(bestCovalent.keys());
+    const covResKeys = new Set<string>();
+    for (let i = interactions.length - 1; i >= 0; i--) {
+      const ix = interactions[i];
+      if (ix.type !== 'clash') continue;
+      const rKey = `${ix.chain}:${ix.resName}${ix.resSeq}`;
+      if (covAtomKeys.has(`${rKey}:${ix.proteinAtom}`)) {
+        interactions.splice(i, 1);
+        covResKeys.add(rKey);
+      }
+    }
+    for (const rKey of covResKeys) {
+      const stillClashes = interactions.some(
+        (ix) => ix.type === 'clash' && `${ix.chain}:${ix.resName}${ix.resSeq}` === rKey,
+      );
+      if (!stillClashes) residueMap.get(rKey)?.interactions.delete('clash');
     }
   }
 
@@ -1564,7 +1587,7 @@ export function alignConformerToPocket(
       return { ...a, x: nx, y: ny, z: nz };
     });
     const overlap = bidirectionalShapeOverlap(transformedHeavy, heavyRef, 1.8);
-    const analysis = analyzePocket(structure, transformedHeavy);
+    const analysis = analyzePocket(structure, transformedHeavy, 4.5, { allowCovalent: false });
     const score = overlap - 0.15 * analysis.counts.clash;
     if (score > bestScore) {
       bestScore = score;

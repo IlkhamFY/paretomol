@@ -325,6 +325,9 @@ export interface VinaSpatialIndex {
   originX: number;
   originY: number;
   originZ: number;
+  flatCoords: Float64Array;
+  flatRadii: Float64Array;
+  flatFlags: Uint8Array;
 }
 
 function vdwRadius(element: string): number {
@@ -466,7 +469,20 @@ function buildVinaSpatialIndex(
     else buckets.set(key, [idx]);
   }
 
-  return { atoms, buckets, cellSize, originX, originY, originZ };
+  const nAtoms = atoms.length;
+  const flatCoords = new Float64Array(nAtoms * 3);
+  const flatRadii = new Float64Array(nAtoms);
+  const flatFlags = new Uint8Array(nAtoms);
+  for (let i = 0; i < nAtoms; i++) {
+    const a = atoms[i];
+    flatCoords[i * 3] = a.x;
+    flatCoords[i * 3 + 1] = a.y;
+    flatCoords[i * 3 + 2] = a.z;
+    flatRadii[i] = a.radius;
+    flatFlags[i] = (a.hydrophobic ? 1 : 0) | (a.donor ? 2 : 0) | (a.acceptor ? 4 : 0);
+  }
+
+  return { atoms, buckets, cellSize, originX, originY, originZ, flatCoords, flatRadii, flatFlags };
 }
 
 function vinaRawEnergyCoords(
@@ -474,8 +490,51 @@ function vinaRawEnergyCoords(
   ligTypes: ReadonlyArray<VinaAtomType>,
   index: VinaSpatialIndex,
 ): number {
-  const { atoms, buckets, cellSize, originX, originY, originZ } = index;
+  const { atoms, buckets, cellSize, originX, originY, originZ, flatCoords, flatRadii, flatFlags } = index;
   let energy = 0;
+
+  // Fast contiguous typed-array path for pocket-sized protein subsets avoids 27 Map.get calls per atom.
+  if (atoms.length <= 750) {
+    const nProt = atoms.length;
+    for (let i = 0; i < ligTypes.length; i++) {
+      const lx = coords[i * 3];
+      const ly = coords[i * 3 + 1];
+      const lz = coords[i * 3 + 2];
+      const lt = ligTypes[i];
+      const lRad = lt.radius;
+      const lHyd = lt.hydrophobic;
+      const lDon = lt.donor;
+      const lAcc = lt.acceptor;
+
+      for (let pi = 0; pi < nProt; pi++) {
+        const pOff = pi * 3;
+        const rx = lx - flatCoords[pOff];
+        if (rx > VINA_CUTOFF || rx < -VINA_CUTOFF) continue;
+        const ry = ly - flatCoords[pOff + 1];
+        if (ry > VINA_CUTOFF || ry < -VINA_CUTOFF) continue;
+        const rz = lz - flatCoords[pOff + 2];
+        if (rz > VINA_CUTOFF || rz < -VINA_CUTOFF) continue;
+        const rSq = rx * rx + ry * ry + rz * rz;
+        if (rSq > VINA_CUTOFF_SQ) continue;
+
+        const r = Math.sqrt(rSq);
+        const d = r - lRad - flatRadii[pi];
+        const g1Arg = d * 2.0;
+        const g2Arg = (d - 3.0) * 0.5;
+        let term = VINA_W_GAUSS1 * Math.exp(-(g1Arg * g1Arg)) + VINA_W_GAUSS2 * Math.exp(-(g2Arg * g2Arg));
+        if (d < 0) term += VINA_W_REPULSION * d * d;
+        const pf = flatFlags[pi];
+        if (lHyd && (pf & 1) !== 0 && d < 1.5) {
+          term += VINA_W_HYDROPHOBIC * (d <= 0.5 ? 1 : 1.5 - d);
+        }
+        if (((lDon && (pf & 4) !== 0) || (lAcc && (pf & 2) !== 0)) && d < 0) {
+          term += VINA_W_HBOND * (d <= -0.7 ? 1 : -d / 0.7);
+        }
+        energy += term;
+      }
+    }
+    return energy;
+  }
 
   for (let i = 0; i < ligTypes.length; i++) {
     const lx = coords[i * 3];
@@ -670,9 +729,20 @@ function findRotatableBonds(
     if (disc[i] === -1) dfs(i, -1);
   }
 
+  const isAmideCarbon = (idx: number): boolean => {
+    if (heavyAtoms[idx].element.toUpperCase() !== 'C') return false;
+    return heavyAdj[idx].some(
+      (e) => e.order === 2 && heavyAtoms[e.to].element.toUpperCase() === 'O',
+    );
+  };
+
   const rotBonds: RotatableBond[] = [];
   for (const { u, v } of bridges) {
     if (heavyAdj[u].length < 2 || heavyAdj[v].length < 2) continue;
+    // Exclude planar amide C(=O)-N bonds (partial double-bond character).
+    const eu = heavyAtoms[u].element.toUpperCase();
+    const ev = heavyAtoms[v].element.toUpperCase();
+    if ((eu === 'N' && isAmideCarbon(v)) || (ev === 'N' && isAmideCarbon(u))) continue;
     const compV: number[] = [];
     const visited = new Uint8Array(heavyCount);
     visited[u] = 1;
@@ -937,7 +1007,7 @@ export function dockConformerInPocket(
   const selectedStarts = starts.slice(0, Math.min(6, starts.length));
   const pool: ScoredCandidate[] = starts.slice(0, 2);
 
-  const mcSteps = 120;
+  const mcSteps = 200;
   for (const start of selectedStarts) {
     const curr = new Float64Array(start.coords);
     const trial = new Float64Array(start.coords);
@@ -948,10 +1018,10 @@ export function dockConformerInPocket(
 
     for (let step = 0; step < mcSteps; step++) {
       const progress = step / mcSteps;
-      const temp = 2.0 * (1 - progress) + 0.12;
-      const transScale = 0.65 * (1 - progress) + 0.12;
-      const rotScale = 0.45 * (1 - progress) + 0.06;
-      const torScale = 1.2 * (1 - progress) + 0.12;
+      const temp = 1.8 * (1 - progress) + 0.08;
+      const transScale = 0.55 * (1 - progress) + 0.08;
+      const rotScale = 0.4 * (1 - progress) + 0.05;
+      const torScale = 1.0 * (1 - progress) + 0.1;
 
       trial.set(curr);
       const move = rng();
@@ -988,18 +1058,18 @@ export function dockConformerInPocket(
       }
     }
 
-    // Short greedy polish around the best MC state.
-    for (let pStep = 0; pStep < 24; pStep++) {
+    // Fine greedy polish around the best MC state.
+    for (let pStep = 0; pStep < 44; pStep++) {
       trial.set(bestCoords);
       const move = rng();
       if (move < 0.5) {
-        translateCoords(trial, (rng() * 2 - 1) * 0.14, (rng() * 2 - 1) * 0.14, (rng() * 2 - 1) * 0.14);
+        translateCoords(trial, (rng() * 2 - 1) * 0.12, (rng() * 2 - 1) * 0.12, (rng() * 2 - 1) * 0.12);
       } else if (move < 0.8 || activeRotBonds.length === 0) {
-        const rot = rotationFromAxisAngle(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1, (rng() * 2 - 1) * 0.08);
+        const rot = rotationFromAxisAngle(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1, (rng() * 2 - 1) * 0.06);
         rotateCoordsAroundCentroid(trial, rot);
       } else {
         const rb = activeRotBonds[Math.floor(rng() * activeRotBonds.length)];
-        rotateTorsionCoords(trial, rb, (rng() * 2 - 1) * 0.12);
+        rotateTorsionCoords(trial, rb, (rng() * 2 - 1) * 0.1);
       }
       const ev = evaluate(trial);
       if (ev.total < bestScore) {
@@ -1035,7 +1105,7 @@ export function dockConformerInPocket(
       element: a.element,
       isHet: true,
     }));
-    const pocketAnalysis = analyzePocket(structure, poseAtoms);
+    const pocketAnalysis = analyzePocket(structure, poseAtoms, 4.6, { allowCovalent: false });
     const shapeOverlapPct = refHeavy.length > 0 ? bidirectionalOverlapPct(poseAtoms, refHeavy, 1.8) : 0;
     const rmsdToTop = topCoords ? Number(coordsRmsd(topCoords, cand.coords).toFixed(2)) : 0;
     return {

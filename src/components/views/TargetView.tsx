@@ -1355,7 +1355,7 @@ function TargetView({
             center: { x: item.pos[0], y: item.pos[1], z: item.pos[2] },
             radius: item.radius,
             color: item.tone === 'favorable' ? '#4ADE80' : '#E07070',
-            opacity: 0.34,
+            opacity: 0.42,
           });
         }
       }
@@ -1369,7 +1369,7 @@ function TargetView({
               : cavity.character === 'polar'
                 ? MOL3D_WATER_COLOR
                 : '#E5B96F';
-          const opacity = activeCavId ? (isActive ? 0.42 : 0.14) : 0.28;
+          const opacity = activeCavId ? (isActive ? 0.52 : 0.18) : 0.38;
           const radius = isActive ? 0.86 : 0.72;
           for (const pt of cavity.voxelPoints) {
             viewer.addSphere?.({
@@ -1405,8 +1405,8 @@ function TargetView({
           viewer.addSphere?.({
             center: { x: pt[0], y: pt[1], z: pt[2] },
             radius: 0.95,
-            color: '#5CB8AE',
-            opacity: 0.3,
+            color: MOL3D_WATER_COLOR,
+            opacity: 0.46,
           });
         }
       }
@@ -2978,11 +2978,11 @@ function TargetView({
 
         {/* Right: Pocket Intelligence Panel */}
         <section className="bg-[var(--surface)] border border-[var(--border-5)] rounded-lg overflow-hidden flex flex-col min-w-0 min-h-0">
-          <div className="min-h-[44px] px-2.5 py-1.5 border-b border-[var(--border-5)] flex items-center justify-between gap-2 flex-wrap shrink-0">
-            <div className="inline-flex flex-wrap items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-10)]">
+          <div className="min-h-[44px] px-2.5 py-1.5 border-b border-[var(--border-5)] flex items-center justify-between gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border-10)] shrink-0">
               {([
                 ['contacts', 'Contacts'],
-                ['fit', 'Series & Dock'],
+                ['fit', 'Dock & IFP'],
                 ['compare', 'Compare'],
                 ['cofold', 'Co-Fold'],
               ] as const).map(([id, label]) => (
@@ -3002,7 +3002,7 @@ function TargetView({
             </div>
             {(activeLigand || overlayResult) && (
               <span
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-5)] text-[10px] font-mono shrink-0 max-w-[140px]"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--bg)] border border-[var(--border-5)] text-[10px] font-mono min-w-0 max-w-[116px]"
                 title={
                   overlayResult
                     ? `Aligned overlay ${overlayResult.molName}`

@@ -448,7 +448,7 @@ export function computeEmptySpace(
         if (hitNZ) rayHits++;
 
         let oppositeHemispheres = false;
-        if (rayHits < 4 && nearCount >= 5) {
+        if (rayHits === 3 && nearCount >= 8) {
           const mLen = Math.sqrt(sumDx * sumDx + sumDy * sumDy + sumDz * sumDz);
           if (mLen < 1e-3) {
             oppositeHemispheres = true;
@@ -458,7 +458,7 @@ export function computeEmptySpace(
             const mz = sumDz / mLen;
             for (const v of vecs) {
               const vLen = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-              if (vLen > 0.1 && (v[0] * mx + v[1] * my + v[2] * mz) / vLen < -0.15) {
+              if (vLen > 0.1 && (v[0] * mx + v[1] * my + v[2] * mz) / vLen < -0.3) {
                 oppositeHemispheres = true;
                 break;
               }
@@ -507,7 +507,9 @@ export function computeEmptySpace(
   }
 
   const voxelVol = step * step * step;
-  const cavities: GrowCavity[] = clusters.map((pts) => {
+  const cavities: GrowCavity[] = clusters
+    .filter((pts) => pts.length * voxelVol >= 28)
+    .map((pts) => {
     const volumeA3 = round(pts.length * voxelVol, 1);
     const rawCentroid = meanPoints(pts);
     const centroid: Vec3 = [
@@ -615,6 +617,9 @@ export function computeAtomContributions(
 
   const heavyProtein = structure.proteinAtoms.filter(isHeavy);
   const hash = buildSpatialHash(heavyProtein, 4.0);
+  const crystalWaters = structure.hetAtoms.filter(
+    (a) => (a.resName === 'HOH' || a.resName === 'WAT' || a.resName === 'DOD') && a.element.toUpperCase() === 'O',
+  );
 
   const perAtomInteractions: Array<Array<{ type: InteractionType; detail: string }>> =
     heavyLigand.map(() => []);
@@ -705,8 +710,17 @@ export function computeAtomContributions(
     let nearProtHeavy = 0;
     let nearProtPolar = 0;
     let nHyd = 0;
+    let sumUx = 0;
+    let sumUy = 0;
+    let sumUz = 0;
     forEachInRadius(hash, l.x, l.y, l.z, 5.2, (p, d2) => {
       nearProtHeavy++;
+      const d = Math.sqrt(d2);
+      if (d > 1e-4) {
+        sumUx += (p.x - l.x) / d;
+        sumUy += (p.y - l.y) / d;
+        sumUz += (p.z - l.z) / d;
+      }
       const pElem = p.element.toUpperCase();
       if (PROTEIN_POLAR_ELEMENTS.has(pElem)) nearProtPolar++;
       if (
@@ -725,12 +739,28 @@ export function computeAtomContributions(
     }
 
     if (POLAR_ATOM_ELEMENTS.has(elem)) {
-      if (nearProtHeavy >= 5 && polarContactCount === 0) {
+      const burialAsymmetry =
+        nearProtHeavy > 0 ? Math.hypot(sumUx, sumUy, sumUz) / nearProtHeavy : 1;
+      const hydratedByCrystalWater = crystalWaters.some(
+        (w) => distSq(l.x, l.y, l.z, w.x, w.y, w.z) <= 3.5 * 3.5,
+      );
+      if (
+        nearProtHeavy >= 6 &&
+        burialAsymmetry <= 0.48 &&
+        !hydratedByCrystalWater &&
+        polarContactCount === 0
+      ) {
         score -= 1.9;
         unsatisfiedPolarCount++;
         reasons.push('Buried unsatisfied polar (-1.9)');
       }
-      if (nearProtHeavy > 0 && nearProtPolar === 0 && polarContactCount === 0) {
+      if (
+        nearProtHeavy >= 5 &&
+        burialAsymmetry <= 0.55 &&
+        !hydratedByCrystalWater &&
+        nearProtPolar === 0 &&
+        polarContactCount === 0
+      ) {
         score -= 0.7;
         reasons.push('Apolar shell penalty (-0.7)');
       }
@@ -951,8 +981,8 @@ export function auditPosePlausibility(
     status: clashCount === 0 ? 'pass' : clashCount === 1 ? 'warn' : 'fail',
     detail:
       clashCount === 0
-        ? 'No steric clashes below 2.0 A'
-        : `${clashCount} steric clash${clashCount > 1 ? 'es' : ''} below 2.0 A`,
+        ? 'No steric clashes below 2.0 Å'
+        : `${clashCount} steric clash${clashCount > 1 ? 'es' : ''} below 2.0 Å`,
   };
 
   let minPairDist = Infinity;
@@ -1000,20 +1030,20 @@ export function auditPosePlausibility(
       geoStatus = 'fail';
       const parts: string[] = [];
       if (invalidLowCount > 0) {
-        parts.push(`${invalidLowCount} pair${invalidLowCount > 1 ? 's' : ''} below 1.15 A`);
+        parts.push(`${invalidLowCount} pair${invalidLowCount > 1 ? 's' : ''} below 1.15 Å`);
       }
       if (stretchedAtomCount > 0) {
-        parts.push(`${stretchedAtomCount} disconnected/stretched atom${stretchedAtomCount > 1 ? 's' : ''} above 2.15 A`);
+        parts.push(`${stretchedAtomCount} disconnected/stretched atom${stretchedAtomCount > 1 ? 's' : ''} above 2.15 Å`);
       }
       geoDetail = parts.join(', ');
     } else if (longLightBondCount > 0) {
       geoStatus = 'warn';
-      geoDetail = `${longLightBondCount} elongated C/N/O bond${longLightBondCount > 1 ? 's' : ''} (1.90-2.15 A)`;
+      geoDetail = `${longLightBondCount} elongated C/N/O bond${longLightBondCount > 1 ? 's' : ''} (1.90-2.15 Å)`;
     } else {
       const nbText = Number.isFinite(minNonBondDist)
-        ? `, min non-bonded ${minNonBondDist.toFixed(2)} A`
+        ? `, min non-bonded ${minNonBondDist.toFixed(2)} Å`
         : '';
-      geoDetail = `Bonds ${minPairDist.toFixed(2)}-${maxBondDist.toFixed(2)} A${nbText}`;
+      geoDetail = `Bonds ${minPairDist.toFixed(2)}-${maxBondDist.toFixed(2)} Å${nbText}`;
     }
   }
   const geometryCheck: PoseCheckItem = {
@@ -1045,7 +1075,7 @@ export function auditPosePlausibility(
   let ringDetail = 'No conjugated 5/6-rings detected';
   if (rings.length > 0) {
     ringStatus = maxRmsd <= 0.1 ? 'pass' : maxRmsd <= 0.18 ? 'warn' : 'fail';
-    ringDetail = `${rings.length} conjugated ring${rings.length > 1 ? 's' : ''}, max RMSD ${maxRmsd.toFixed(2)} A`;
+    ringDetail = `${rings.length} conjugated ring${rings.length > 1 ? 's' : ''}, max RMSD ${maxRmsd.toFixed(2)} Å`;
   }
   const ringCheck: PoseCheckItem = {
     id: 'ring_planarity',

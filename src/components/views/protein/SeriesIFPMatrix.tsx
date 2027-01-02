@@ -115,15 +115,15 @@ export function SeriesIFPMatrix({
                 <tr
                   key={row.molIdx}
                   onClick={() => onSelectMol(row)}
-                  className={`border-b border-[var(--border-5)] last:border-b-0 cursor-pointer transition-colors ${
+                  className={`group border-b border-[var(--border-5)] last:border-b-0 cursor-pointer transition-colors ${
                     isActive
                       ? 'bg-[var(--row-selected)]'
-                      : 'hover:bg-surface2/60'
+                      : 'hover:bg-[var(--surface2)]'
                   }`}
                 >
                   <td
-                    className={`sticky left-0 z-10 px-2 py-1 border-r border-[var(--border-5)] ${
-                      isActive ? 'bg-[var(--row-selected)]' : 'bg-[var(--surface)]'
+                    className={`sticky left-0 z-10 px-2 py-1 border-r border-[var(--border-5)] transition-colors ${
+                      isActive ? 'bg-[var(--row-selected)]' : 'bg-[var(--surface)] group-hover:bg-[var(--surface2)]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -155,15 +155,15 @@ export function SeriesIFPMatrix({
                     {showDockCol
                       ? row.dockKcal !== null
                         ? `${row.dockKcal.toFixed(1)}`
-                        : '--'
+                        : '-'
                       : row.shapeOverlapPct !== null
                         ? `${Math.round(row.shapeOverlapPct)}%`
-                        : '--'}
+                        : '-'}
                   </td>
 
                   {showPchemblCol && (
                     <td className="px-1.5 py-1 text-right font-mono tabular-nums text-[10px] text-[var(--text2)] whitespace-nowrap">
-                      {row.pChEMBL !== null ? row.pChEMBL.toFixed(2) : '--'}
+                      {row.pChEMBL !== null ? row.pChEMBL.toFixed(2) : '-'}
                     </td>
                   )}
 
@@ -198,6 +198,27 @@ export function SeriesIFPMatrix({
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 px-2.5 py-1.5 border-t border-[var(--border-5)] bg-[var(--bg)] text-[9.5px] text-[var(--text2)]">
+        {(
+          [
+            ['hbond', 'HB'],
+            ['water_bridge', 'H2O'],
+            ['salt_bridge', 'Salt/π'],
+            ['halogen', 'Hal'],
+            ['hydrophobic', 'Hyd'],
+            ['clash', 'Clash'],
+          ] as const
+        ).map(([key, label]) => (
+          <span key={key} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span
+              className="w-2 h-2 rounded-[2px] shrink-0"
+              style={{ backgroundColor: IFP_COLOR[key].color }}
+            />
+            {label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -498,7 +519,7 @@ export function SelectivityComparePanel({
         {loading && (
           <div className="flex items-center gap-2 text-[11px] text-[var(--text2)]">
             <span className="spinner-ring" />
-            Aligning receptor pockets...
+            Aligning receptor pockets…
           </div>
         )}
 

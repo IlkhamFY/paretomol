@@ -1057,7 +1057,7 @@ function ADMETAIView({ molecules, selectedMolIdx, setSelectedMolIdx, onPredictio
       />
       {apiStatus === 'connected' ? 'Connected' :
        apiStatus === 'partial' ? partialLabel :
-       apiStatus === 'checking' ? 'Checking...' :
+       apiStatus === 'checking' ? 'Checking…' :
        apiStatus === 'error' ? (tierState.tier === 'personal' ? 'Space sleeping' : 'Error') : 'Not started'}
       {tierState.tier === 'personal' && (
         <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-accent/20 text-[var(--accent-fg)] border border-accent/30">

@@ -331,8 +331,8 @@ function layoutResidueCallouts(
       entry.atomPt.x,
       entry.atomPt.y,
     );
-    const distX = entry.atomPt.x + (edgeX - entry.atomPt.x) * 0.56;
-    const distY = entry.atomPt.y + (edgeY - entry.atomPt.y) * 0.56;
+    const distX = entry.atomPt.x + (edgeX - entry.atomPt.x) * 0.65;
+    const distY = entry.atomPt.y + (edgeY - entry.atomPt.y) * 0.65;
     return {
       group: entry.group,
       pillX: px,
@@ -732,10 +732,10 @@ export function PoseBustersCard({
 
   return (
     <div className="shrink-0 rounded-md border border-[var(--border-5)] bg-[var(--surface)] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
-        <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+      <div className="flex items-center justify-between gap-1.5 px-2 py-1.5">
+        <div className="flex items-center gap-1 min-w-0 overflow-x-auto scrollbar-none">
           <span
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums font-semibold"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums font-semibold whitespace-nowrap shrink-0"
             style={{
               color: badgeColor,
               backgroundColor: badgeBg,
@@ -746,7 +746,7 @@ export function PoseBustersCard({
           </span>
 
           {atomSummary && (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)]">
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)] whitespace-nowrap shrink-0">
               <span className="text-[var(--text2)]">HYDE</span>
               <span
                 style={{
@@ -766,21 +766,21 @@ export function PoseBustersCard({
           )}
 
           {audit.le !== null && (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)]">
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)] whitespace-nowrap shrink-0">
               <span className="text-[var(--text2)]">LE</span>
               {audit.le.toFixed(2)}
             </span>
           )}
 
           {audit.lle !== null && (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)]">
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)] whitespace-nowrap shrink-0">
               <span className="text-[var(--text2)]">LLE</span>
               {audit.lle.toFixed(2)}
             </span>
           )}
 
           {audit.le === null && audit.lle === null && (
-            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)]">
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums bg-surface2/80 text-[var(--text)] border border-[var(--border-5)] whitespace-nowrap shrink-0">
               <span className="text-[var(--text2)]">Burial</span>
               {`${Math.round(audit.burialPct)}%`}
             </span>

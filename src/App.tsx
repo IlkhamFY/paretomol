@@ -617,7 +617,7 @@ export default function App() {
     });
     const total = molecules.length;
     setToast(sa + ra + sc === 0
-      ? 'Make-ability: no scores returned — check the endpoint'
+      ? 'Make-ability: no scores returned. Check the endpoint.'
       : `Make-ability: ${sa} SA, ${ra} RAScore, ${sc} SCScore (of ${total})`);
     return { sa, ra, sc, total };
   }, [molecules]);
@@ -643,7 +643,7 @@ export default function App() {
       setParetoObjectives(prev => prev.some(o => o.key === 'Vendors') ? prev : [...prev, { key: 'Vendors', direction: 'max' as const }]);
     }
     setToast(resolved === 0
-      ? 'Buyability: PubChem did not respond (likely throttled) — try again'
+      ? 'Buyability: PubChem did not respond (likely throttled). Try again.'
       : `Buyability: ${buyable}/${resolved} purchasable`);
     return { resolved, buyable, total: molecules.length };
   }, [molecules]);
